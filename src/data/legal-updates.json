@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-11-25T10:53:54.187Z",
+  "updatedAt": "2026-11-30T11:07:37.475Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,59 @@
     }
   ],
   "items": [
+    {
+      "code": "53/2026/TT-BYT",
+      "type": "Thông tư",
+      "date": "29/11/2026",
+      "title": "Hướng dẫn phương pháp, trình tự thống kê thiệt hại về y tế do dịch bệnh gây ra trong hoạt động phòng thủ dân sự",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220412",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/53-byt.signed.pdf",
+      "topics": [
+        "dansu"
+      ],
+      "impact": false,
+      "checkedAt": "2026-11-30"
+    },
+    {
+      "code": "76/2026/TT-BCT",
+      "type": "Thông tư",
+      "date": "28/11/2026",
+      "title": "Quy định về thời giờ làm việc, thời giờ nghỉ ngơi đối với người lao động làm các công việc phải thường trực 24/24 giờ tại cửa hàng xăng dầu và kho xăng dầu",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220415",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/76-bct.signed.pdf",
+      "topics": [
+        "laodong"
+      ],
+      "impact": false,
+      "checkedAt": "2026-11-30"
+    },
+    {
+      "code": "75/2026/TT-BCT",
+      "type": "Thông tư",
+      "date": "28/11/2026",
+      "title": "Quy định về thời giờ làm việc, thời giờ nghỉ ngơi đối với người lao động làm các công việc phải thường trực 24/24 giờ trong lĩnh vực sản xuất, truyền tải, phân phối điện",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220414",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/75-bct.signed.pdf",
+      "topics": [
+        "laodong"
+      ],
+      "impact": false,
+      "checkedAt": "2026-11-30"
+    },
+    {
+      "code": "208/2026/TT-BQP",
+      "type": "Thông tư",
+      "date": "26/11/2026",
+      "title": "Quy định chế độ báo cáo, công tác kiểm tra và quản lý, sử dụng biểu mẫu nghiệp vụ về thi hành án dân sự trong Quân đội",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220417",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/208-bqp.signed.pdf",
+      "topics": [
+        "dansu",
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-11-30"
+    },
     {
       "code": "418/2026/NĐ-CP",
       "type": "Nghị định",
