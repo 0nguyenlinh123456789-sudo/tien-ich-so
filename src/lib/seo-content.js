@@ -393,15 +393,20 @@ export function buildRecordContent(record) {
     case 'maternity': {
       const r = maternity({ avg: Number(p.avg) });
       const d = paternity({ avg: Number(p.avg) });
+      // Con thứ hai (khi sinh, mẹ đang có 1 con đẻ còn sống): mẹ 7 tháng, bố 10 ngày làm việc.
+      // Luật Dân số 113/2025/QH15 Điều 29 k1–k2; NĐ 168/2026/NĐ-CP Điều 2 k1; hiệu lực 01/7/2026.
+      const r2 = maternity({ avg: Number(p.avg), livingChildren: 1 });
+      const d2 = paternity({ avg: Number(p.avg), livingChildren: 1 });
       out = {
         h1: `Lương ${m(p.avg)} sinh con được bao nhiêu tiền thai sản?`,
         intro: [
-          `Với mức lương đóng BHXH bình quân <b>${m(p.avg)}</b>/tháng trong 6 tháng trước khi nghỉ, mẹ sinh một con nhận khoảng <b>${m(r.total)}</b>.`,
-          `Gồm: tiền nghỉ 6 tháng ${m(r.leavePay)} (100% lương bình quân mỗi tháng) và trợ cấp một lần ${m(r.lump)} (2 lần mức tham chiếu ${m(BASE_SALARY)}).`,
-          `Nếu người bố có cùng mức lương đóng BHXH, khi vợ sinh thường bố được nghỉ 5 ngày làm việc và nhận khoảng ${m(d.amount)}.`
+          `Với mức lương đóng BHXH bình quân <b>${m(p.avg)}</b>/tháng trong 6 tháng trước khi nghỉ, mẹ sinh con đầu (một bé) nhận khoảng <b>${m(r.total)}</b>.`,
+          `Gồm: tiền nghỉ ${r.months} tháng ${m(r.leavePay)} (100% lương bình quân mỗi tháng) và trợ cấp một lần ${m(r.lump)} (2 lần mức tham chiếu ${m(BASE_SALARY)}).`,
+          `Sinh con thứ hai từ 1/7/2026 (khi sinh, mẹ đang có một con đẻ còn sống): mẹ được nghỉ ${r2.months} tháng, tổng nhận khoảng <b>${m(r2.total)}</b> (Luật Dân số 113/2025/QH15, Nghị định 168/2026/NĐ-CP).`,
+          `Nếu người bố có cùng mức lương đóng BHXH: vợ sinh thường con đầu, bố được nghỉ ${d.days} ngày làm việc, nhận khoảng ${m(d.amount)}; vợ sinh con thứ hai, bố được nghỉ ${d2.days} ngày, nhận khoảng ${m(d2.amount)}.`
         ],
-        table: [['Nghỉ 6 tháng', m(r.leavePay)], ['Trợ cấp 1 lần', m(r.lump)], ['Tổng mẹ nhận', m(r.total)], ['Bố nghỉ 5 ngày', m(d.amount)]],
-        faq: [{ q: 'Điều kiện hưởng thai sản?', a: 'Đóng BHXH bắt buộc đủ 6 tháng trở lên trong 12 tháng trước khi sinh (Luật BHXH 2024).' }, { q: 'Sinh đôi được thêm bao nhiêu?', a: 'Mỗi con từ con thứ hai được nghỉ thêm 1 tháng và thêm một khoản trợ cấp 1 lần.' }]
+        table: [[`Mẹ nghỉ ${r.months} tháng (con đầu)`, m(r.leavePay)], ['Trợ cấp 1 lần', m(r.lump)], ['Tổng mẹ nhận (con đầu)', m(r.total)], [`Tổng mẹ nhận (con thứ hai, nghỉ ${r2.months} tháng)`, m(r2.total)], [`Bố nghỉ ${d.days} ngày (con đầu, sinh thường)`, m(d.amount)], [`Bố nghỉ ${d2.days} ngày (con thứ hai)`, m(d2.amount)]],
+        faq: [{ q: 'Điều kiện hưởng thai sản?', a: 'Đóng BHXH bắt buộc đủ 6 tháng trở lên trong 12 tháng trước khi sinh (Luật BHXH 2024).' }, { q: 'Sinh con thứ hai được nghỉ mấy tháng?', a: 'Từ 1/7/2026, mẹ được nghỉ 7 tháng, bố được nghỉ 10 ngày làm việc, nếu khi sinh mẹ đang có một con đẻ còn sống (Luật Dân số 113/2025/QH15, Nghị định 168/2026/NĐ-CP).' }, { q: 'Sinh đôi được thêm bao nhiêu?', a: 'Mỗi con từ con thứ hai được nghỉ thêm 1 tháng và thêm một khoản trợ cấp 1 lần. Bố được nghỉ 10 ngày, 14 ngày nếu vợ sinh đôi phải mổ.' }]
       };
       break;
     }
@@ -412,10 +417,16 @@ export function buildRecordContent(record) {
         intro: [
           `Đóng BHXH <b>${p.years} năm</b> (từ năm 2014 trở đi) với lương bình quân ${m(p.avg)}, mức hưởng BHXH một lần ước tính <b>${m(r.amount)}</b>, tương đương ${r.months} tháng lương.`,
           `Theo khoản 3 Điều 70 Luật BHXH 2024: mỗi năm đóng từ 2014 được 2 tháng lương bình quân (trước 2014 là 1,5 tháng). Lương bình quân thực tế được điều chỉnh theo hệ số trượt giá nên số tiền nhận có thể cao hơn.`,
+          // Luật BHXH 41/2024/QH15 Điều 70 k1 (hiệu lực 01/7/2025): only these cases may withdraw; điểm đ needs time paid before 01/7/2025.
+          `<b>Không phải ai cũng được rút.</b> Theo khoản 1 Điều 70, chỉ được hưởng BHXH một lần khi: đủ tuổi nghỉ hưu mà chưa đủ 15 năm đóng; ra nước ngoài định cư; đang mắc ung thư, bại liệt, xơ gan mất bù, lao nặng, AIDS; suy giảm khả năng lao động từ 81% trở lên hoặc khuyết tật đặc biệt nặng; hoặc <b>có thời gian đóng trước 1/7/2025</b>, sau 12 tháng không đóng BHXH bắt buộc lẫn tự nguyện và chưa đủ 20 năm đóng. Nếu bạn bắt đầu đóng từ 1/7/2025, nghỉ việc 12 tháng không đủ để rút.`,
           `Cân nhắc trước khi rút: nếu tiếp tục đóng đủ 15 năm, bạn được hưởng lương hưu hằng tháng và thẻ BHYT khi về hưu.`
         ],
         table: [['Số năm đóng', `${p.years} năm`], ['Lương bình quân', m(p.avg)], ['Số tháng hưởng', `${r.months} tháng`], ['Ước tính nhận', m(r.amount)]],
-        faq: [{ q: `${p.years} năm BHXH rút được bao nhiêu?`, a: `Khoảng ${r.months} tháng lương bình quân; với lương ${m(p.avg)} là ${m(r.amount)}.` }]
+        faq: [
+          { q: `${p.years} năm BHXH rút được bao nhiêu?`, a: `Khoảng ${r.months} tháng lương bình quân; với lương ${m(p.avg)} là ${m(r.amount)}.` },
+          { q: 'Bắt đầu đóng BHXH từ 1/7/2025 có rút một lần được không?', a: 'Không, nếu chỉ vì nghỉ việc. Trường hợp nghỉ 12 tháng rồi rút chỉ dành cho người có thời gian đóng trước 1/7/2025 và chưa đủ 20 năm. Các trường hợp khác (đủ tuổi hưu chưa đủ 15 năm, định cư nước ngoài, bệnh nặng theo luật, suy giảm 81%) vẫn được rút (khoản 1 Điều 70 Luật BHXH 2024).' },
+          { q: 'Đóng chưa đủ 1 năm rút được bao nhiêu?', a: 'Bằng số tiền đã đóng, nhưng không quá 2 tháng lương đóng BHXH bình quân (điểm c khoản 3 Điều 70).' }
+        ]
       };
       break;
     }

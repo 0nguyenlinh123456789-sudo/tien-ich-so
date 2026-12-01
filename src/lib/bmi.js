@@ -1,0 +1,44 @@
+// BMI and daily-calorie helpers for the BMI tool (client side) and its tests.
+
+// WHO Western Pacific Region (WPRO, 2000) Asia-Pacific BMI cut-offs.
+export const BMI_BANDS = [
+  { max: 18.5, vi: 'Thiếu cân', en: 'Underweight', c: '#0ea5e9' },
+  { max: 23, vi: 'Bình thường', en: 'Normal', c: '#16a34a' },
+  { max: 25, vi: 'Thừa cân', en: 'Overweight', c: '#f59e0b' },
+  { max: 30, vi: 'Béo phì độ I', en: 'Obese I', c: '#ea580c' },
+  { max: 99, vi: 'Béo phì độ II', en: 'Obese II', c: '#dc2626' }
+];
+
+// Lowest daily intake without medical supervision: Harvard Health Publishing, "Calorie counting made easy"
+// ("should not fall below 1,200 a day in women or 1,500 a day in men, except under the supervision of a health professional").
+export const MIN_KCAL = { f: 1200, m: 1500 };
+
+/** BMI from height in cm and weight in kg. */
+export const bmiOf = (hCm, w) => w / ((hCm / 100) * (hCm / 100));
+
+/** Mifflin–St Jeor resting energy (kcal/day): 10·kg + 6.25·cm − 5·age + 5 (men) or −161 (women). */
+export const bmrOf = ({ h, w, a, sex }) => 10 * w + 6.25 * h - 5 * a + (sex === 'f' ? -161 : 5);
+
+/**
+ * Daily calorie targets that never push anyone below a safe floor.
+ * - "lose" only when BMI ≥ 23 (Asian overweight cut-off), at TDEE − 500 but never below max(BMR, MIN_KCAL);
+ *   null when that floor already reaches TDEE (eat to maintain and move more instead).
+ * - "gain" only when BMI < 23, at TDEE + 300 (also never below the floor); `gainFirst` when underweight.
+ * - `seeDoctor` when BMI < 17 or ≥ 30.
+ * @param {{ h: number, w: number, a: number, sex: 'm'|'f', act: number }} p height cm, weight kg, age, sex, activity factor
+ */
+export function calorieTargets({ h, w, a, sex, act }) {
+  const bmi = bmiOf(h, w);
+  const bmr = bmrOf({ h, w, a, sex });
+  const tdee = bmr * act;
+  const floor = Math.max(bmr, MIN_KCAL[sex === 'f' ? 'f' : 'm']);
+  const showLose = bmi >= 23;
+  const lose = showLose && floor < tdee ? Math.max(tdee - 500, floor) : null;
+  const showGain = bmi < 23;
+  return {
+    bmi, bmr, tdee, floor,
+    showLose, lose, loseAtFloor: lose !== null && lose === floor,
+    showGain, gain: showGain ? Math.max(tdee + 300, floor) : null, gainFirst: bmi < 18.5,
+    seeDoctor: bmi < 17 || bmi >= 30
+  };
+}

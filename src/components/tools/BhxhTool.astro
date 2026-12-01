@@ -1,8 +1,13 @@
 ---
 // One component, three modes: maternity | lumpsum | pension.
-interface Props { lang?: 'vi' | 'en'; mode: 'maternity' | 'lumpsum' | 'pension'; }
-const { lang = 'vi', mode } = Astro.props;
+import { fmtNum } from '../../lib/format.js';
+interface Props { lang?: 'vi' | 'en'; mode: 'maternity' | 'lumpsum' | 'pension'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', mode, preset = {} } = Astro.props;
 const vi = lang === 'vi';
+// Record pages pass their params ({ avg, years }) so the calculator opens on the page's own numbers.
+const num = (v: any, d: number) => (v !== '' && v != null && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : d);
+const avg0 = num(preset.avg, 10000000);
+const ya0 = num(preset.years ?? preset.ya, 5);
 const avgLabel = mode === 'maternity'
   ? (vi ? 'Lương đóng BHXH bình quân 6 tháng trước khi nghỉ (đồng)' : 'Average insured salary, last 6 months (VND)')
   : (vi ? 'Lương đóng BHXH bình quân (đồng)' : 'Average insured salary (VND)');
@@ -10,19 +15,21 @@ const avgLabel = mode === 'maternity'
 <div data-tool="bhxh" data-mode={mode} data-lang={lang} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 content-start gap-3 sm:grid-cols-2" data-f>
     <svg class="viz-art sm:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M30 3 52 11v15c0 13-9 22-22 27C17 48 8 39 8 26V11z" fill="#2f6bff"/><path d="M30 39s-11-7-11-14a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 7-11 14-11 14z" fill="#fff"/><path d="M66 28h22m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="98" y="12" width="52" height="34" rx="6" fill="#0d9488"/><circle cx="124" cy="29" r="9" fill="#ccfbf1"/><text x="124" y="33" text-anchor="middle" font-size="11" font-weight="700" fill="#0f766e">đ</text><rect x="160" y="34" width="14" height="12" rx="2" fill="#93b8ff"/><rect x="180" y="26" width="14" height="20" rx="2" fill="#2f6bff"/><rect x="200" y="18" width="14" height="28" rx="2" fill="#1a45b8"/><rect x="220" y="8" width="14" height="38" rx="2" fill="#d97706"/></svg>
-    <div class="sm:col-span-2"><label class="label">{avgLabel}</label><input class="input w-full min-w-0 text-lg" name="avg" data-money inputmode="numeric" value="10.000.000" /></div>
+    <div class="sm:col-span-2"><label class="label">{avgLabel}</label><input class="input w-full min-w-0 text-lg" name="avg" data-money inputmode="numeric" value={fmtNum(avg0)} /><p class="mt-1 text-xs text-slate-500">{vi ? 'Là mức lương ghi trên sổ BHXH, có thể thấp hơn lương thực nhận. Xem trong ứng dụng VssID.' : 'The salary on your social insurance record, which can be below take-home pay. See the VssID app.'}</p></div>
     {mode === 'maternity' && (
       <>
         <div><label class="label">{vi ? 'Người nghỉ' : 'Who'}</label><select class="input" name="who"><option value="mom">{vi ? 'Mẹ sinh con' : 'Mother'}</option><option value="dad">{vi ? 'Bố (vợ sinh)' : 'Father'}</option></select></div>
         <div><label class="label">{vi ? 'Số con sinh lần này' : 'Babies'}</label><input class="input" name="children" type="number" min="1" max="5" value="1" /></div>
-        <div class="sm:col-span-2" data-dadonly hidden><label class="label">{vi ? 'Cách sinh' : 'Birth'}</label><select class="input" name="kind"><option value="normal">{vi ? 'Sinh thường' : 'Normal'}</option><option value="c">{vi ? 'Sinh mổ hoặc dưới 32 tuần' : 'C-section or <32 weeks'}</option></select></div>
+        <div><label class="label">{vi ? 'Trước lần sinh này, mẹ có' : 'Mother’s living children before this birth'}</label><select class="input" name="lc"><option value="0">{vi ? 'Chưa có con (sinh con đầu)' : 'None (first child)'}</option><option value="1">{vi ? '1 con đẻ còn sống (con thứ hai)' : '1 (second child)'}</option><option value="2">{vi ? 'Từ 2 con đẻ còn sống' : '2 or more'}</option></select></div>
+        <div><label class="label">{vi ? 'Ngày sinh (bỏ trống nếu chưa sinh)' : 'Birth date (blank if not born yet)'}</label><input class="input" name="bd" type="date" /></div>
+        <div class="sm:col-span-2" data-dadonly hidden><label class="label">{vi ? 'Cách sinh' : 'Birth'}</label><select class="input" name="kind"><option value="normal">{vi ? 'Sinh thường' : 'Normal'}</option><option value="c">{vi ? 'Sinh mổ' : 'C-section'}</option><option value="preterm">{vi ? 'Sinh thường, con dưới 32 tuần tuổi' : 'Normal, baby under 32 weeks'}</option></select></div>
       </>
     )}
     {mode === 'lumpsum' && (
       <>
         <div><label class="label">{vi ? 'Số năm đóng trước 2014' : 'Years before 2014'}</label><input class="input" name="yb" type="number" min="0" value="0" /></div>
         <div><label class="label">{vi ? '+ tháng lẻ' : '+ months'}</label><input class="input" name="mb" type="number" min="0" max="11" value="0" /></div>
-        <div><label class="label">{vi ? 'Số năm đóng từ 2014' : 'Years from 2014'}</label><input class="input" name="ya" type="number" min="0" value="5" /></div>
+        <div><label class="label">{vi ? 'Số năm đóng từ 2014' : 'Years from 2014'}</label><input class="input" name="ya" type="number" min="0" value={String(ya0)} /></div>
         <div><label class="label">{vi ? '+ tháng lẻ' : '+ months'}</label><input class="input" name="ma" type="number" min="0" max="11" value="0" /></div>
       </>
     )}
@@ -30,6 +37,7 @@ const avgLabel = mode === 'maternity'
       <>
         <div><label class="label">{vi ? 'Giới tính' : 'Sex'}</label><select class="input" name="sex"><option value="m">{vi ? 'Nam' : 'Male'}</option><option value="f">{vi ? 'Nữ' : 'Female'}</option></select></div>
         <div class="grid grid-cols-2 gap-2"><div><label class="label">{vi ? 'Năm đóng' : 'Years'}</label><input class="input" name="y" type="number" min="0" value="25" /></div><div><label class="label">{vi ? 'Tháng lẻ' : 'Months'}</label><input class="input" name="m" type="number" min="0" max="11" value="0" /></div></div>
+        <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="pre" checked /> {vi ? 'Bắt đầu tham gia BHXH bắt buộc trước 01/7/2025' : 'Joined compulsory social insurance before 1 July 2025'}</label>
       </>
     )}
   </form>
@@ -37,7 +45,7 @@ const avgLabel = mode === 'maternity'
 </div>
 
 <script>
-  import { maternity, paternity, lumpSum, pension, pensionRate, BASE_SALARY } from '../../lib/bhxh.js';
+  import { maternity, paternity, lumpSum, pension, pensionRate, BASE_SALARY, INSURANCE_CAP, SECOND_CHILD_FROM } from '../../lib/bhxh.js';
   import { bars, flow, statCards } from '../../lib/viz.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="bhxh"]').forEach((root) => {
@@ -51,6 +59,13 @@ const avgLabel = mode === 'maternity'
     const big = (label: string, v: string, sub = '') => `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold text-brand-700">${v}</div>${sub ? `<div class="mt-1 text-sm text-slate-600">${sub}</div>` : ''}`;
     const row = (k: string, v: string) => `<tr><td>${k}</td><td class="num font-semibold">${v}</td></tr>`;
     const note = (s: string) => `<p class="mt-4 text-xs text-slate-500">${s}</p>`;
+    // Full class names (not built from parts) so Tailwind's scanner keeps them.
+    const TONES: Record<string, string> = { sky: 'bg-sky-50 text-sky-800', amber: 'bg-amber-50 text-amber-800', emerald: 'bg-emerald-50 text-emerald-800' };
+    const box = (s: string, tone = 'sky', m = 'mt-3') => `<div class="${m} rounded-xl ${TONES[tone]} p-3 text-sm">${s}</div>`;
+    // Luật BHXH 2024 Điều 31 k1 điểm đ: the cap applies "tại thời điểm đóng", so we warn instead of clamping.
+    const capWarn = (avg: number) => avg > INSURANCE_CAP ? box(vi
+      ? `Lương đóng BHXH cao nhất là 20 lần mức tham chiếu: ${n(INSURANCE_CAP)} đ/tháng từ 1/7/2026, giai đoạn trước thấp hơn (điểm đ khoản 1 Điều 31 Luật BHXH 2024). Số bạn nhập cao hơn mức này, có thể là lương thực nhận. Kết quả bên dưới chưa áp mức trần; hãy xem lương đóng BHXH trong ứng dụng VssID.`
+      : `Insured salary is capped at 20 × the reference level: ${n(INSURANCE_CAP)} VND/month from 1 July 2026, lower before (Art. 31(1)(đ)). Your input is above it and may be take-home pay; the result below is not capped. Check your insured salary in the VssID app.`, 'amber', 'mb-4') : '';
 
     const calc = () => {
       const f = new FormData(form);
@@ -59,9 +74,15 @@ const avgLabel = mode === 'maternity'
       if (mode === 'maternity') {
         const dad = f.get('who') === 'dad';
         root.querySelector<HTMLElement>('[data-dadonly]')!.hidden = !dad;
+        const livingChildren = g('lc');
+        const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(f.get('bd') || '')) ? String(f.get('bd')) : '';
+        // Mother has one living child but the birth is before Luật 113/2025/QH15 took effect: old rule.
+        const before = livingChildren === 1 && birthDate !== '' && birthDate < SECOND_CHILD_FROM;
         if (dad) {
-          const r = paternity({ avg, kind: String(f.get('kind')), children: g('children') });
+          const r = paternity({ avg, kind: String(f.get('kind')), children: g('children'), livingChildren, birthDate });
           out.innerHTML = big(vi ? 'Bố được nhận' : 'Father receives', `${n(r.amount)} đ`, vi ? `Nghỉ ${r.days} ngày làm việc, trong 60 ngày kể từ ngày vợ sinh` : `${r.days} working days within 60 days of birth`)
+            + (r.secondChild && g('children') < 2 ? box(vi ? 'Vợ sinh con thứ hai từ 1/7/2026: bố được nghỉ 10 ngày làm việc (điểm c khoản 2 Điều 53 Luật BHXH, sửa bởi Luật Dân số 113/2025/QH15). Điều kiện: khi sinh, vợ đang có một con đẻ còn sống (Nghị định 168/2026/NĐ-CP).' : 'Second child born from 1 July 2026: 10 working days (Population Law 113/2025/QH15; Decree 168/2026). The wife must have one living child at the birth.') : '')
+            + (before ? box(vi ? 'Sinh trước 1/7/2026 nên chưa áp dụng chế độ sinh con thứ hai: tính theo mức cũ.' : 'Born before 1 July 2026: the second-child rule does not apply yet.', 'amber') : '')
             + `<div class="mt-4">${statCards([
               { label: vi ? 'Số ngày nghỉ' : 'Days off', value: `${r.days} ${vi ? 'ngày' : 'days'}`, tone: 'sky' },
               { label: vi ? 'Mức 1 ngày' : 'Daily rate', value: `${n(avg / 24)} đ`, tone: 'amber' },
@@ -72,10 +93,13 @@ const avgLabel = mode === 'maternity'
               { title: vi ? '÷ 24 ngày công' : '÷ 24 working days', text: `${n(avg / 24)} đ/${vi ? 'ngày' : 'day'}` },
               { title: vi ? `× ${r.days} ngày nghỉ` : `× ${r.days} days`, text: `= ${n(r.amount)} đ` }
             ], { title: vi ? 'Cách tính' : 'How it is calculated' })
-            + note(vi ? 'Mức hưởng 1 ngày = lương bình quân 6 tháng ÷ 24. Luật BHXH 2024.' : 'Daily rate = 6-month average ÷ 24. Social Insurance Law 2024.');
+            + note(vi ? 'Mức hưởng 1 ngày = lương bình quân 6 tháng ÷ 24. Khoản 2 Điều 53 Luật BHXH 2024: 5 ngày; 7 ngày nếu sinh mổ hoặc con dưới 32 tuần; 10 ngày nếu sinh đôi hoặc sinh con thứ hai (từ 1/7/2026); 14 ngày nếu sinh đôi phải mổ; từ sinh ba, mỗi con thêm 3 ngày.' : 'Daily rate = 6-month average ÷ 24. Art. 53(2): 5 days; 7 for C-section or under 32 weeks; 10 for twins or a second child (from 1 July 2026); 14 for twins by C-section; +3 per baby from the third.');
         } else {
-          const r = maternity({ avg, children: g('children') });
+          const r = maternity({ avg, children: g('children'), livingChildren, birthDate });
           out.innerHTML = big(vi ? 'Tổng tiền thai sản' : 'Total maternity pay', `${n(r.total)} đ`)
+            + (r.secondChild && !r.unsettled ? box(vi ? 'Sinh con thứ hai từ 1/7/2026: mẹ được nghỉ 7 tháng thay vì 6 (khoản 1 Điều 139 Bộ luật Lao động, sửa bởi Luật Dân số 113/2025/QH15). Điều kiện: khi sinh, mẹ đang có một con đẻ còn sống (Nghị định 168/2026/NĐ-CP).' : 'Second child born from 1 July 2026: 7 months instead of 6 (Population Law 113/2025/QH15). The mother must have one living child at the birth (Decree 168/2026).') : '')
+            + (r.unsettled ? box(vi ? `Sinh đôi trở lên khi đang có một con: văn bản chưa nói rõ được cộng cả tháng thứ 7 của con thứ hai lẫn tháng thêm cho mỗi bé hay không. Trang tạm tính theo mức thấp hơn (${r.months} tháng); hãy hỏi cơ quan BHXH nơi giải quyết.` : `Twins or more as a second birth: the texts do not say whether the extra months add up. This uses the lower reading (${r.months} months); ask your social insurance office.`, 'amber') : '')
+            + (before ? box(vi ? 'Sinh trước 1/7/2026 nên chưa áp dụng chế độ sinh con thứ hai: tính theo mức cũ 6 tháng.' : 'Born before 1 July 2026: the second-child rule does not apply yet (6 months).', 'amber') : '')
             + `<div class="mt-4">${statCards([
               { label: vi ? 'Thời gian nghỉ' : 'Leave', value: `${r.months} ${vi ? 'tháng' : 'months'}`, tone: 'sky' },
               { label: vi ? 'Tiền nghỉ sinh' : 'Leave pay', value: `${n(r.leavePay)} đ`, tone: 'brand' },
@@ -84,14 +108,14 @@ const avgLabel = mode === 'maternity'
             + flow([
               { title: vi ? 'Lương bình quân 6 tháng' : '6-month average', text: `${n(r.monthly)} đ/${vi ? 'tháng' : 'month'} (100%)` },
               { title: vi ? `× ${r.months} tháng nghỉ` : `× ${r.months} months`, text: `= ${n(r.leavePay)} đ` },
-              { title: vi ? '+ Trợ cấp 1 lần' : '+ Lump sum', text: `2 × ${n(BASE_SALARY)} × ${g('children')} = ${n(r.lump)} đ` },
+              { title: vi ? '+ Trợ cấp 1 lần' : '+ Lump sum', text: `2 × ${n(BASE_SALARY)} × ${r.children} = ${n(r.lump)} đ` },
               { title: vi ? '= Tổng' : '= Total', text: `${n(r.total)} đ` }
             ], { title: vi ? 'Cách tính' : 'How it is calculated' })
             + `<div class="table-wrap mt-4"><table class="data-table"><tbody>
               ${row(vi ? `Nghỉ ${r.months} tháng × ${n(r.monthly)}` : `${r.months} months × ${n(r.monthly)}`, n(r.leavePay) + ' đ')}
-              ${row(vi ? `Trợ cấp 1 lần: 2 × ${n(BASE_SALARY)} × ${g('children')} con` : `Lump sum: 2 × ${n(BASE_SALARY)} × ${g('children')}`, n(r.lump) + ' đ')}
+              ${row(vi ? `Trợ cấp 1 lần: 2 × ${n(BASE_SALARY)} × ${r.children} con` : `Lump sum: 2 × ${n(BASE_SALARY)} × ${r.children}`, n(r.lump) + ' đ')}
             </tbody></table></div>`
-            + note(vi ? 'Điều kiện: đóng BHXH đủ 6 tháng trong 12 tháng trước khi sinh. Mức tham chiếu tính bằng lương cơ sở 2.530.000 đ (từ 1/7/2026). Luật BHXH 2024.' : 'Requires 6 months of contributions in the 12 months before birth. Social Insurance Law 2024.');
+            + note(vi ? 'Điều kiện: đóng BHXH đủ 6 tháng trong 12 tháng trước khi sinh. Thời gian nghỉ theo khoản 1 Điều 139 Bộ luật Lao động: 6 tháng, con thứ hai 7 tháng (từ 1/7/2026, Luật Dân số 113/2025/QH15); sinh đôi trở lên, từ con thứ hai mỗi con thêm 1 tháng. Mức tham chiếu tính bằng lương cơ sở 2.530.000 đ (từ 1/7/2026). Luật BHXH 2024.' : 'Requires 6 months of contributions in the 12 months before birth. Leave: 6 months, 7 for a second child from 1 July 2026; +1 month per extra baby. Social Insurance Law 2024.');
         }
       } else if (mode === 'lumpsum') {
         const r = lumpSum({ avg, yBefore: g('yb'), mBefore: g('mb'), yAfter: g('ya'), mAfter: g('ma') });
@@ -104,6 +128,7 @@ const avgLabel = mode === 'maternity'
               { label: vi ? 'Số tháng lương' : 'Months of salary', value: String(r.months), tone: 'amber' }
             ])}</div>`
             + flow([
+              ...(r.carried ? [{ title: vi ? 'Chuyển tháng lẻ trước 2014' : 'Move odd pre-2014 months', text: vi ? `${r.carried} tháng lẻ trước 2014 được cộng vào giai đoạn từ 2014 (điểm a khoản 3 Điều 70)` : `${r.carried} odd months before 2014 move to the from-2014 period (Art. 70(3)(a))` }] : []),
               { title: vi ? 'Quy đổi thời gian đóng' : 'Round contribution time', text: vi ? 'Tháng lẻ 1–6 = 0,5 năm; 7–11 = 1 năm' : 'Odd months 1–6 = 0.5 yr; 7–11 = 1 yr' },
               { title: vi ? 'Cộng số tháng lương' : 'Months of salary', text: `${r.before} × ${vi ? '1,5' : '1.5'} + ${r.after} × 2 = ${r.months}` },
               { title: vi ? '× Lương bình quân' : '× Average salary', text: `${r.months} × ${n(avg)} = ${n(r.amount)} đ` }
@@ -112,12 +137,17 @@ const avgLabel = mode === 'maternity'
               ${r.before ? row(vi ? `Trước 2014: ${r.before} năm × 1,5 tháng` : `Before 2014: ${r.before} × 1.5`, n(r.before * 1.5 * avg) + ' đ') : ''}
               ${r.after ? row(vi ? `Từ 2014: ${r.after} năm × 2 tháng` : `From 2014: ${r.after} × 2`, n(r.after * 2 * avg) + ' đ') : ''}
             </tbody></table></div>`;
-        out.innerHTML += note(vi ? 'Khoản 3 Điều 70 Luật BHXH 2024. Lương bình quân thực tế được điều chỉnh theo hệ số trượt giá hằng năm nên số nhận có thể cao hơn. Tháng lẻ: 1–6 tháng tính nửa năm, 7–11 tháng tính 1 năm. Rút một lần sẽ mất thời gian đóng để tính lương hưu.' : 'Art. 70(3), Social Insurance Law 2024. Actual average is indexed for inflation.');
+        // Luật BHXH 41/2024/QH15 Điều 70 k1: who may withdraw at all.
+        out.innerHTML += `<div class="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">${vi
+          ? '<b>Ai được rút một lần</b> (khoản 1 Điều 70): đủ tuổi nghỉ hưu mà chưa đủ 15 năm đóng; ra nước ngoài định cư; đang mắc ung thư, bại liệt, xơ gan mất bù, lao nặng, AIDS; suy giảm khả năng lao động từ 81% trở lên hoặc khuyết tật đặc biệt nặng; hoặc <b>có thời gian đóng trước 1/7/2025</b>, sau 12 tháng không đóng BHXH bắt buộc lẫn tự nguyện và chưa đủ 20 năm đóng. Bắt đầu đóng từ 1/7/2025 thì không được rút chỉ vì đã nghỉ việc 12 tháng.'
+          : '<b>Who may withdraw</b> (Art. 70(1)): retirement age with under 15 years paid; emigration; cancer, polio, decompensated cirrhosis, severe TB or AIDS; 81%+ loss of work capacity; or contributions before 1 July 2025, 12 months outside the scheme and under 20 years paid. Starting on or after 1 July 2025, leaving a job for 12 months is not enough.'}</div>`;
+        out.innerHTML += note(vi ? 'Khoản 3 Điều 70 Luật BHXH 2024. Lương bình quân thực tế được điều chỉnh theo hệ số trượt giá hằng năm nên số nhận có thể cao hơn. Tháng lẻ: 1–6 tháng tính nửa năm, 7–11 tháng tính 1 năm; nếu đóng cả trước và từ 2014 thì tháng lẻ trước 2014 được chuyển sang giai đoạn từ 2014. Rút một lần sẽ mất thời gian đóng để tính lương hưu.' : 'Art. 70(3), Social Insurance Law 2024. Actual average is indexed for inflation. Odd months before 2014 move to the from-2014 period when you paid in both.');
       } else {
-        const r = pension({ sex: String(f.get('sex')), years: g('y'), months: g('m'), avg });
+        const r = pension({ sex: String(f.get('sex')), years: g('y'), months: g('m'), avg, joinedBefore2025: f.get('pre') !== null });
         out.innerHTML = r.rate === 0
           ? big(vi ? 'Chưa đủ điều kiện' : 'Not eligible', vi ? 'Dưới 15 năm' : '< 15 years', vi ? 'Cần đóng tối thiểu 15 năm để hưởng lương hưu.' : 'At least 15 years required.')
           : big(vi ? 'Lương hưu mỗi tháng' : 'Monthly pension', `${n(r.monthly)} đ`, vi ? `Tỷ lệ ${r.rate}% · ${r.years} năm đóng` : `Rate ${r.rate}% · ${r.years} years`)
+            + (r.floored ? box(vi ? `Theo tỷ lệ chỉ được ${n((avg * r.rate) / 100)} đ, nhưng bạn tham gia BHXH bắt buộc trước 1/7/2025 và đã đóng đủ 20 năm nên lương hưu được nâng lên mức thấp nhất ${n(BASE_SALARY)} đ/tháng, bằng mức tham chiếu (khoản 11 Điều 141 Luật BHXH 2024).` : `The rate gives only ${n((avg * r.rate) / 100)} VND, but with 20+ years of compulsory contributions starting before 1 July 2025 the pension is raised to the minimum ${n(BASE_SALARY)} VND (Art. 141(11)).`, 'emerald') : '')
             + (r.extraYears ? `<div class="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">${vi ? `Đóng vượt ${r.extraYears} năm: trợ cấp 1 lần khi nghỉ hưu ${n(r.extraLump)} đ` : `Extra ${r.extraYears} years: lump sum ${n(r.extraLump)} VND`}</div>` : '')
             + `<div class="mt-4">${statCards([
               { label: vi ? 'Số năm đóng' : 'Years paid', value: String(r.years), tone: 'sky' },
@@ -134,8 +164,9 @@ const avgLabel = mode === 'maternity'
             note: y === uy && r.rate > 0 ? (vi ? 'Bạn' : 'You') : '', color: y === uy && r.rate > 0 ? 'var(--viz-3)' : 'var(--viz-1)'
           })), { max: 75, format: (v: number) => `${v}%`, title: vi ? `Tỷ lệ lương hưu theo số năm đóng (${sex === 'f' ? 'nữ' : 'nam'})` : `Pension rate by years paid (${sex === 'f' ? 'female' : 'male'})` });
         }
-        out.innerHTML += note(vi ? 'Điều 66 Luật BHXH 2024: nữ 45% khi đủ 15 năm; nam 40% khi đủ 15 năm (thêm 1%/năm), 45% khi đủ 20 năm; sau đó thêm 2%/năm, tối đa 75%. Chưa tính giảm tỷ lệ khi nghỉ hưu trước tuổi và điều chỉnh trượt giá.' : 'Art. 66, Social Insurance Law 2024. Excludes early-retirement reduction and indexation.');
+        out.innerHTML += note(vi ? 'Điều 66 Luật BHXH 2024: nữ 45% khi đủ 15 năm; nam 40% khi đủ 15 năm (thêm 1%/năm), 45% khi đủ 20 năm; sau đó thêm 2%/năm, tối đa 75%. Người tham gia BHXH bắt buộc trước 1/7/2025, đóng đủ 20 năm được lương hưu ít nhất bằng mức tham chiếu (khoản 11 Điều 141). Chưa tính giảm tỷ lệ khi nghỉ hưu trước tuổi và điều chỉnh trượt giá.' : 'Art. 66, Social Insurance Law 2024. Minimum pension = reference level for 20+ years with compulsory cover from before 1 July 2025 (Art. 141(11)). Excludes early-retirement reduction and indexation.');
       }
+      out.insertAdjacentHTML('afterbegin', capWarn(avg));
     };
     form.addEventListener('input', calc);
     form.addEventListener('change', calc);
