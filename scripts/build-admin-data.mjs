@@ -57,8 +57,10 @@ for (const r of [...CONV].sort((a, b) => Number(a.provinceCode) - Number(b.provi
   if (!dIdx.has(dk)) { dIdx.set(dk, districts.length); districts.push([r.district, opIdx.get(r.province)]); }
   const target = wIdx.get(`${r.newProvince}|${r.newWard}`);
   if (target === undefined) throw new Error(`unknown new ward ${r.newProvince}|${r.newWard}`);
-  const ok = String(Number(r.wardCode));
-  if (!oIdx.has(ok)) { oIdx.set(ok, old.length); old.push([r.ward, dIdx.get(dk), []]); }
+  // Island districts without communes (Côn Đảo, Lý Sơn, Bạch Long Vĩ, Cồn Cỏ, Hoàng Sa) have an empty ward:
+  // the whole district became a special zone, so the district itself is the former unit.
+  const ok = r.ward ? String(Number(r.wardCode)) : `district:${dk}`;
+  if (!oIdx.has(ok)) { oIdx.set(ok, old.length); old.push([r.ward || r.district, dIdx.get(dk), []]); }
   const row = old[oIdx.get(ok)];
   if (!row[2].includes(target)) row[2].push(target);
 }
@@ -73,4 +75,4 @@ const data = {
   provinces, wards, oldProvinces, districts, old
 };
 fs.writeFileSync(OUT, JSON.stringify(data));
-console.log(`✔ ${path.relative(ROOT, OUT)}: ${provinces.length} tỉnh mới, ${wards.length} xã/phường mới, ${oldProvinces.length} tỉnh cũ, ${districts.length} huyện cũ, ${old.length} xã/phường cũ, ${old.filter((o) => o[2].length > 1).length} bị chia, ${(fs.statSync(OUT).size / 1024).toFixed(0)} KB`);
+console.log(`✔ ${path.relative(ROOT, OUT)}: ${provinces.length} tỉnh mới, ${wards.length} xã/phường mới, ${oldProvinces.length} tỉnh cũ, ${districts.length} huyện cũ, ${old.filter((o) => o[0] !== districts[o[1]][0]).length} xã/phường cũ + ${old.filter((o) => o[0] === districts[o[1]][0]).length} huyện đảo không có xã, ${old.filter((o) => o[2].length > 1).length} bị chia, ${(fs.statSync(OUT).size / 1024).toFixed(0)} KB`);

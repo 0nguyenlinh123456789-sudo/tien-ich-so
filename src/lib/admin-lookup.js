@@ -21,7 +21,8 @@ export function createIndex(data) {
   const prov = data.provinces.map(([name, short, code]) => ({ name, short, code }));
   const wards = data.wards.map(([name, p], i) => ({ i, name, province: prov[p], from: [] }));
   const districts = data.districts.map(([name, op]) => ({ name, oldProvince: data.oldProvinces[op] }));
-  const old = data.old.map(([name, d, to], i) => ({ i, name, district: districts[d].name, oldProvince: districts[d].oldProvince, to: to.map((w) => wards[w]), split: to.length > 1 }));
+  // wholeDistrict: island districts that had no communes and became a special zone as a whole.
+  const old = data.old.map(([name, d, to], i) => ({ i, name, district: districts[d].name, oldProvince: districts[d].oldProvince, to: to.map((w) => wards[w]), split: to.length > 1, wholeDistrict: name === districts[d].name }));
   for (const o of old) for (const w of o.to) w.from.push(o);
   const words = (s) => norm(s).split(' ');
   for (const o of old) { o.own = words(o.name); o.all = words(`${o.name} ${o.district} ${o.oldProvince}`); }
@@ -59,7 +60,7 @@ export function provinceWards(index, code) {
     for (const o of w.from) {
       const key = `${o.district}|${o.oldProvince}`;
       if (!groups.has(key)) groups.set(key, { district: o.district, oldProvince: o.oldProvince, wards: [] });
-      groups.get(key).wards.push({ name: o.name, partial: o.split });
+      groups.get(key).wards.push({ name: o.name, partial: o.split, wholeDistrict: o.wholeDistrict });
     }
     return { name: w.name, groups: [...groups.values()] };
   });

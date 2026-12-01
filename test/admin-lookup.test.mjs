@@ -54,6 +54,15 @@ test('reverse lookup and province filter', () => {
   assert.ok(rows.find((w) => w.name === 'Phường Sài Gòn').groups[0].wards.some((x) => x.name === 'Phường Đa Kao' && x.partial));
 });
 
+test('10.035 former communes + 5 island districts that became special zones whole', () => {
+  assert.equal(idx.old.filter((o) => !o.wholeDistrict).length, 10035);
+  assert.ok(idx.old.every((o) => o.name));
+  const islands = idx.old.filter((o) => o.wholeDistrict);
+  assert.equal(islands.length, 5);
+  assert.ok(islands.every((o) => o.to.length === 1 && o.to[0].name.startsWith('Đặc khu')));
+  assert.deepEqual(names(first('con dao')), ['Đặc khu Côn Đảo']);
+});
+
 test('helpers', () => {
   assert.equal(norm('Phường 01, Q.Bình Thạnh'), 'phuong 1 q binh thanh');
   assert.equal(provinceSlug({ short: 'Hồ Chí Minh' }), 'phuong-xa-moi-sau-sap-nhap-ho-chi-minh');

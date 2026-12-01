@@ -70,7 +70,7 @@ Link thật từ người thật là tín hiệu mạnh nhất để Google tin 
 > https://tien-ich-so.0-nguyenlinh123-456-789.workers.dev/doi-song/phuong-xa-moi-sau-sap-nhap-ha-noi
 
 **Bài mẫu 3 — nhóm tỉnh khác** (đổi tên tỉnh và link theo danh sách ở trang tra cứu):
-> Tra nhanh xã, phường cũ của mình nay thuộc xã, phường nào sau sáp nhập (đủ 10.036 xã cũ cả nước, có cả xã bị chia). Gõ không dấu được, chép luôn địa chỉ mới:
+> Tra nhanh xã, phường cũ của mình nay thuộc xã, phường nào sau sáp nhập (đủ 10.035 xã, phường cũ cả nước, có cả xã bị chia). Gõ không dấu được, chép luôn địa chỉ mới:
 > https://tien-ich-so.0-nguyenlinh123-456-789.workers.dev/doi-song/dia-chi-sau-sap-nhap
 
 ---

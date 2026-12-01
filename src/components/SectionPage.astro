@@ -199,7 +199,7 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
       {content.table.length > 0 && (
         <div class="table-wrap mt-4 max-w-3xl bg-white">
           <table class="data-table"><tbody>
-            {content.table.map(([k, v]: [string, string]) => <tr><td class="font-medium">{k}</td><td class="num whitespace-normal">{v}</td></tr>)}
+            {content.table.map(([k, v]: [string, string]) => <tr><td class="font-medium">{k}</td><td class={toolId === 'address' ? 'whitespace-normal' : 'num whitespace-normal'}>{v}</td></tr>)}
           </tbody></table>
         </div>
       )}
@@ -213,7 +213,7 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
           ))}
         </article>
       )}
-      <h2 class="mt-10 mb-3 text-xl font-bold">{lang === 'vi' ? 'Tự tính lại với thông số của bạn' : 'Recalculate with your own numbers'}</h2>
+      <h2 class="mt-10 mb-3 text-xl font-bold">{toolId === 'address' ? 'Tra phường, xã cũ của bạn' : lang === 'vi' ? 'Tự tính lại với thông số của bạn' : 'Recalculate with your own numbers'}</h2>
       <ToolRenderer toolId={toolId!} lang={lang} preset={record.params} autorun={true} />
       {content.faq.length > 0 && (
         <section class="mt-10 max-w-3xl">

@@ -772,7 +772,7 @@ export function buildRecordContent(record) {
       const typeCount = (t) => rows.filter((w) => w.name.startsWith(t)).length;
       const nP = typeCount('Phường'), nX = typeCount('Xã'), nD = typeCount('Đặc khu');
       const olds = [...new Set(rows.flatMap((w) => w.groups.map((g) => g.oldProvince)))];
-      const oldCount = ADMIN_INDEX.old.filter((o) => o.to.some((w) => w.province.code === code)).length;
+      const oldCount = ADMIN_INDEX.old.filter((o) => !o.wholeDistrict && o.to.some((w) => w.province.code === code)).length;
       const merged = olds.length > 1;
       const shortOld = (s) => s.replace(/^(Tỉnh|Thành phố) /, '');
       const kinds = [nP && `${nP} phường`, nX && `${nX} xã`, nD && `${nD} đặc khu`].filter(Boolean).join(', ');
@@ -790,7 +790,7 @@ export function buildRecordContent(record) {
         ],
         table: rows.map((w) => [
           w.name,
-          w.groups.map((g) => `${g.district}${merged && g.oldProvince !== prov.name ? ` (${shortOld(g.oldProvince)} cũ)` : ''}: ${g.wards.map((x) => `${x.name}${x.partial ? ' (một phần)' : ''}`).join(', ')}`).join('; ')
+          w.groups.map((g) => `${g.district}${merged && g.oldProvince !== prov.name ? ` (${shortOld(g.oldProvince)} cũ)` : ''}: ${g.wards.map((x) => (x.wholeDistrict ? 'toàn bộ huyện (không có cấp xã)' : `${x.name}${x.partial ? ' (một phần)' : ''}`)).join(', ')}`).join('; ')
         ]),
         faq: [
           { q: `${prov.short} có bao nhiêu phường, xã sau sáp nhập?`, a: `${rows.length} đơn vị cấp xã gồm ${kinds}, áp dụng từ ngày 1/7/2025.` },
