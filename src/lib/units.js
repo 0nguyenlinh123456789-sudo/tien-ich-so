@@ -30,6 +30,15 @@ export const UNITS = {
 const toC = { c: (x) => x, f: (x) => (x - 32) * 5 / 9, k: (x) => x - 273.15 };
 const fromC = { c: (x) => x, f: (x) => x * 9 / 5 + 32, k: (x) => x + 273.15 };
 
+// "Feet + inch" (ftin) is a display format, offered only as a target: convert to inches, round to `digits`,
+// then carry 12″ into a foot so 71,98 in shows as 6′ 0″, never 5′ 12,0″. Its factor above is decimal feet.
+export function feetInches(inches, digits = 1) {
+  const f = 10 ** digits;
+  const total = Math.round(Math.abs(Number(inches) || 0) * f) / f;
+  const ft = Math.floor(total / 12 + 1e-9);
+  return { ft, inch: Math.round((total - ft * 12) * f) / f, neg: inches < 0 };
+}
+
 export function convert(cat, value, from, to) {
   if (cat === 'temp') return fromC[to](toC[from](value));
   const U = UNITS[cat].units;

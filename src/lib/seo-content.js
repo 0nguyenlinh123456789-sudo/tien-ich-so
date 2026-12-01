@@ -441,11 +441,13 @@ export function buildRecordContent(record) {
       const n2 = (x, d = 2) => x.toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: d });
       let h1, intro, table, faq;
       if (p.kind === 'cm') {
-        const tin = v / 2.54, ft = Math.floor(tin / 12), inch = tin % 12;
+        // Round to 0,1″ before carrying (same rule as feetInches in units.js), so 182,8 cm reads 6′0″, not 5′12″.
+        const feetInches = (t) => { const r = Math.round(t * 10) / 10, f = Math.floor(r / 12 + 1e-9); return { ft: f, inch: Math.round((r - f * 12) * 10) / 10 }; };
+        const tin = v / 2.54, { ft, inch } = feetInches(tin);
         h1 = vi ? `${v} cm là bao nhiêu feet, inch?` : `${v} cm in feet and inches`;
         intro = [vi ? `<b>${v} cm = ${ft} feet ${n2(inch, 1)} inch</b> (${ft}′${n2(inch, 1)}″), tương đương ${n2(tin, 2)} inch hoặc ${n2(v / 30.48, 3)} feet.` : `<b>${v} cm = ${ft} ft ${n2(inch, 1)} in</b> (${ft}′${n2(inch, 1)}″), or ${n2(tin)} inches / ${n2(v / 30.48, 3)} feet.`,
           vi ? `Cách tính: chia cho 2,54 để ra inch, rồi chia 12 để ra feet; phần dư là inch.` : `Divide by 2.54 to get inches, then by 12 for feet; the remainder is inches.`];
-        table = [[-4, -2, 0, 2, 4].map((d) => v + d)].flat().map((c) => { const t = c / 2.54; return [`${c} cm`, `${Math.floor(t / 12)}′ ${n2(t % 12, 1)}″`]; });
+        table = [[-4, -2, 0, 2, 4].map((d) => v + d)].flat().map((c) => { const r = feetInches(c / 2.54); return [`${c} cm`, `${r.ft}′ ${n2(r.inch, 1)}″`]; });
         faq = [{ q: vi ? `Cao ${v} cm là bao nhiêu feet?` : `How tall is ${v} cm in feet?`, a: `${ft}′${n2(inch, 1)}″` }];
       } else if (p.kind === 'kg' || p.kind === 'lb') {
         const kg = p.kind === 'kg' ? v : v * 0.45359237, lb = kg / 0.45359237;

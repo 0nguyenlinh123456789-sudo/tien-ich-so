@@ -20,7 +20,7 @@ const vi = lang === 'vi';
 </div>
 
 <script>
-  import { UNITS, convert } from '../../lib/units.js';
+  import { UNITS, convert, feetInches } from '../../lib/units.js';
   import { statCards } from '../../lib/viz.js';
   document.querySelectorAll<HTMLElement>('[data-tool="convert"]').forEach((root) => {
     const lang = root.dataset.lang === 'en' ? 'en' : 'vi';
@@ -28,19 +28,20 @@ const vi = lang === 'vi';
     const v = $<HTMLInputElement>('[data-v]'), from = $<HTMLSelectElement>('[data-from]'), to = $<HTMLSelectElement>('[data-to]');
     let cat = Object.keys(UNITS)[0];
     const fmt = (x: number) => Number.isFinite(x) ? x.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 4 }) : '—';
+    // "Feet + inch" chỉ là cách hiển thị (5′ 6,9″) nên chỉ có ở ô "Sang đơn vị".
+    const FTIN = 'ftin';
+    const ftin = (x: number) => { const r = feetInches(convert(cat, x, from.value, 'in')); return `${r.neg ? '−' : ''}${r.ft}′ ${r.inch.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}″`; };
+    const out = (x: number, k: string) => (k === FTIN ? ftin(x) : fmt(convert(cat, x, from.value, k)));
     const fill = () => {
       const u = UNITS[cat].units;
-      const opts = Object.entries(u).map(([k, x]: any) => `<option value="${k}">${x.name[lang]}</option>`).join('');
-      from.innerHTML = opts; to.innerHTML = opts;
+      const opt = ([k, x]: any) => `<option value="${k}">${x.name[lang]}</option>`;
+      from.innerHTML = Object.entries(u).filter(([k]) => k !== FTIN).map(opt).join(''); to.innerHTML = Object.entries(u).map(opt).join('');
       const keys = Object.keys(u); from.value = UNITS[cat].pair[0]; to.value = UNITS[cat].pair[1] || keys[1];
     };
     const calc = () => {
       const x = Number(v.value);
-      $('[data-res]').textContent = v.value === '' ? '—' : fmt(convert(cat, x, from.value, to.value));
-      if (cat === 'length' && from.value === 'cm' && to.value === 'ftin' && v.value !== '') {
-        const tot = x / 2.54; $('[data-res]').textContent = `${Math.floor(tot / 12)}′ ${(tot % 12).toFixed(1)}″`;
-      }
-      $('[data-all]').innerHTML = Object.entries(UNITS[cat].units).filter(([k]) => k !== 'ftin').map(([k, u]: any) => `<tr class="${k === to.value ? 'bg-brand-50' : ''}"><td>${u.name[lang]}${k === from.value ? ` <span class="ml-1 rounded bg-slate-100 px-1.5 text-[11px] text-slate-500">${lang === 'vi' ? 'đang nhập' : 'input'}</span>` : ''}</td><td class="num font-semibold">${v.value === '' ? '—' : fmt(convert(cat, x, from.value, k))}</td></tr>`).join('');
+      $('[data-res]').textContent = v.value === '' ? '—' : out(x, to.value);
+      $('[data-all]').innerHTML = Object.entries(UNITS[cat].units).map(([k, u]: any) => `<tr class="${k === to.value ? 'bg-brand-50' : ''}"><td>${u.name[lang]}${k === from.value ? ` <span class="ml-1 rounded bg-slate-100 px-1.5 text-[11px] text-slate-500">${lang === 'vi' ? 'đang nhập' : 'input'}</span>` : ''}</td><td class="num font-semibold">${v.value === '' ? '—' : out(x, k)}</td></tr>`).join('');
       // Thẻ hệ số: 1 đơn vị nguồn = ? đơn vị đích (và ngược lại); bỏ qua đơn vị ft+in hiển thị dạng chữ.
       const U = UNITS[cat].units as any;
       const r1 = convert(cat, 1, from.value, to.value), r2 = convert(cat, 1, to.value, from.value);
@@ -53,7 +54,8 @@ const vi = lang === 'vi';
       root.querySelectorAll('[data-cat]').forEach((x) => x.className = `rounded-full border px-3 py-1.5 text-sm font-semibold ${x === b ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`);
       fill(); calc();
     }));
-    $('[data-swap]').addEventListener('click', () => { const t = from.value; from.value = to.value; to.value = t; calc(); });
+    // ft+in cannot be a source: swapping "cm → ft+in" gives "ft → cm".
+    $('[data-swap]').addEventListener('click', () => { const t = from.value; from.value = to.value === FTIN ? 'ft' : to.value; to.value = t; calc(); });
     [v, from, to].forEach((el) => el.addEventListener('input', calc));
     fill(); calc();
   });
