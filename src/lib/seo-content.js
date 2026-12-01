@@ -63,7 +63,7 @@ export function buildRecordContent(record) {
                 ? `Để thực nhận <b>${m(r.net)}</b> mỗi tháng${dep ? ` với ${dep} người phụ thuộc` : ''} tại vùng ${p.region || 1}, mức lương Gross cần thỏa thuận là <b>${m(r.gross)}</b>.`
                 : `Với mức lương Gross <b>${m(r.gross)}</b>/tháng${dep ? `, ${dep} người phụ thuộc` : ', không có người phụ thuộc'}, vùng ${p.region || 1}, bạn thực nhận <b>${m(r.net)}</b>/tháng.`,
               `Người lao động đóng bảo hiểm bắt buộc ${m(r.insurance)} (BHXH ${m(r.bhxh)}, BHYT ${m(r.bhyt)}, BHTN ${m(r.bhtn)}) và thuế TNCN ${m(r.pit)}. Thuế suất thực tế ${fmtPct(r.effectiveTaxRate, 'vi', 2)}, tỷ lệ thực nhận ${fmtPct(r.takeHomeRate, 'vi', 1)}.`,
-              `Doanh nghiệp phải chi tổng cộng ${m(r.employerCost)} cho vị trí này (gồm ${m(r.employer.total)} bảo hiểm phần công ty đóng). Cách tính áp dụng giảm trừ gia cảnh ${fmtNum(TAX_CONFIG.personalDeduction)} đ/tháng cho bản thân, ${fmtNum(TAX_CONFIG.dependentDeduction)} đ/người phụ thuộc và biểu thuế lũy tiến 5 bậc; trần đóng BHTN theo lương tối thiểu vùng ${periodRange(MW, 'vi')} (${MW.source}).`
+              `Doanh nghiệp phải chi tổng cộng ${m(r.employerCost)} cho vị trí này (gồm ${m(r.employer.total)} bảo hiểm phần công ty đóng). Cách tính áp dụng giảm trừ gia cảnh ${fmtNum(TAX_CONFIG.personalDeduction)} đ/tháng cho bản thân, ${fmtNum(TAX_CONFIG.dependentDeduction)} đ/người phụ thuộc và biểu thuế lũy tiến 5 bậc; trần đóng BHTN theo lương tối thiểu vùng ${periodRange(MW, 'vi')} (${escapeHtml(MW.source)}).`
             ],
             table: [
               ['Lương Gross', m(r.gross)], ['BHXH 8%', m(r.bhxh)], ['BHYT 1,5%', m(r.bhyt)], ['BHTN 1%', m(r.bhtn)],
@@ -82,7 +82,7 @@ export function buildRecordContent(record) {
                 ? `To take home <b>${m(r.net)}</b> per month${dep ? ` with ${dep} dependent(s)` : ''}, the required gross salary is <b>${m(r.gross)}</b>.`
                 : `A gross monthly salary of <b>${m(r.gross)}</b>${dep ? ` with ${dep} dependent(s)` : ''} results in a net income of <b>${m(r.net)}</b>.`,
               `Employee insurance is ${m(r.insurance)} and personal income tax is ${m(r.pit)} (effective rate ${fmtPct(r.effectiveTaxRate, 'en', 2)}).`,
-              `Total employer cost: ${m(r.employerCost)}. Calculation uses the 2026 personal deduction of ${fmtNum(TAX_CONFIG.personalDeduction, 'en')} VND and the 5-bracket progressive tax.`
+              `Total employer cost: ${m(r.employerCost)}. Calculation uses the 2026 personal deduction of ${fmtNum(TAX_CONFIG.personalDeduction, 'en')} VND and the 5-bracket progressive tax; the unemployment-insurance cap uses the regional minimum wage ${periodRange(MW, 'en')} (${escapeHtml(MW.source)}).`
             ],
             table: [
               ['Gross', m(r.gross)], ['Social insurance 8%', m(r.bhxh)], ['Health insurance 1.5%', m(r.bhyt)], ['Unemployment 1%', m(r.bhtn)],
@@ -656,7 +656,8 @@ export function buildRecordContent(record) {
       const P = MIN_WAGE_PERIODS[MIN_WAGE_PERIODS.length - 1];
       const PREV = MIN_WAGE_PERIODS.length > 1 ? MIN_WAGE_PERIODS[MIN_WAGE_PERIODS.length - 2] : null;
       const span = (q) => periodRange(q, 'vi');
-      const basis = `Căn cứ: Điều 46, 47 Bộ luật Lao động 2019; Điều 8 NĐ 145/2020/NĐ-CP; Điều 38, 39 Luật Việc làm 74/2025/QH15; lương tối thiểu vùng theo ${P.source} (tháng cuối cùng đóng BHTN ${span(P)})${PREV ? `, ${PREV.source} (${span(PREV)})` : ''}.`;
+      const srcOf = (q) => escapeHtml(q.source);
+      const basis = `Căn cứ: Điều 46, 47 Bộ luật Lao động 2019; Điều 8 NĐ 145/2020/NĐ-CP; Điều 38, 39 Luật Việc làm 74/2025/QH15; lương tối thiểu vùng theo ${srcOf(P)} (tháng cuối cùng đóng BHTN ${span(P)})${PREV ? `, ${srcOf(PREV)} (${span(PREV)})` : ''}.`;
       if (p.kind === 'ui') {
         const S = Number(p.salary);
         if (!Number.isFinite(S) || S <= 0) { out = { h1: record.title || record.slug, intro: [record.title || ''], table: [], faq: [] }; break; }
@@ -669,9 +670,9 @@ export function buildRecordContent(record) {
         out = {
           h1: `Trợ cấp thất nghiệp lương ${tr(S)} được bao nhiêu?`,
           intro: [
-            `Lương đóng bảo hiểm thất nghiệp bình quân 6 tháng cuối <b>${tr(S)}</b>, tháng cuối cùng đóng BHTN ${span(P)}: trợ cấp thất nghiệp <b>${m(reg[0].monthly)}/tháng</b> (vùng I)${capped ? `, đã bị giới hạn ở mức trần 5 lần lương tối thiểu vùng theo ${P.source} (60% lương là ${m(0.6 * S)})` : ` (60% mức lương)`}.`,
+            `Lương đóng bảo hiểm thất nghiệp bình quân 6 tháng cuối <b>${tr(S)}</b>, tháng cuối cùng đóng BHTN ${span(P)}: trợ cấp thất nghiệp <b>${m(reg[0].monthly)}/tháng</b> (vùng I)${capped ? `, đã bị giới hạn ở mức trần 5 lần lương tối thiểu vùng theo ${srcOf(P)} (60% lương là ${m(0.6 * S)})` : ` (60% mức lương)`}.`,
             `Đóng đủ 12–36 tháng được hưởng 3 tháng, tổng <b>${m(rows[0].u.total)}</b>; sau đó cứ thêm đủ 12 tháng được thêm 1 tháng, tối đa 12 tháng (đóng từ 144 tháng): tổng tối đa <b>${m(rows[11].u.total)}</b>. ${reg.some((x) => x.capped) ? `Ở vùng có lương tối thiểu thấp, mức trần nhỏ hơn: vùng II ${m(reg[1].monthly)}, vùng III ${m(reg[2].monthly)}, vùng IV ${m(reg[3].monthly)}/tháng.` : ''}`,
-            ...(differs ? [`Nếu tháng cuối cùng đóng BHTN trong khoảng ${span(PREV)}, trần tính theo lương tối thiểu vùng của ${PREV.source} nên mức hưởng/tháng là: vùng I ${m(regPrev[0].monthly)}, vùng II ${m(regPrev[1].monthly)}, vùng III ${m(regPrev[2].monthly)}, vùng IV ${m(regPrev[3].monthly)}.`] : []),
+            ...(differs ? [`Nếu tháng cuối cùng đóng BHTN trong khoảng ${span(PREV)}, trần tính theo lương tối thiểu vùng của ${srcOf(PREV)} nên mức hưởng/tháng là: vùng I ${m(regPrev[0].monthly)}, vùng II ${m(regPrev[1].monthly)}, vùng III ${m(regPrev[2].monthly)}, vùng IV ${m(regPrev[3].monthly)}.`] : []),
             `Điều kiện: đã đóng BHTN từ đủ 12 tháng trong 24 tháng trước khi nghỉ việc, chấm dứt hợp đồng đúng luật (không tự ý bỏ việc trái luật). ${basis}`
           ],
           table: [1, 2, 3, 4].map((r, i) => [`Mức hưởng/tháng – vùng ${RN[i]}, tháng cuối đóng BHTN ${span(P)} (trần ${m(reg[i].cap)})`, m(reg[i].monthly)]).concat(
