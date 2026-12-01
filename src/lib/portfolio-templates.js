@@ -1,9 +1,31 @@
 // Portfolio site generator: every style returns one self-contained HTML document (inline CSS/JS, Google Fonts only).
 // The same string feeds the live preview iframe (srcdoc) and the .html download.
 import { escapeHtml as e } from './format.js';
-import { buildVietQrSvg } from './vietqr.js';
+import { buildVietQrSvg, resolveBankBin } from './vietqr.js';
 
-const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
+// Người nhận cọc là chính người dùng. Tài khoản ủng hộ của chủ trang từng là giá trị mặc định (đến 12/2026)
+// và đã được lưu trong trình duyệt; chỉ dùng để xoá khỏi dữ liệu đã lưu (cùng quy tắc với doc-templates.js).
+const LEGACY_DEFAULT_PAYEES = [{ bank: 'VietinBank', account: '105612356699' }];
+export function scrubLegacyPayee(saved, bankKey = 'bankName', accKey = 'bankAccount') {
+  const values = { ...(saved || {}) };
+  const acc = String(values[accKey] ?? '').replace(/\s+/g, '');
+  const hit = LEGACY_DEFAULT_PAYEES.find((p) => p.account === acc);
+  if (!hit) return { values, changed: false };
+  values[accKey] = '';
+  if (String(values[bankKey] ?? '').trim().toLowerCase() === hit.bank.toLowerCase()) values[bankKey] = '';
+  return { values, changed: true };
+}
+// resolveBankBin() trả BIN VietinBank khi không nhận ra tên ngân hàng; chỉ tạo QR khi nhận ra đúng ngân hàng.
+function knownBankBin(bank) {
+  const raw = String(bank || '').trim();
+  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (key.length < 2) return '';
+  const bin = resolveBankBin(raw);
+  if (bin !== '970415') return bin;
+  return /^(970415|ctg|icb)$/.test(key) || key.includes('vietin') ? bin : '';
+}
+
+const lines =(s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
 const list = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(v || '') ? v : d);
 const safeUrl = (u) => (/^(https?:\/\/|mailto:)/i.test(String(u || '').trim()) ? e(String(u).trim()) : '');
@@ -2784,10 +2806,13 @@ function clientMagnetHtml(d, values, lang = 'vi') {
 
   const phoneRaw = String(values.bookingPhone || '').replace(/[^\d+]/g, '');
   const payUrl = safeUrl(values.paymentLink);
-  const rawBank = String(values.bankName || 'VietinBank').trim();
-  const rawAcc = String(values.bankAccount || '105612356699').replace(/\s+/g, '');
-  const bankName = e(rawBank);
-  const bankAcc = e(rawAcc);
+  const rawBank = String(values.bankName || '').trim();
+  const rawAcc = String(values.bankAccount || '').replace(/\s+/g, '');
+  const bankBin = rawBank && rawAcc ? knownBankBin(rawBank) : '';
+  // Không có ngân hàng nhận ra được + số tài khoản của chính người dùng thì không in khối nhận cọc nào.
+  const bankName = bankBin ? e(rawBank) : '';
+  const bankAcc = bankBin ? e(rawAcc) : '';
+  const bankHolder = bankBin ? e(String(values.bankHolder || '').trim()) : '';
   const emailRaw = String(values.email || 'hello@example.com').trim();
   const availTxt = e(values.availability || (vi ? 'Đang nhận dự án & Commission mới' : 'Available for new projects & commissions'));
 
@@ -2795,11 +2820,11 @@ function clientMagnetHtml(d, values, lang = 'vi') {
     const vnd100 = parsePriceVnd(p.rawPrice || p.price);
     const vnd30 = Math.round(vnd100 * 0.3);
     const memoBase = `Coc ${p.rawTier || p.tier || d.name}`.slice(0, 25);
-    const svg30 = buildVietQrSvg({ bank: rawBank, account: rawAcc, amount: vnd30 >= 1000 ? vnd30 : 0, memo: memoBase });
-    const svg100 = buildVietQrSvg({ bank: rawBank, account: rawAcc, amount: vnd100 >= 1000 ? vnd100 : 0, memo: `TT ${p.rawTier || p.tier || d.name}`.slice(0, 25) });
+    const svg30 = bankBin ? buildVietQrSvg({ bin: bankBin, account: rawAcc, amount: vnd30 >= 1000 ? vnd30 : 0, memo: memoBase }) : '';
+    const svg100 = bankBin ? buildVietQrSvg({ bin: bankBin, account: rawAcc, amount: vnd100 >= 1000 ? vnd100 : 0, memo: `TT ${p.rawTier || p.tier || d.name}`.slice(0, 25) }) : '';
     return { ...p, vnd100, vnd30, svg30, svg100 };
   });
-  const defaultQrSvg = packages[0]?.svg30 || buildVietQrSvg({ bank: rawBank, account: rawAcc, amount: 0, memo: `Coc du an ${values.name || ''}` });
+  const defaultQrSvg = !bankBin ? '' : packages[0]?.svg30 || buildVietQrSvg({ bin: bankBin, account: rawAcc, amount: 0, memo: `Coc du an ${values.name || ''}` });
   const qrDataList = packages.map((p) => ({
     label: `${p.tier} (${p.price})`,
     price: p.price,
@@ -2847,6 +2872,7 @@ function clientMagnetHtml(d, values, lang = 'vi') {
           <div style="text-align:center;margin-top:10px">
             <div style="font-size:11px;font-weight:800;color:#047857;text-transform:uppercase;letter-spacing:.05em">🏦 ${bankName}</div>
             <div style="font-size:16px;font-weight:900;color:#0f172a;margin:3px 0;font-family:monospace">${bankAcc}</div>
+            ${bankHolder ? `<div style="font-size:12px;font-weight:700;color:#334155;margin:0 0 4px">${bankHolder}</div>` : ''}
             <button type="button" data-pf-copy-stk="${bankAcc}" style="font-size:11.5px;padding:4px 12px;border-radius:99px;border:1.5px solid #059669;background:#fff;color:#059669;cursor:pointer;font-weight:800">📋 ${vi ? 'Sao chép Số TK' : 'Copy Account'}</button>
             <div data-pf-qr-amt style="font-size:12px;color:#334155;margin:8px 0 6px;font-weight:600">${packages[0]?.vnd30 >= 1000 ? `${vi ? 'Cọc 30%' : '30% Deposit'}: <b style="color:#047857">${packages[0].vnd30.toLocaleString('vi-VN')}đ</b>` : (vi ? 'Quét mã VietQR để chuyển khoản nhanh' : 'Scan VietQR for instant transfer')}</div>
             <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
@@ -2895,7 +2921,7 @@ function clientMagnetHtml(d, values, lang = 'vi') {
   </style>
   <button type="button" class="pf-mag-fab" id="pf-mag-open">
     <span class="pf-mag-dot"></span>
-    <span>⚡ ${vi ? 'Đặt Dịch Vụ & Quét QR Thanh Toán' : 'Book Package & QR Checkout'}</span>
+    <span>⚡ ${bankAcc ? (vi ? 'Đặt Dịch Vụ & Quét QR Thanh Toán' : 'Book Package & QR Checkout') : (vi ? 'Đặt Dịch Vụ' : 'Book a Package')}</span>
   </button>
   <div class="pf-mag-modal" id="pf-mag-modal">
     <div class="pf-mag-box">
@@ -2918,7 +2944,7 @@ function clientMagnetHtml(d, values, lang = 'vi') {
         <div class="pf-qr-svg-frame" style="width:120px;height:120px" data-pf-qr-svg>${defaultQrSvg}</div>
         <div style="flex:1;min-width:190px">
           <div style="font-size:11px;font-weight:800;color:#047857;text-transform:uppercase">⚡ ${vi ? 'Quét VietQR Đặt Cọc Giữ Lịch Ngay' : 'Instant VietQR Deposit Checkout'}</div>
-          <div style="font-size:13px;font-weight:800;color:#0f172a;margin:3px 0">${bankName} · <span id="pf-mag-acc">${bankAcc}</span> <button type="button" id="pf-mag-copy-acc" data-pf-copy-stk="${bankAcc}" style="font-size:10.5px;padding:2px 7px;border-radius:99px;border:1px solid #059669;background:#fff;color:#059669;cursor:pointer;font-weight:700">${vi ? 'Sao chép STK' : 'Copy'}</button></div>
+          <div style="font-size:13px;font-weight:800;color:#0f172a;margin:3px 0">${bankName} · <span id="pf-mag-acc">${bankAcc}</span>${bankHolder ? ` · ${bankHolder}` : ''} <button type="button" id="pf-mag-copy-acc" data-pf-copy-stk="${bankAcc}" style="font-size:10.5px;padding:2px 7px;border-radius:99px;border:1px solid #059669;background:#fff;color:#059669;cursor:pointer;font-weight:700">${vi ? 'Sao chép STK' : 'Copy'}</button></div>
           <div id="pf-mag-qr-amt" data-pf-qr-amt style="font-size:12px;color:#334155;margin-bottom:6px">${vi ? 'Tự động điền số tiền cọc 30% theo gói chọn' : 'Auto-fills 30% deposit for selected tier'}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" data-qr-ratio="0.3" class="pf-qr-mode on" style="font-size:11px;padding:4px 9px;border-radius:8px;border:1px solid #059669;background:#059669;color:#fff;cursor:pointer;font-weight:700">${vi ? 'Cọc 30% giữ lịch' : '30% Deposit'}</button>
@@ -3096,8 +3122,9 @@ export function portfolioFields(lang = 'vi') {
     { name: 'email', label: 'Email', default: 'hello@hamy.design' },
     { name: 'bookingPhone', label: vi ? 'Số Zalo / WhatsApp chốt khách nhanh' : 'WhatsApp / Phone for Instant Client Booking', default: vi ? '0901234567' : '+15552345678' },
     { name: 'paymentLink', label: vi ? 'Link Nhận Cọc / Thanh Toán (VietQR, Momo, PayPal, Calendly)' : 'Deposit / Payment or Calendly Booking URL (https://...)', default: '' },
-    { name: 'bankName', label: vi ? 'Ngân hàng nhận cọc VietQR tự động (VD: VietinBank, MB, VCB)' : 'Bank Name for Instant QR Deposit', default: 'VietinBank' },
-    { name: 'bankAccount', label: vi ? 'Số tài khoản nhận cọc VietQR trực tiếp trên Portfolio' : 'Bank Account Number for QR Deposit', default: '105612356699' },
+    { name: 'bankName', label: vi ? 'Ngân hàng nhận cọc của bạn (VD: Vietcombank, MB, VCB) – để trống nếu không cần mã QR' : 'Your bank for QR deposits (Vietnamese banks) – leave blank for no QR', default: '' },
+    { name: 'bankAccount', label: vi ? 'Số tài khoản của bạn (có cả ngân hàng và số tài khoản mới hiện mã VietQR)' : 'Your account number (the QR shows only when bank and account are both filled in)', default: '' },
+    { name: 'bankHolder', label: vi ? 'Tên chủ tài khoản (hiện cạnh mã QR để khách đối chiếu)' : 'Account holder name (shown next to the QR)', default: '' },
     { name: 'location', label: vi ? 'Nơi làm việc' : 'Location', default: vi ? 'Hà Nội, Việt Nam' : 'Hanoi, Vietnam' },
     { name: 'links', label: vi ? 'Liên kết – mỗi dòng: Tên | https://…' : 'Links – per line: Label | https://…', type: 'textarea', rows: 3, default: 'Website | https://example.com/\nInstagram | https://www.instagram.com/\nLinkedIn | https://www.linkedin.com/' },
     { name: 'skills', label: vi ? 'Kỹ năng & Chất liệu sáng tạo (phân tách dấu phẩy)' : 'Skills & Mediums (comma separated)', default: 'Hand-drawn Illustration, Watercolor, Branding, Motion Graphics, Procreate, Figma, Blender 3D' },

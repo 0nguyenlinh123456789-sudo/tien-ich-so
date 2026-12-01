@@ -7,7 +7,7 @@
 import { moneyToWords } from './numwords.js';
 import { escapeHtml as e, fmtNum } from './format.js';
 import { cvTemplates } from './cv-templates.js';
-import { buildVietQrSvg } from './vietqr.js';
+import { buildVietQrSvg, resolveBankBin } from './vietqr.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const viDate = (iso) => {
@@ -65,25 +65,55 @@ const signFields = [
   { name: 'signDate', label: 'Ngày ký', type: 'date', default: today() },
   { name: 'signPlace', label: 'Địa điểm ký', default: '' }
 ];
+// Người nhận tiền là chính người dùng: mặc định để trống, không có ô nào được tự điền số tài khoản.
 const payFields = [
-  { name: 'payBank', label: 'Ngân hàng nhận thanh toán / đặt cọc VietQR (VD: VietinBank, VCB, MB)', default: 'VietinBank' },
-  { name: 'payAccount', label: 'Số tài khoản nhận tiền (để tạo mã VietQR tự động trên hợp đồng/báo giá)', default: '105612356699' }
+  { name: 'payBank', label: 'Ngân hàng nhận tiền của bạn (VD: Vietcombank, VCB, MB, BIDV) – để trống nếu không cần mã QR', default: '' },
+  { name: 'payAccount', label: 'Số tài khoản nhận tiền của bạn (có cả ngân hàng và số tài khoản mới in mã VietQR)', default: '' },
+  { name: 'payName', label: 'Tên chủ tài khoản (in cạnh mã QR để bên kia đối chiếu)', default: '' }
 ];
+
+// Số tài khoản ủng hộ của chủ trang từng bị đặt làm giá trị mặc định cho ô nhận tiền (đến 12/2026) và đã được
+// lưu vào trình duyệt của người dùng. Chỉ dùng để xoá khỏi dữ liệu đã lưu, không bao giờ in ra.
+export const LEGACY_DEFAULT_PAYEES = [{ bank: 'VietinBank', account: '105612356699' }];
+
+/** Bỏ ngân hàng/số tài khoản mặc định cũ khỏi dữ liệu đã lưu. Trả về { values, changed }. */
+export function scrubLegacyPayee(saved, bankKey = 'payBank', accKey = 'payAccount') {
+  const values = { ...(saved || {}) };
+  const acc = String(values[accKey] ?? '').replace(/\s+/g, '');
+  const hit = LEGACY_DEFAULT_PAYEES.find((p) => p.account === acc);
+  if (!hit) return { values, changed: false };
+  values[accKey] = '';
+  if (String(values[bankKey] ?? '').trim().toLowerCase() === hit.bank.toLowerCase()) values[bankKey] = '';
+  return { values, changed: true };
+}
+
+// resolveBankBin() trả BIN của VietinBank khi không nhận ra tên ngân hàng; mã QR khi đó sẽ chuyển nhầm ngân hàng.
+// Chỉ tạo QR khi tên ngân hàng được nhận ra thật.
+export function knownBankBin(bank) {
+  const raw = String(bank || '').trim();
+  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (key.length < 2) return '';
+  const bin = resolveBankBin(raw);
+  if (bin !== '970415') return bin;
+  return /^(970415|ctg|icb)$/.test(key) || key.includes('vietin') ? bin : '';
+}
+
 const vietQrPayBox = (v, amountVnd, memoText) => {
-  const bank = String(v.payBank || 'VietinBank').trim();
-  const acc = String(v.payAccount || '105612356699').replace(/\s+/g, '');
+  const bank = String(v.payBank || '').trim();
+  const acc = String(v.payAccount || '').replace(/\s+/g, '');
   if (!bank || !acc) return '';
+  const holder = String(v.payName || '').trim();
   const amt = num(amountVnd);
   const memoStr = String(memoText || 'Thanh toan hop dong').slice(0, 45);
-  const svgQr = buildVietQrSvg({ bank, account: acc, amount: amt >= 1000 ? amt : 0, memo: memoStr });
-  const memo = encodeURIComponent(memoStr);
-  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bank)}-${encodeURIComponent(acc)}-compact2.png?addInfo=${memo}${amt >= 1000 ? `&amount=${amt}` : ''}`;
+  const bin = knownBankBin(bank);
+  const svgQr = bin ? buildVietQrSvg({ bin, account: acc, amount: amt >= 1000 ? amt : 0, memo: memoStr }) : '';
   return `<div style="margin:14px 0;padding:12px 14px;border:1.5px solid #0f172a;border-radius:8px;display:flex;align-items:center;gap:14px;background:#f8fafc">
-    ${svgQr ? `<div style="width:108px;height:108px;flex-shrink:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:3px">${svgQr}</div>` : `<img src="${qrUrl}" alt="VietQR" style="width:108px;height:108px;object-fit:contain;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:3px" />`}
+    ${svgQr ? `<div style="width:108px;height:108px;flex-shrink:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:3px">${svgQr}</div>` : ''}
     <div style="font-size:13px;line-height:1.5">
-      <b>THÔNG TIN CHUYỂN KHOẢN / ĐẶT CỌC NHANH (VIETQR NAPAS 247)</b><br>
+      <b>${svgQr ? 'THÔNG TIN CHUYỂN KHOẢN (QUÉT MÃ VIETQR)' : 'THÔNG TIN CHUYỂN KHOẢN'}</b><br>
       Ngân hàng thụ hưởng: <b>${e(bank)}</b> &nbsp;|&nbsp; Số tài khoản: <b>${e(acc)}</b><br>
-      ${amt >= 1000 ? `Số tiền tự động điền: <b>${fmtNum(amt)} đồng</b> (${moneyWords(amt)})<br>` : ''}
+      ${holder ? `Chủ tài khoản: <b>${e(holder)}</b><br>` : ''}
+      ${amt >= 1000 ? `Số tiền: <b>${fmtNum(amt)} đồng</b> (${moneyWords(amt)})<br>` : ''}
       Nội dung chuyển khoản: <b>${e(memoStr)}</b>
     </div>
   </div>`;
@@ -319,7 +349,7 @@ function vnContracts() {
         ${signBlock('BÊN SỬ DỤNG DỊCH VỤ', 'BÊN CUNG ỨNG DỊCH VỤ')}</div>`
     },
     {
-      id: 'baogia', category: 'Dịch vụ & Thương mại', name: 'Báo giá & Đề nghị thanh toán / Đặt cọc (kèm mã VietQR)',
+      id: 'baogia', category: 'Dịch vụ & Thương mại', name: 'Báo giá & Đề nghị thanh toán / Đặt cọc (tùy chọn mã VietQR)',
       law: `${BLDS} – Đề nghị giao kết hợp đồng và xác nhận đặt cọc thanh toán`,
       fields: [
         ...orgFields('a', 'Đơn vị / Cá nhân gửi báo giá'),
@@ -343,7 +373,7 @@ function vnContracts() {
           <tr><td colspan="5" style="${td};text-align:right"><b>TỔNG CỘNG THANH TOÁN</b></td><td style="${td};text-align:right"><b>${fmtNum(total)} đ</b></td></tr>
           <tr><td colspan="5" style="${td};text-align:right"><b>Số tiền đặt cọc / tạm ứng đợt 1 (${depPct}%)</b></td><td style="${td};text-align:right"><b>${fmtNum(depAmt)} đ</b></td></tr></table>
           Bằng chữ (tổng cộng): ${moneyWords(total)}.`)}
-        ${art(2, 'Phương thức thanh toán & Quét mã VietQR đặt cọc ngay', `Khách hàng xác nhận triển khai bằng cách chuyển khoản đặt cọc đợt 1 (${depPct}% tương đương <b>${fmtNum(depAmt)} đồng</b>). Báo giá có hiệu lực trong vòng ${num(v.validDays) || 15} ngày kể từ ngày lập.${vietQrPayBox(v, depAmt, 'Tam ung bao gia ' + (v.bName || ''))}`)}
+        ${art(2, 'Phương thức thanh toán', `Khách hàng xác nhận triển khai bằng cách chuyển khoản đặt cọc đợt 1 (${depPct}% tương đương <b>${fmtNum(depAmt)} đồng</b>). Báo giá có hiệu lực trong vòng ${num(v.validDays) || 15} ngày kể từ ngày lập.${vietQrPayBox(v, depAmt, 'Tam ung bao gia ' + (v.bName || ''))}`)}
         ${signBlock('XÁC NHẬN CỦA KHÁCH HÀNG', 'ĐƠN VỊ LẬP BÁO GIÁ')}</div>`;
       }
     },

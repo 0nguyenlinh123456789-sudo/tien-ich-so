@@ -287,7 +287,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
 </div>
 
 <script>
-  import { renderPortfolio, portfolioFields, SECTION_KEYS, SECTION_NAMES, placeholder, handDrawnPlaceholder, sampleLogoSvg, sampleBannerSvg, sampleProductSvg, classifyRatio } from '../../lib/portfolio-templates.js';
+  import { renderPortfolio, portfolioFields, SECTION_KEYS, SECTION_NAMES, placeholder, handDrawnPlaceholder, sampleLogoSvg, sampleBannerSvg, sampleProductSvg, classifyRatio, scrubLegacyPayee } from '../../lib/portfolio-templates.js';
   import { downloadBlob, escapeHtml } from '../../lib/format.js';
   import { safeImageSrc } from '../../lib/safe-url.js';
   import { openImageEditor } from '../../lib/image-editor.js';
@@ -343,6 +343,14 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
 
     let saved: Record<string, any> = {};
     try { saved = JSON.parse(localStorage.getItem(storeKey) || '{}'); } catch { saved = {}; }
+    {
+      // Bỏ số tài khoản mặc định cũ (tài khoản ủng hộ của trang) đã lưu trong trình duyệt trước 12/2026.
+      const cleaned = scrubLegacyPayee(saved);
+      if (cleaned.changed) {
+        saved = cleaned.values;
+        try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch { /* blocked */ }
+      }
+    }
 
     type Project = { title: string; cat: string; year: string; desc: string; link: string; orig: string; img: string; edit: any; challenge: string; solution: string; result: string; gallery: string[]; open?: boolean };
     const blank = (p: Partial<Project> = {}): Project => ({ title: '', cat: '', year: String(new Date().getFullYear()), desc: '', link: '', orig: '', img: '', edit: null, challenge: '', solution: '', result: '', gallery: [], ...p });
@@ -443,7 +451,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     };
 
     const fieldHtml = (f: any) => {
-      const rawSaved = (f.name === 'bankName' || f.name === 'bankAccount') ? (saved[f.name] || f.default || '') : (saved[f.name] ?? f.default ?? '');
+      const rawSaved = saved[f.name] ?? f.default ?? '';
       const val = escapeHtml(rawSaved);
       if (f.type === 'hidden') return `<input type="hidden" name="${f.name}" value="${val}" />`;
       const id = `pf-${f.name}`;
@@ -479,7 +487,7 @@ ${SWATCHES.map(([c, n]) => `<button type="button" data-sw="${c}" title="${escape
     };
 
     const GROUPS = [
-      { t: L('① Hồ sơ chính & Nhận cọc VietQR', '① Main Profile & Instant Deposit'), keys: ['name', 'role', 'availability', 'manifesto', 'signature', 'bio', 'email', 'bookingPhone', 'bankName', 'bankAccount', 'paymentLink', 'location', 'links', 'skills'], open: true },
+      { t: L('① Hồ sơ chính & Nhận cọc VietQR', '① Main Profile & Instant Deposit'), keys: ['name', 'role', 'availability', 'manifesto', 'signature', 'bio', 'email', 'bookingPhone', 'bankName', 'bankAccount', 'bankHolder', 'paymentLink', 'location', 'links', 'skills'], open: true },
       { t: L('② Bảng giá, Dịch vụ & Mục mở rộng', '② Pricing, Services & Extra Sections'), keys: ['sections', 'stats', 'services', 'pricing', 'process', 'testimonials', 'experience', 'awards', 'clients'], layout: true, open: false },
       { t: L('③ Chất liệu Giấy, Font & Màu sắc', '③ Paper Texture, Font & Color'), keys: ['paperTexture', 'handSticker', 'font', 'color', 'coverMode'], open: false }
     ];

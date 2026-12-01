@@ -218,7 +218,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
 </style>
 
 <script>
-  import { getTemplates } from '../../lib/doc-templates.js';
+  import { getTemplates, scrubLegacyPayee } from '../../lib/doc-templates.js';
   import { resolveCvId } from '../../lib/cv-templates.js';
   import { downloadBlob, escapeHtml } from '../../lib/format.js';
   import { safeImageSrc } from '../../lib/safe-url.js';
@@ -422,6 +422,8 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       q('[data-doc-law]').textContent = tp.law ? (vi ? 'Căn cứ: ' : 'Legal basis: ') + tp.law : '';
       let saved: Record<string, string> = {};
       if (!useDefaults) { try { saved = JSON.parse(localStorage.getItem(storeKey(tp)) || '{}'); } catch { saved = {}; } }
+      // Bỏ số tài khoản mặc định cũ (tài khoản ủng hộ của trang) đã lưu trước 12/2026; render() bên dưới ghi lại bản sạch.
+      saved = scrubLegacyPayee(saved).values;
       photo = safeImageSrc(saved.photo) ? String(saved.photo).trim() : '';
       photoOrig = photo;
       photoShape = saved.photoShape || 'circle';
@@ -430,7 +432,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         if (saved[k] !== undefined) sel.value = saved[k];
       });
       fieldsEl.innerHTML = tp.fields.map((fd: any) => {
-        const rawSaved = (fd.name === 'payBank' || fd.name === 'payAccount') ? (saved[fd.name] || fd.default || '') : (saved[fd.name] ?? fd.default ?? '');
+        const rawSaved = saved[fd.name] ?? fd.default ?? '';
         const val = escapeHtml(rawSaved);
         const id = `doc-${fd.name}`;
         const label = `<label class="label" for="${id}">${escapeHtml(fd.label)}</label>`;
