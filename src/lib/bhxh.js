@@ -45,10 +45,11 @@ export function pensionRate(sex, years) {
   return Math.min(75, r);
 }
 
-// Minimum pension: Luật BHXH 41/2024/QH15 Điều 141 k11 (hiệu lực 01/07/2025): people who joined compulsory BHXH
-// before 01/07/2025 and have at least 20 full years of compulsory contributions get at least mức tham chiếu,
+// Minimum pension: Luật BHXH 41/2024/QH15 Điều 141 k11 (hiệu lực 01/07/2025): people who had joined BHXH (any kind)
+// before 01/07/2025 and have at least 20 full years of COMPULSORY contributions get at least mức tham chiếu,
 // which equals lương cơ sở while it exists (Điều 141 k13): 2.530.000 from 01/07/2026 (NĐ 161/2026/NĐ-CP).
-// "Đủ 20 năm" counts real months, not the rounded years used for the rate.
+// "Đủ 20 năm" counts real months, not the rounded years used for the rate. The form has a single "years paid"
+// input, so voluntary years cannot be told apart; the page says the 20 years must be compulsory.
 export function pension({ sex, years, months = 0, avg, joinedBefore2025 = true }) {
   const y = roundYears(years, months);
   const rate = pensionRate(sex, y);
@@ -62,15 +63,15 @@ export function pension({ sex, years, months = 0, avg, joinedBefore2025 = true }
 // Mother: Luật BHXH Điều 53 k1 refers to BLLĐ Điều 139 k1, as amended by Luật Dân số 113/2025/QH15 Điều 29 k1
 // (hiệu lực 01/07/2026): 6 months; 7 months for a second child; twins or more: +1 month per baby from the second.
 // Paid at 100% of the 6-month average, plus a lump sum of 2 × mức tham chiếu per baby.
-// A second birth that is twins or more is not settled by the texts: we use the lower reading (6 + extra babies,
-// which is never below 7) and flag it as `unsettled` so the page can say "hỏi cơ quan BHXH".
+// The extra months add up: a second birth that is twins gets 7 + 1 = 8 months, triplets 9. Bộ Nội vụ answered the
+// same question this way (lsvn.vn, 11/9/2026: "sinh con thứ hai … mà sinh đôi thì … là 8 tháng").
 export function maternity({ avg, children = 1, livingChildren = 0, birthDate = '' }) {
   const kids = babies(children);
   const second = secondChildRule(livingChildren, birthDate);
-  const months = kids >= 2 ? 6 + (kids - 1) : second ? 7 : 6;
+  const months = (second ? 7 : 6) + (kids - 1);
   const monthly = avg;
   const lump = 2 * BASE_SALARY * kids;
-  return { months, monthly, children: kids, leavePay: monthly * months, lump, total: monthly * months + lump, secondChild: second, unsettled: second && kids >= 2 };
+  return { months, monthly, children: kids, leavePay: monthly * months, lump, total: monthly * months + lump, secondChild: second };
 }
 
 // Father: Luật BHXH 41/2024/QH15 Điều 53 k2: a) 5 working days; b) 7 for a C-section or a baby under 32 weeks;

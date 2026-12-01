@@ -59,10 +59,23 @@ test('Luật Dân số 113/2025/QH15 Điều 29 k1 + NĐ 168/2026/NĐ-CP Điều
   assert.equal(maternity({ avg, livingChildren: 1, birthDate: '2026-06-30' }).months, 6);
   // Đã có 2 con đẻ còn sống (sinh con thứ ba): 6 tháng.
   assert.equal(maternity({ avg, livingChildren: 2 }).months, 6);
-  // Sinh đôi lần đầu: 6 + 1 tháng; sinh đôi khi đã có 1 con: văn bản chưa rõ, tạm tính mức thấp và gắn cờ.
+  // Sinh đôi lần đầu: 6 + 1 tháng; sinh ba lần đầu: 6 + 2.
   assert.equal(maternity({ avg, children: 2 }).months, 7);
+  assert.equal(maternity({ avg, children: 3 }).months, 8);
+});
+
+test('Luật Dân số 113/2025/QH15 Điều 29 k1 (khoản 1 Điều 139 BLLĐ, hiệu lực 01/7/2026): sinh con thứ hai mà sinh đôi được 8 tháng, sinh ba 9 tháng (Bộ Nội vụ trả lời, lsvn.vn 11/9/2026)', () => {
+  const avg = 10_000_000;
   const t = maternity({ avg, children: 2, livingChildren: 1 });
-  assert.equal(t.months, 7); assert.equal(t.unsettled, true); assert.equal(t.lump, 4 * BASE_SALARY);
+  assert.equal(t.months, 8); assert.equal(t.secondChild, true);
+  assert.equal(t.lump, 4 * BASE_SALARY);
+  assert.equal(t.total, 90_120_000);
+  assert.equal('unsettled' in t, false);
+  assert.equal(maternity({ avg, children: 3, livingChildren: 1 }).months, 9);
+  // Sinh đôi trước 01/7/2026 khi đang có 1 con: chưa áp dụng mức con thứ hai, vẫn 6 + 1.
+  assert.equal(maternity({ avg, children: 2, livingChildren: 1, birthDate: '2026-06-30' }).months, 7);
+  // Đã có 2 con đẻ còn sống mà sinh đôi: 6 + 1.
+  assert.equal(maternity({ avg, children: 2, livingChildren: 2 }).months, 7);
 });
 
 test('secondChildRule: ngày sinh trống = sinh từ 01/7/2026 (Luật 113/2025/QH15 Điều 30 k1)', () => {
@@ -92,7 +105,7 @@ test('Luật BHXH 41/2024/QH15 Điều 53 k2 (điểm c sửa bởi Luật 113/2
   assert.equal(paternity({ avg, children: 2, kind: 'preterm' }).days, 10);
 });
 
-test('Luật BHXH 41/2024/QH15 Điều 141 k11, k13 (hiệu lực 01/7/2025): lương hưu thấp nhất bằng mức tham chiếu khi đóng đủ 20 năm', () => {
+test('Luật BHXH 41/2024/QH15 Điều 141 k11, k13 (hiệu lực 01/7/2025): lương hưu thấp nhất bằng mức tham chiếu khi đã tham gia trước 1/7/2025 và có đủ 20 năm đóng bắt buộc', () => {
   assert.equal(BASE_SALARY, 2_530_000);
   let r = pension({ sex: 'm', years: 20, avg: 5_000_000 });
   assert.equal(r.rate, 45); assert.equal(r.floored, true); assert.equal(r.monthly, BASE_SALARY);
