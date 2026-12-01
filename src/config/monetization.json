@@ -1,5 +1,5 @@
 {
-  "_help": "Điền link 1 lần ở đây, toàn bộ trang sẽ tự nhận. Để trống \"\" để tắt từng mục. Offer có url rỗng sẽ không hiện. adsTxt: dán dòng ads.txt AdSense cấp, vd \"google.com, pub-XXXX, DIRECT, f08c47fec0942fa0\". downloadAdHtml: quảng cáo hiện vài giây trước khi tải file/in (để trống = tải ngay). stickyAdHtml: thanh quảng cáo dính đáy màn hình điện thoại. Offer có \"tools\" chỉ hiện ở đúng công cụ đó.",
+  "_help": "Điền link 1 lần ở đây, toàn bộ trang sẽ tự nhận. Để trống \"\" để tắt từng mục. Offer có url rỗng sẽ không hiện. adsTxt: dán dòng ads.txt AdSense cấp, vd \"google.com, pub-XXXX, DIRECT, f08c47fec0942fa0\". downloadAdHtml: không còn dùng: bấm tải file/in là chạy ngay, không chèn quảng cáo hay đếm ngược (sau đó có thể hiện 1 dòng nhỏ 'Ủng hộ', tối đa 1 lần mỗi phiên). stickyAdHtml: thanh quảng cáo dính đáy màn hình điện thoại. Offer có \"tools\" chỉ hiện ở đúng công cụ đó.",
   "smartLinkUrl": "",
   "smartLinkLabel": {
     "vi": "Ưu đãi từ nhà tài trợ",
@@ -34,16 +34,16 @@
   "inboundServices": {
     "enabled": true,
     "badge": {
-      "vi": "💎 DỊCH VỤ & HỢP TÁC · THANH TOÁN VIETQR 24/7",
-      "en": "💎 STUDIO & SPONSORSHIP · 24/7 VIETQR PAYMENT"
+      "vi": "Dịch vụ làm hộ · Chuyển khoản VietQR",
+      "en": "Done-for-you services · VietQR transfer"
     },
     "headline": {
       "vi": "Cần gắn Tên Miền Riêng (.com/.vn) cho Portfolio, Thiết kế Hồ sơ VIP hoặc Đặt Tài Trợ trên trang?",
       "en": "Want a Custom Domain (.com) for your Portfolio, Bespoke Design, or Sponsored Placement?"
     },
     "subtext": {
-      "vi": "Khách truy cập từ Google có thể tự đặt gói tự động hoặc tải trọn bộ mã nguồn chuẩn SEO ngay trên web.",
-      "en": "Instant self-service packages and high-converting tools for freelancers, creators and brands."
+      "vi": "Các gói do tác giả làm thủ công; chuyển khoản kèm số điện thoại để được liên hệ xác nhận.",
+      "en": "Each package is done by hand by the creator; add your phone number to the transfer memo so we can confirm."
     },
     "tiers": [
       {
@@ -59,7 +59,7 @@
         },
         "cta": {
           "vi": "Đặt gói ngay (VietQR)",
-          "en": "Book Instant Setup"
+          "en": "Book Setup"
         },
         "href": {
           "vi": "/ung-ho",

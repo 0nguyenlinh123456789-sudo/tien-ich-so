@@ -7,7 +7,7 @@ import Layout from '../layouts/Layout.astro';
 import ToolRenderer from './ToolRenderer.astro';
 import AffiliateCards from './AffiliateCards.astro';
 import AdSlot from './AdSlot.astro';
-import DonateBox from './DonateBox.astro';
+import { donateInfo, donateUrl } from '../lib/monetize.js';
 import { SECTIONS, toolsIn, primaryToolsIn, secondaryToolsIn, marketBadge, nextStepToolsFor, getTool, toolUrl, sectionUrl, recordUrl, homeUrl } from '../data/tools.js';
 import { buildRecordContent } from '../lib/seo-content.js';
 import { t } from '../i18n/ui.js';
@@ -35,9 +35,13 @@ const secondaryTools = secondaryToolsIn(sectionId, lang);
 
 // These tools already render offers and ads inside MonetizedResult.
 const LEGACY_MONETIZED = ['salary', 'loan', 'fire', 'numerology', 'tarot', 'goodday', 'compress', 'moneywords', 'documents', 'portfolio', 'fx'];
+// Under a tool: one small support link, no bank box and no paid packages.
+const hasDonate = Boolean(donateInfo() || donateUrl());
+const supportHref = vi ? '/ung-ho' : '/en/support';
 // Google shows ~155 chars; short UI copy is expanded with the SEO title and first FAQ answer.
 const metaDesc = (txt: string) => { const t = txt.replace(/\s+/g, ' ').trim(); return t.length <= 155 ? t : t.slice(0, 154).replace(/\s+\S*$/, '') + '…'; };
 const content = kind === 'record' ? buildRecordContent(record) : null;
+const isAddress = kind === 'record' && toolId === 'address';
 
 let title: string, description: string, h1: string, alternate: string | null;
 if (kind === 'index') {
@@ -179,7 +183,7 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
     <>
       <p class="mt-1.5 text-sm text-slate-500">{tool!.desc[lang]}</p>
       <div class="mt-6"><ToolRenderer toolId={toolId!} lang={lang} /></div>
-      {!LEGACY_MONETIZED.includes(toolId!) && (<><AffiliateCards context={section.context} tool={toolId} lang={lang} limit={4} /><AdSlot lang={lang} /><DonateBox lang={lang} compact={false} /></>)}
+      {!LEGACY_MONETIZED.includes(toolId!) && (<><AffiliateCards context={section.context} tool={toolId} lang={lang} limit={4} /><AdSlot lang={lang} />{hasDonate && <p class="mt-4 text-center text-sm text-slate-500 print:hidden">{vi ? 'Thấy hữu ích?' : 'Found this useful?'} <a href={supportHref} class="font-semibold text-brand-700 underline">☕ {vi ? 'Ủng hộ' : 'Support the site'}</a></p>}</>)}
       {toolFaq.length > 0 && (
         <section class="mt-10 max-w-3xl">
           <h2 class="mb-3 text-xl font-bold">{lang === 'vi' ? 'Câu hỏi thường gặp' : 'Frequently Asked Questions'}</h2>
@@ -196,6 +200,14 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
       <div class="prose-lite mt-4 max-w-3xl text-slate-700">
         {content.intro.map((p: string) => <p set:html={p} />)}
       </div>
+      {/* Address pages: people come to look up their old ward, so the search box goes above the long ward table. */}
+      {isAddress && (
+        <>
+          <h2 class="mt-6 mb-3 text-xl font-bold">Tra phường, xã cũ của bạn</h2>
+          <ToolRenderer toolId={toolId!} lang={lang} preset={record.params} autorun={true} />
+          {content.table.length > 0 && <h2 class="mt-10 mb-1 text-xl font-bold">Danh sách phường, xã mới và đơn vị cũ hợp thành</h2>}
+        </>
+      )}
       {content.table.length > 0 && (
         <div class="table-wrap mt-4 max-w-3xl bg-white">
           <table class="data-table"><tbody>
@@ -213,8 +225,12 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
           ))}
         </article>
       )}
-      <h2 class="mt-10 mb-3 text-xl font-bold">{toolId === 'address' ? 'Tra phường, xã cũ của bạn' : lang === 'vi' ? 'Tự tính lại với thông số của bạn' : 'Recalculate with your own numbers'}</h2>
-      <ToolRenderer toolId={toolId!} lang={lang} preset={record.params} autorun={true} />
+      {!isAddress && (
+        <>
+          <h2 class="mt-10 mb-3 text-xl font-bold">{lang === 'vi' ? 'Tự tính lại với thông số của bạn' : 'Recalculate with your own numbers'}</h2>
+          <ToolRenderer toolId={toolId!} lang={lang} preset={record.params} autorun={true} />
+        </>
+      )}
       {content.faq.length > 0 && (
         <section class="mt-10 max-w-3xl">
           <h2 class="mb-3 text-xl font-bold">FAQ</h2>

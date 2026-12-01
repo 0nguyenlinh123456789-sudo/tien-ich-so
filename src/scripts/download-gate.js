@@ -1,50 +1,41 @@
-// Shows the export / download modal (rendered once in Layout from monetization.json).
-// If downloadAdHtml is set, counts down for downloadAdSeconds; otherwise enables the download button immediately (0s wait) alongside VietQR support & VIP offers.
-export function gate(run) {
-  const el = typeof document !== 'undefined' && document.getElementById('dl-gate');
-  if (!el) return run();
-  const go = el.querySelector('[data-dl-go]');
-  if (!go) return run();
-  const label = go.dataset.label || '⬇ Download';
-  let n = Number(el.dataset.seconds ?? 0);
+// Every export button (format.js downloadBlob, CV, forms, portfolio, QR) goes through gate().
+// The download or print runs at once, inside the user's own click: nothing waits, counts down or asks first.
+// Afterwards a small non-modal note (#dl-gate in Layout: "Xong. Thấy hữu ích? Ủng hộ") may show, at most
+// once per browser session. It has no ads, closes with × and hides by itself.
+const NOTE_KEY = 'tis_support_note_v1';
+const NOTE_MS = 12000;
+
+/** True only the first time in this browser session. Blocked or missing storage → false (never nag). */
+export function claimSupportNote(store) {
+  try {
+    if (!store || store.getItem(NOTE_KEY)) return false;
+    store.setItem(NOTE_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sessionStore() {
+  try { return globalThis.sessionStorage || null; } catch { return null; }
+}
+
+function showNote(el) {
   el.hidden = false;
-  let timer = 0;
-  if (n > 0) {
-    go.disabled = true;
-    go.textContent = `${label} (${n})`;
-    timer = window.setInterval(() => {
-      n -= 1;
-      if (n > 0) { go.textContent = `${label} (${n})`; return; }
-      clearInterval(timer);
-      go.disabled = false;
-      go.textContent = label;
-    }, 1000);
-  } else {
-    go.disabled = false;
-    go.textContent = label;
-  }
-  const close = () => { if (timer) clearInterval(timer); el.hidden = true; go.onclick = null; };
-  const closeBtn = el.querySelector('[data-dl-close]');
-  if (closeBtn) closeBtn.onclick = close;
-  el.onclick = (ev) => { if (ev.target === el) close(); };
-  // Wire up VietQR amount tabs inside #dl-gate
-  const qrBox = el.querySelector('[data-dl-qr]');
-  el.querySelectorAll('[data-dl-qr-amt]').forEach((btn) => {
-    btn.onclick = () => {
-      if (qrBox && btn.dataset.src) qrBox.src = btn.dataset.src;
-      el.querySelectorAll('[data-dl-qr-amt]').forEach((x) => x.classList.remove('ring-2', 'ring-emerald-500', 'bg-emerald-50'));
-      btn.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-50');
-    };
-  });
-  const copyBtn = el.querySelector('[data-dl-copy-acc]');
-  if (copyBtn) {
-    copyBtn.onclick = () => {
-      if (navigator.clipboard && copyBtn.dataset.acc) navigator.clipboard.writeText(copyBtn.dataset.acc);
-      const orig = copyBtn.textContent;
-      copyBtn.textContent = '✓ Đã chép STK';
-      setTimeout(() => { copyBtn.textContent = orig; }, 1600);
-    };
-  }
-  // The click on "download" is a fresh user gesture, so print windows and downloads are not blocked.
-  go.onclick = () => { close(); run(); };
+  const close = () => { el.hidden = true; };
+  const btn = el.querySelector('[data-dl-close]');
+  if (btn) btn.onclick = close;
+  const t = setTimeout(close, NOTE_MS);
+  if (t && typeof t.unref === 'function') t.unref();
+}
+
+/** Runs the export immediately, then maybe shows the once-per-session support note. env is for tests. */
+export function gate(run, env = {}) {
+  const result = run();
+  try {
+    const doc = 'document' in env ? env.document : (typeof document !== 'undefined' ? document : null);
+    const el = doc && doc.getElementById('dl-gate');
+    if (el && claimSupportNote('storage' in env ? env.storage : sessionStore())) showNote(el);
+  } catch {}
+  return result;
 }

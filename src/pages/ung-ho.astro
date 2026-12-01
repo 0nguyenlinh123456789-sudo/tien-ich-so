@@ -49,7 +49,7 @@ const vipPackages = d ? [
 >
   <div class="mx-auto max-w-5xl space-y-6">
     <section class="card">
-      <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">⚡ THANH TOÁN TỰ ĐỘNG 24/7 QUA VIETQR</span>
+      <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">Chuyển khoản qua VietQR</span>
       <h1 class="mt-2 text-2xl font-extrabold text-slate-900 md:text-3xl">☕ Ủng hộ tác giả & Dịch vụ Thiết kế VIP</h1>
       <p class="mt-1 text-sm text-slate-600">Toàn bộ công cụ trên web hoạt động miễn phí 100%. Bạn có thể mời tác giả một ly cà phê hoặc đặt nhanh các gói dịch vụ nâng cấp bên dưới bằng cách quét mã VietQR.</p>
       <DonateBox lang="vi" compact={true} />
@@ -58,9 +58,9 @@ const vipPackages = d ? [
     {vipPackages.length > 0 && (
       <section class="card">
         <div class="mb-4">
-          <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 uppercase">💎 DỊCH VỤ NÂNG CẤP TRỌN GÓI</span>
-          <h2 class="mt-1 text-xl font-extrabold text-slate-900">Đặt Gói Dịch Vụ Nhanh (Quét QR Chốt Lịch Ngay)</h2>
-          <p class="text-xs text-slate-500">Mỗi mã VietQR bên dưới đã tự động điền sẵn đúng số tiền và nội dung gói dịch vụ.</p>
+          <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 uppercase">Dịch vụ làm hộ (tùy chọn, có phí)</span>
+          <h2 class="mt-1 text-xl font-extrabold text-slate-900">Đặt gói dịch vụ</h2>
+          <p class="text-xs text-slate-500">Các gói do tác giả làm thủ công, không phải dịch vụ tự động. Mỗi mã VietQR bên dưới đã điền sẵn số tiền và nội dung của gói.</p>
           <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><b>Cách đặt gói:</b> khi chuyển khoản, thêm <b>số điện thoại / Zalo của bạn</b> vào cuối nội dung (vd: <span class="font-mono">VIP Ten Mien 0912345678</span>) để tác giả liên hệ lại xác nhận yêu cầu. Không thực hiện được sẽ hoàn tiền 100%.{zalo && <> Hoặc nhắn trước qua <a class="font-bold underline" href={zalo} target="_blank" rel="noopener nofollow">Zalo</a>.</>}{email && <> Email: <a class="font-bold underline" href={`mailto:${email}`}>{email}</a>.</>}</p>
         </div>
         <div class="grid gap-4 md:grid-cols-3">

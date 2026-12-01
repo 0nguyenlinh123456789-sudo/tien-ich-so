@@ -42,14 +42,14 @@ const vipPackages = d ? [
 ---
 <Layout
   title="Support & VIP Studio Services — Smart Tools Hub"
-  description="Support the creator via QR or book instant VIP services: custom domain setup for your Portfolio, 1-on-1 bespoke CV/Portfolio design, and sponsorship."
+  description="Support the creator via QR or book a hands-on service: custom domain setup for your Portfolio, 1-on-1 bespoke CV/Portfolio design, and sponsorship."
   lang="en"
   alternate="/ung-ho"
   noindex={!d && !ext}
 >
   <div class="mx-auto max-w-5xl space-y-6">
     <section class="card">
-      <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">⚡ 24/7 INSTANT QR SUPPORT & VIP STUDIO</span>
+      <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">VietQR bank transfer</span>
       <h1 class="mt-2 text-2xl font-extrabold text-slate-900 md:text-3xl">☕ Support the Creator & Book VIP Services</h1>
       <p class="mt-1 text-sm text-slate-600">Every tool here runs 100% free in your browser. Buy the creator a coffee or book a turnkey upgrade package below.</p>
       <DonateBox lang="en" compact={true} />
@@ -58,9 +58,9 @@ const vipPackages = d ? [
     {vipPackages.length > 0 && (
       <section class="card">
         <div class="mb-4">
-          <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 uppercase">💎 TURNKEY UPGRADE PACKAGES</span>
-          <h2 class="mt-1 text-xl font-extrabold text-slate-900">Instant Self-Serve Studio Packages</h2>
-          <p class="text-xs text-slate-500">Each QR code below is pre-filled with the exact package amount and reference memo.</p>
+          <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 uppercase">Done-for-you services (optional, paid)</span>
+          <h2 class="mt-1 text-xl font-extrabold text-slate-900">Book a package</h2>
+          <p class="text-xs text-slate-500">Each package is done by hand by the creator; it is not an automated service. Each QR code below is pre-filled with the package amount and reference memo.</p>
           <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><b>How to order:</b> add <b>your phone / WhatsApp / Zalo number</b> to the end of the transfer memo so we can contact you to confirm the brief. If we cannot deliver, you get a 100% refund.{zalo && <> Or message us first on <a class="font-bold underline" href={zalo} target="_blank" rel="noopener nofollow">Zalo</a>.</>}{email && <> Email: <a class="font-bold underline" href={`mailto:${email}`}>{email}</a>.</>}</p>
         </div>
         <div class="grid gap-4 md:grid-cols-3">

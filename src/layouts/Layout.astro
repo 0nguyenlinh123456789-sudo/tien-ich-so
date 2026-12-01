@@ -5,7 +5,7 @@ import '../styles/global.css';
 import fontLatin400 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-400-normal.woff2?url';
 import fontVi400 from '@fontsource/be-vietnam-pro/files/be-vietnam-pro-vietnamese-400-normal.woff2?url';
 import site from '../config/site.json';
-import { donateInfo, offersFor, MONETIZATION } from '../lib/monetize.js';
+import { donateInfo, MONETIZATION } from '../lib/monetize.js';
 import { t } from '../i18n/ui.js';
 import { SECTIONS, sectionUrl, toolUrl, homeUrl } from '../data/tools.js';
 
@@ -29,7 +29,6 @@ const altLang = lang === 'en' ? 'vi' : 'en';
 const altHref = alternate ? new URL(clean(alternate), site.siteUrl).href : null;
 // Skip the brand suffix when it would push the title past ~60 chars (Google truncates).
 const fullTitle = title.includes(siteName) || title.length + siteName.length + 3 > 62 ? title : `${title} | ${siteName}`;
-const dlAd = (MONETIZATION.downloadAdHtml || '').trim();
 const stickyAd = (MONETIZATION.stickyAdHtml || '').trim();
 const bannerAttrs = MONETIZATION.bannerScriptAttributes || {};
 const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
@@ -37,9 +36,7 @@ const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 const email = (site.contactEmail || '').trim();
 const showEmail = !!email && !/example\.com/i.test(email);
 const donateUrl = (MONETIZATION.donateUrl || "").startsWith("https://") ? MONETIZATION.donateUrl : "";
-const dGate = donateInfo();
-const topOffer: any = offersFor('tools', lang, 1)[0];
-const hasDonate = Boolean(donateUrl || dGate);
+const hasDonate = Boolean(donateUrl || donateInfo());
 const zaloUrl = String((MONETIZATION as any).zaloUrl || '').startsWith('https://zalo.me/') ? (MONETIZATION as any).zaloUrl : '';
 const pfHref = toolUrl('portfolio', lang);
 const cvHref = toolUrl('documents', lang);
@@ -47,13 +44,6 @@ const supportHref = lang === 'en' ? '/en/support' : '/ung-ho';
 // Organization markup on the home pages only.
 const isHome = ['/', '/en', '/en/'].includes(clean(Astro.url.pathname));
 if (isHome) ld.push({ '@context': 'https://schema.org', '@type': 'Organization', name: site.siteName, url: site.siteUrl, logo: new URL('/favicon.svg', site.siteUrl).href, sameAs: [] });
-const fmtAmt = (n: number) => {
-  const s = n.toLocaleString('vi-VN') + 'đ';
-  if (n <= 10000) return `☕ ${s}`;
-  if (n <= 20000) return `💛 ${s}`;
-  if (n <= 50000) return `⚡ ${s} (Server)`;
-  return `🚀 ${s} (VIP)`;
-};
 ---
 <!doctype html>
 <html lang={lang}>
@@ -111,8 +101,8 @@ const fmtAmt = (n: number) => {
             </a>
           ))}
           {hasDonate && (
-            <a href={supportHref} class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-extrabold text-emerald-800 transition hover:bg-emerald-100">
-              💎 {lang === 'en' ? 'VIP / Support' : 'Ủng hộ / VIP'}
+            <a href={supportHref} class="shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+              ☕ {lang === 'en' ? 'Support' : 'Ủng hộ'}
             </a>
           )}
         </nav>
@@ -125,62 +115,20 @@ const fmtAmt = (n: number) => {
       <nav class="flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 px-2 py-1.5 md:hidden">
         <a href={pfHref} class="inline-flex shrink-0 items-center gap-1 rounded-full bg-gradient-to-r from-rose-600 to-amber-600 px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-white">🎨 Portfolio</a>
         <a href={cvHref} class="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-900 px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-white">📄 {lang === 'en' ? 'CV & Docs' : 'CV & HĐ'}</a>
-        {hasDonate && (
-          <a href={supportHref} class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-emerald-800">💎 VIP</a>
-        )}
         {Object.values(SECTIONS).map((s) => (
           <a href={sectionUrl(s.id, lang)} class="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-slate-600">{s.icon} {s.name[lang]}</a>
         ))}
       </nav>
     </header>
 
-    {(dlAd || dGate) && (
-      <div id="dl-gate" hidden data-seconds={dlAd ? (MONETIZATION.downloadAdSeconds || 5) : 0} class="fixed inset-0 z-[60] grid place-items-center bg-slate-900/70 backdrop-blur-xs p-4">
-        <div class="card relative w-full max-w-lg text-left shadow-2xl">
-          <button type="button" data-dl-close class="absolute top-2 right-2 grid h-9 w-9 place-items-center rounded-full text-xl text-slate-500 hover:bg-slate-100" aria-label={lang === 'en' ? 'Close' : 'Đóng'}>×</button>
-          <div class="text-base font-extrabold text-slate-900">✨ {lang === 'vi' ? 'Bản thiết kế của bạn đã sẵn sàng!' : 'Your file is ready to export!'}</div>
-          <button type="button" data-dl-go data-label={lang === 'vi' ? '⬇ Tải / Xuất bản ngay (Miễn phí 100%)' : '⬇ Download / Export Now (100% Free)'} class="btn-primary mt-3 w-full py-3 text-base shadow-md"></button>
-
-          {dlAd && (
-            <div class="mt-3 flex min-h-[180px] items-center justify-center overflow-hidden rounded-xl bg-slate-100" set:html={dlAd} />
-          )}
-
-          {dGate && (
-            <div class="mt-4 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-amber-50/70 p-3.5">
-              <div class="flex flex-wrap items-center gap-3.5">
-                <div class="w-28 shrink-0 rounded-xl bg-white p-1.5 shadow-xs ring-1 ring-emerald-200">
-                  <img data-dl-qr src={(dGate.amountQrs?.[1] || dGate).src} width="100" height="100" loading="lazy" decoding="async" class="block aspect-square h-auto w-full" alt={lang === 'vi' ? 'Mã VietQR ủng hộ' : 'VietQR support code'} />
-                </div>
-                <div class="min-w-0 flex-1">
-                  <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">☕ {lang === 'vi' ? 'Ủng hộ tác giả / Đặt Gói Thiết Kế VIP' : 'Buy the creator a coffee / Book VIP Setup'}</div>
-                  <p class="mt-0.5 text-xs text-slate-600">{lang === 'vi' ? 'Quét VietQR ủng hộ phí duy trì Server hoặc đặt gắn Tên Miền Riêng (.com/.vn) cho Portfolio:' : 'Scan VietQR to support server costs or request custom domain setup:'}</p>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-800">
-                    <span class="font-bold">{dGate.bankName}:</span>
-                    <b class="font-mono text-sm text-emerald-950 select-all">{dGate.account}</b>
-                    <button type="button" data-dl-copy-acc data-acc={dGate.account} class="rounded-full border border-emerald-400 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">📋 {lang === 'vi' ? 'Chép STK' : 'Copy'}</button>
-                  </div>
-                  <div class="mt-2 flex flex-wrap gap-1.5">
-                    {dGate.amountQrs.map((a, idx) => (
-                      <button type="button" data-dl-qr-amt data-src={a.src} class={`rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-800 hover:border-emerald-500 ${idx === 1 ? 'ring-2 ring-emerald-500 bg-emerald-50' : ''}`}>
-                        {fmtAmt(a.amount)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {topOffer && (
-            <a href={topOffer.href || topOffer.url} target="_blank" rel="sponsored noopener nofollow" class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs transition hover:border-amber-400 hover:bg-amber-100/70">
-              <div class="min-w-0 flex-1">
-                <span class="rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900">{topOffer.icon || '🎁'} HOT</span>
-                <b class="ml-1.5 text-slate-900">{typeof topOffer.title === 'string' ? topOffer.title : topOffer.title?.[lang]}</b>
-              </div>
-              <span class="shrink-0 font-extrabold text-brand-700">{typeof topOffer.cta === 'string' ? topOffer.cta : topOffer.cta?.[lang]} →</span>
-            </a>
-          )}
-        </div>
+    {/* Support note after an export (src/scripts/download-gate.js): the file is already saved when it shows,
+        at most once per browser session, no backdrop, no ads, never blocks the page. */}
+    {hasDonate && (
+      <div id="dl-gate" hidden role="status" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-sm rounded-2xl border border-emerald-200 bg-white py-3 pr-11 pl-4 text-sm text-slate-700 shadow-lg sm:right-4 sm:left-auto print:hidden">
+        <button type="button" data-dl-close class="absolute top-1.5 right-1.5 grid h-8 w-8 place-items-center rounded-full text-lg text-slate-500 hover:bg-slate-100" aria-label={lang === 'en' ? 'Close' : 'Đóng'}>×</button>
+        {lang === 'en'
+          ? <><b class="text-emerald-700">✓ Done.</b> Found it useful? <a href={supportHref} class="font-semibold text-brand-700 underline">☕ Support the site</a> to keep it free.</>
+          : <><b class="text-emerald-700">✓ Xong.</b> Thấy hữu ích? <a href={supportHref} class="font-semibold text-brand-700 underline">☕ Ủng hộ</a> để web luôn miễn phí.</>}
       </div>
     )}
     {stickyAd && (
@@ -192,13 +140,6 @@ const fmtAmt = (n: number) => {
     <main id="main" tabindex="-1" class="outline-none mx-auto max-w-6xl px-4 py-6 md:py-10">
       <slot />
     </main>
-
-    {hasDonate && (
-      <a href={supportHref} class="fixed right-4 bottom-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-emerald-400/80 bg-slate-900/95 px-3.5 py-2 text-xs font-extrabold text-white shadow-xl backdrop-blur-xs transition hover:-translate-y-0.5 hover:bg-emerald-700 print:hidden">
-        <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>💎 {lang === 'en' ? 'VIP Studio & QR' : 'Gói VIP & Ủng hộ QR'}</span>
-      </a>
-    )}
 
     <footer class="mt-12 border-t border-slate-200 bg-white print:hidden">
       <div class="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-slate-600 md:grid-cols-5">
@@ -222,7 +163,7 @@ const fmtAmt = (n: number) => {
         <a class="underline" href={lang === 'en' ? '/en/contact' : '/lien-he'}>{lang === 'en' ? 'Contact' : 'Liên hệ'}</a>
         {showEmail && <> · <a class="underline" href={`mailto:${email}`}>{email}</a></>}
         {zaloUrl && <> · <a class="underline" href={zaloUrl} target="_blank" rel="noopener nofollow">Zalo</a></>}
-        {hasDonate && <> · <a class="font-semibold text-brand-700 underline" href={supportHref}>{lang === 'en' ? '☕ Support & VIP' : '☕ Ủng hộ & Dịch vụ VIP'}</a></>}
+        {hasDonate && <> · <a class="font-semibold text-brand-700 underline" href={supportHref}>{lang === 'en' ? '☕ Support' : '☕ Ủng hộ'}</a></>}
       </div>
     </footer>
   </body>

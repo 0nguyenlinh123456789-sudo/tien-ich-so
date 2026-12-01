@@ -3,19 +3,16 @@
  * DonateBox – voluntary support via a static VietQR code (no fees, no sign-up, no third party).
  * Renders nothing until monetization.json -> donate.account is filled in.
  */
-import { donateInfo, donateUrl } from '../lib/monetize.js';
+import { donateInfo, donateUrl, MONETIZATION } from '../lib/monetize.js';
 interface Props { lang?: 'vi' | 'en'; compact?: boolean; }
 const { lang = 'vi', compact = true } = Astro.props;
 const d = donateInfo();
 const ext = donateUrl();
 const vi = lang === 'vi';
-const fmt = (n: number) => {
-  const s = n.toLocaleString('vi-VN') + 'đ';
-  if (n <= 10000) return `☕ ${s}`;
-  if (n <= 20000) return `💛 ${s}`;
-  if (n <= 50000) return `⚡ ${s} (Server)`;
-  return `🚀 ${s} (VIP / Tên miền)`;
-};
+// A donation amount is just an amount: no "VIP" or service label here (paid packages live on /ung-ho).
+const fmt = (n: number) => `${n <= 10000 ? '☕' : n <= 20000 ? '💛' : '⚡'} ${n.toLocaleString('vi-VN')}đ`;
+// download-gate.js never shows ads, so "no pop-up ads" holds unless a site-wide ad script is configured.
+const noPopups = !String(MONETIZATION.bannerScriptUrl || '').trim();
 ---
 {(d || ext) && (
   <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-5" data-donate>
@@ -29,8 +26,8 @@ const fmt = (n: number) => {
         <div class="font-semibold text-slate-900">☕ {vi ? 'Ủng hộ để web luôn miễn phí' : 'Support this free site'}</div>
         <p class="mt-1 text-sm text-slate-600">
           {vi
-            ? 'Mọi công cụ ở đây miễn phí và không có quảng cáo bật lên. Một ly cà phê giúp trang duy trì và cập nhật số liệu pháp luật mới.'
-            : 'Every tool here is free with no pop-ups. A coffee keeps the site running and its legal data current.'}
+            ? `Mọi công cụ ở đây miễn phí${noPopups ? ' và không có quảng cáo bật lên' : ''}. Một ly cà phê giúp trang duy trì và cập nhật số liệu pháp luật mới.`
+            : `Every tool here is free${noPopups ? ' with no pop-up ads' : ''}. A coffee keeps the site running and its legal data current.`}
         </p>
         {d && (
           <div class="mt-2 text-sm text-slate-700">

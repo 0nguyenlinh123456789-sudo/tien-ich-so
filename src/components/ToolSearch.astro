@@ -47,10 +47,10 @@ const items = TOOLS.map((tl: any) => {
     </span>
   </div>
 
-  <ul id={`${id}-list`} hidden class="mt-2 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl sm:grid-cols-2 lg:grid-cols-3">
+  <ul id={`${id}-list`} hidden class="mt-2 grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl sm:grid-cols-2 lg:grid-cols-3">
     {items.map((it) => (
       <li data-k={it.key} hidden>
-        <a href={it.href} class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5 transition hover:border-brand-400 hover:bg-white hover:shadow-xs">
+        <a href={it.href} class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5 transition hover:border-brand-400 hover:bg-white hover:shadow-xs">
           <span class="text-2xl" aria-hidden="true">{it.icon}</span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-bold text-slate-900">{it.title}</span>
