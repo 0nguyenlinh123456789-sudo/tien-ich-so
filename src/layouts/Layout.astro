@@ -148,7 +148,9 @@ const fmtAmt = (n: number) => {
           {dGate && (
             <div class="mt-4 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-amber-50/70 p-3.5">
               <div class="flex flex-wrap items-center gap-3.5">
-                <div class="w-28 shrink-0 rounded-xl bg-white p-1.5 shadow-xs ring-1 ring-emerald-200" data-dl-qr set:html={dGate.amountSvgs?.[1]?.svg || dGate.svg} />
+                <div class="w-28 shrink-0 rounded-xl bg-white p-1.5 shadow-xs ring-1 ring-emerald-200">
+                  <img data-dl-qr src={(dGate.amountQrs?.[1] || dGate).src} width="100" height="100" loading="lazy" decoding="async" class="block aspect-square h-auto w-full" alt={lang === 'vi' ? 'Mã VietQR ủng hộ' : 'VietQR support code'} />
+                </div>
                 <div class="min-w-0 flex-1">
                   <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">☕ {lang === 'vi' ? 'Ủng hộ tác giả / Đặt Gói Thiết Kế VIP' : 'Buy the creator a coffee / Book VIP Setup'}</div>
                   <p class="mt-0.5 text-xs text-slate-600">{lang === 'vi' ? 'Quét VietQR ủng hộ phí duy trì Server hoặc đặt gắn Tên Miền Riêng (.com/.vn) cho Portfolio:' : 'Scan VietQR to support server costs or request custom domain setup:'}</p>
@@ -158,8 +160,8 @@ const fmtAmt = (n: number) => {
                     <button type="button" data-dl-copy-acc data-acc={dGate.account} class="rounded-full border border-emerald-400 bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100">📋 {lang === 'vi' ? 'Chép STK' : 'Copy'}</button>
                   </div>
                   <div class="mt-2 flex flex-wrap gap-1.5">
-                    {dGate.amountSvgs.map((a, idx) => (
-                      <button type="button" data-dl-qr-amt data-svg={a.svg} class={`rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-800 hover:border-emerald-500 ${idx === 1 ? 'ring-2 ring-emerald-500 bg-emerald-50' : ''}`}>
+                    {dGate.amountQrs.map((a, idx) => (
+                      <button type="button" data-dl-qr-amt data-src={a.src} class={`rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-800 hover:border-emerald-500 ${idx === 1 ? 'ring-2 ring-emerald-500 bg-emerald-50' : ''}`}>
                         {fmtAmt(a.amount)}
                       </button>
                     ))}

@@ -2,21 +2,14 @@
 import M from '../config/monetization.json';
 import qrcode from 'qrcode-generator';
 import { vietQr, cleanMemo, BANKS } from './vietqr.js';
+import { buildAffiliateLink, pickPrefix } from './affiliate-link.js';
 
 export const MONETIZATION = M;
 
 export function wrapAffiliate(url, wrap = true) {
   if (!url) return '#';
   if (!wrap) return url;
-  // Accesstrade deep-link prefixes differ per campaign (Shopee ≠ Lazada ≠ Tiki),
-  // so match the merchant's hostname against the per-merchant map first.
-  const map = M.accesstradeDeepLinkPrefixes || {};
-  let host = '';
-  try { host = new URL(url).hostname; } catch { /* relative or malformed → leave as-is */ }
-  const key = Object.keys(map).find((k) => k && host.endsWith(k) && String(map[k] || '').trim());
-  const prefix = (key ? String(map[key]).trim() : (M.accesstradeDeepLinkPrefix || '').trim());
-  if (!prefix) return url;
-  return prefix + encodeURIComponent(url);
+  return buildAffiliateLink(url, pickPrefix(url, M.accesstradeDeepLinkPrefixes, M.accesstradeDeepLinkPrefix));
 }
 
 /** Offers matching a context (finance | destiny | tools) and language. */
@@ -49,13 +42,24 @@ export function donateInfo() {
   const [bin, bankName] = row;
   const memo = cleanMemo(d.memo || 'Ung ho Tien Ich So');
   const amounts = (Array.isArray(d.amounts) ? d.amounts : [10000, 20000, 50000]).map(Number).filter((n) => n > 0);
-  const svg = (amount) => {
+  // Each QR SVG is ~32 KB; inlining 10 of them made every page ~320 KB heavier. They are served once
+  // as static files by src/pages/qr/[name].svg.js and shared through the browser cache.
+  return { bin, bankName, account, name: String(d.name || '').trim(), memo, amounts, src: qrSrc(0), amountQrs: amounts.map((a) => ({ amount: a, src: qrSrc(a) })) };
+}
+
+const qrName = (amount) => (amount > 0 ? `ung-ho-${amount}` : 'ung-ho');
+const qrSrc = (amount) => `/qr/${qrName(amount)}.svg`;
+
+/** Static QR files for the donate block: [{ name, svg }]. Empty until the bank account is filled in. */
+export function donateQrFiles() {
+  const d = donateInfo();
+  if (!d) return [];
+  return [0, ...d.amounts].map((amount) => {
     const q = qrcode(0, 'M');
-    q.addData(vietQr({ bin, account, amount, memo }));
+    q.addData(vietQr({ bin: d.bin, account: d.account, amount, memo: d.memo }));
     q.make();
-    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
-  };
-  return { bin, bankName, account, name: String(d.name || '').trim(), memo, amounts, svg: svg(0), amountSvgs: amounts.map((a) => ({ amount: a, svg: svg(a) })) };
+    return { name: qrName(amount), svg: q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) };
+  });
 }
 
 export const donateUrl = () => ((M.donateUrl || '').startsWith('https://') ? M.donateUrl : '');

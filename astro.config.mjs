@@ -1,12 +1,28 @@
 // @ts-check
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
+import { applyAdCsp } from './scripts/ad-csp.mjs';
 
 const site = JSON.parse(readFileSync(new URL('./src/config/site.json', import.meta.url), 'utf8'));
+const monetization = JSON.parse(readFileSync(new URL('./src/config/monetization.json', import.meta.url), 'utf8'));
+
+// Ads only render if the CSP lets their scripts/iframes load: rewrite dist/_headers from monetization.json.
+const adCsp = {
+  name: 'ad-csp',
+  hooks: {
+    'astro:build:done': ({ dir, logger }) => {
+      const file = fileURLToPath(new URL('_headers', dir));
+      if (!existsSync(file)) return;
+      const before = readFileSync(file, 'utf8');
+      const after = applyAdCsp(before, monetization);
+      if (after !== before) { writeFileSync(file, after); logger.info('ad snippets configured → CSP opened for ad networks'); }
+    }
+  }
+};
 
 // Sitemap <lastmod>: published records use their own publishedAt (written by scripts/drip-feed.js);
 // every other page (tools, sections, static pages) gets the build date.
@@ -46,6 +62,7 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file' },
   integrations: [
+    adCsp,
     sitemap({
       entryLimit: 40000,
       filter: (page) => !page.includes('/404'),

@@ -56,6 +56,9 @@ Dán mã vào:
 | 5 giây trước khi tải CV/PDF/ảnh | `downloadAdHtml` (chỉnh `downloadAdSeconds`) |
 | Script toàn trang (nếu mạng yêu cầu) | `bannerScriptUrl` + `bannerScriptAttributes` |
 
+Không cần sửa gì thêm: khi một trong 4 ô trên có mã, bản build tự mở Content-Security-Policy (`scripts/ad-csp.mjs`)
+cho script/iframe/ảnh của mạng quảng cáo. Trước 01/12/2026 CSP chặn toàn bộ quảng cáo bên thứ ba.
+
 RPM thực tế cho traffic Việt Nam thấp (khoảng 0,3–1,5 USD / 1.000 lượt xem) nên đây là nguồn phụ; nguồn chính vẫn là mục 2 và 4.
 
 ## 4. Google AdSense (RPM cao nhất, cần tên miền riêng – vẫn có cách 0 đồng)
@@ -73,6 +76,11 @@ AdSense **không duyệt** subdomain kiểu `*.workers.dev`; cần tên miền b
 Trang đã có sẵn: Chính sách bảo mật, Điều khoản, Giới thiệu, Liên hệ, ads.txt động – đủ điều kiện nội dung AdSense yêu cầu.
 
 ## 5. Nhận việc qua Zalo (giá trị đơn cao nhất)
+
+Trang `/ung-ho` bán 3 gói (199k tên miền, 499k thiết kế 1-1, 990k/tháng tài trợ) bằng VietQR. Khách được hướng dẫn
+ghi **SĐT/Zalo vào cuối nội dung chuyển khoản**, nên hãy bật thông báo biến động số dư của VietinBank iPay để thấy
+ngay và gọi lại. Trang cam kết hoàn tiền 100% nếu không làm được — giữ đúng cam kết để tránh bị báo cáo lừa đảo
+(ngân hàng có thể phong tỏa tài khoản bị tố cáo).
 
 Điền `"zaloUrl": "https://zalo.me/09xxxxxxxx"` → footer và trang Liên hệ hiện nút Zalo. Khách từ công cụ
 Portfolio/CV/Hợp đồng thường cần: gắn tên miền riêng, chỉnh sửa theo yêu cầu, thiết kế hồ sơ. Bạn báo giá trực tiếp;

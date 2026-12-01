@@ -4,16 +4,20 @@ import DonateBox from '../components/DonateBox.astro';
 import AffiliateCards from '../components/AffiliateCards.astro';
 import { donateInfo, donateUrl } from '../lib/monetize.js';
 import { buildVietQrSvg } from '../lib/vietqr.js';
+import site from '../config/site.json';
+import M from '../config/monetization.json';
+const zalo = String((M as any).zaloUrl || '').startsWith('https://zalo.me/') ? (M as any).zaloUrl : '';
+const email = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(site.contactEmail || '') && !/example\.com/i.test(site.contactEmail) ? site.contactEmail : '';
 const d = donateInfo();
 const ext = donateUrl();
 const vipPackages = d ? [
   {
     icon: '🌐',
-    title: 'Gắn Tên Miền Riêng (.com / .vn) & Hosting Trọn Đời',
+    title: 'Gắn Tên Miền Riêng (.com / .vn) & Hosting Miễn Phí',
     price: 199000,
     priceLabel: '199.000đ',
     memo: 'VIP Ten Mien Portfolio',
-    perks: ['Đưa file Portfolio HTML lên tên miền riêng của bạn', 'Cài đặt chứng chỉ bảo mật HTTPS/SSL miễn phí trọn đời', 'Tối ưu chuẩn SEO Google & OpenGraph khi gửi link qua Zalo/LinkedIn'],
+    perks: ['Đưa file Portfolio HTML lên tên miền riêng của bạn', 'Cài đặt HTTPS/SSL miễn phí, tự gia hạn', 'Tối ưu chuẩn SEO Google & OpenGraph khi gửi link qua Zalo/LinkedIn'],
     svg: buildVietQrSvg({ bank: d.bankName, account: d.account, amount: 199000, memo: 'VIP Ten Mien Portfolio' })
   },
   {
@@ -31,7 +35,7 @@ const vipPackages = d ? [
     price: 990000,
     priceLabel: '990.000đ / tháng',
     memo: 'VIP Tai Tro Web',
-    perks: ['Hiển thị thẻ giới thiệu dịch vụ/sản phẩm tại các công cụ đông truy cập', 'Nút CTA dẫn thẳng khách hàng về Zalo, Website hoặc Landing Page của bạn', 'Báo cáo lượt hiển thị minh bạch hàng tháng'],
+    perks: ['Hiển thị thẻ giới thiệu dịch vụ/sản phẩm tại các công cụ liên quan', 'Nút CTA dẫn thẳng khách hàng về Zalo, Website hoặc Landing Page của bạn', 'Báo cáo lượt xem thật (Google Search Console) hằng tháng'],
     svg: buildVietQrSvg({ bank: d.bankName, account: d.account, amount: 990000, memo: 'VIP Tai Tro Web' })
   }
 ] : [];
@@ -57,6 +61,7 @@ const vipPackages = d ? [
           <span class="inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-900 uppercase">💎 DỊCH VỤ NÂNG CẤP TRỌN GÓI</span>
           <h2 class="mt-1 text-xl font-extrabold text-slate-900">Đặt Gói Dịch Vụ Nhanh (Quét QR Chốt Lịch Ngay)</h2>
           <p class="text-xs text-slate-500">Mỗi mã VietQR bên dưới đã tự động điền sẵn đúng số tiền và nội dung gói dịch vụ.</p>
+          <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"><b>Cách đặt gói:</b> khi chuyển khoản, thêm <b>số điện thoại / Zalo của bạn</b> vào cuối nội dung (vd: <span class="font-mono">VIP Ten Mien 0912345678</span>) để tác giả liên hệ lại xác nhận yêu cầu. Không thực hiện được sẽ hoàn tiền 100%.{zalo && <> Hoặc nhắn trước qua <a class="font-bold underline" href={zalo} target="_blank" rel="noopener nofollow">Zalo</a>.</>}{email && <> Email: <a class="font-bold underline" href={`mailto:${email}`}>{email}</a>.</>}</p>
         </div>
         <div class="grid gap-4 md:grid-cols-3">
           {vipPackages.map((pkg) => (

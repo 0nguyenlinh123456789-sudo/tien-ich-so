@@ -31,7 +31,7 @@ export function gate(run) {
   const qrBox = el.querySelector('[data-dl-qr]');
   el.querySelectorAll('[data-dl-qr-amt]').forEach((btn) => {
     btn.onclick = () => {
-      if (qrBox && btn.dataset.svg) qrBox.innerHTML = btn.dataset.svg;
+      if (qrBox && btn.dataset.src) qrBox.src = btn.dataset.src;
       el.querySelectorAll('[data-dl-qr-amt]').forEach((x) => x.classList.remove('ring-2', 'ring-emerald-500', 'bg-emerald-50'));
       btn.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-50');
     };

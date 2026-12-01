@@ -48,12 +48,16 @@ src/lib/           pure logic: salary, loan, fire, lunar, bhxh, electric, units,
                    cv/doc/portfolio templates, seo-content (page text), format (escapeHtml, numbers)
 src/scripts/       browser helpers: form-state (URL sync), download-gate (ad before download)
 src/components/    Layout pieces, SectionPage (tool/record pages), MonetizedResult, AdSlot, tools/*
-src/pages/         doi-song | tai-chinh | van-menh | cong-cu, mirrored under en/
+src/pages/         doi-song | tai-chinh | van-menh | cong-cu, mirrored under en/; qr/ = static VietQR files
 data-backlog/      queued pages; filename order = publish order (000000-* first, zz-* last)
 data-archive/      pages pulled out of the queue as thin/scaled content (full-date numerology, past/far lunar days,
                    rare unit values). drip-feed never reads it; generate-backlog treats its slugs as existing so they
                    are not recreated. To restore one: git mv it back into data-backlog/<section>/
-scripts/           drip-feed, generate-backlog, check-site, keyword-scan, legal-watch, forms-check
+scripts/           drip-feed, generate-backlog, check-site, keyword-scan, legal-watch, forms-check, gsc-report,
+                   fetch-fx, expiry-check, ad-csp (opens the CSP for ad networks once an ad snippet is set)
+test/              node --test unit tests for every calculator + VietQR, affiliate links, ad CSP
+docs/KIEM-TIEN.md  step-by-step free monetization guide (VietQR, Accesstrade, Adsterra/Monetag, AdSense)
+secrets/           git-ignored: Search Console key + last report (never commit)
 ```
 
 ## Rules that keep it safe
