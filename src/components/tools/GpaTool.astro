@@ -18,15 +18,14 @@ const vi = lang === 'vi';
 
 <script>
   import { scale as vscale, bars } from '../../lib/viz.js';
+  import { computeGpa, classifyGpa, RANKS } from '../../lib/gpa.js';
   document.querySelectorAll<HTMLElement>('[data-tool="gpa"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const rows = root.querySelector<HTMLElement>('[data-rows]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
     const plus = root.querySelector<HTMLInputElement>('[data-plus]')!;
-    // Base letter bands (A ≥8.5, B ≥7.0, C ≥5.5, D ≥4.0) with optional plus grades used by many universities.
-    const BASE: [number, string, number][] = [[8.5, 'A', 4], [7.0, 'B', 3], [5.5, 'C', 2], [4.0, 'D', 1], [0, 'F', 0]];
-    const PLUS: [number, string, number][] = [[8.5, 'A', 4], [8.0, 'B+', 3.5], [7.0, 'B', 3], [6.5, 'C+', 2.5], [5.5, 'C', 2], [5.0, 'D+', 1.5], [4.0, 'D', 1], [0, 'F', 0]];
-    const RANK: [number, string][] = vi ? [[3.6, 'Xuất sắc'], [3.2, 'Giỏi'], [2.5, 'Khá'], [2.0, 'Trung bình'], [0, 'Yếu']] : [[3.6, 'Excellent'], [3.2, 'Very good'], [2.5, 'Good'], [2.0, 'Average'], [0, 'Weak']];
+    // Mốc điểm chữ (A ≥8,5 … có B+, C+, D+) và mốc xếp loại nằm trong src/lib/gpa.js.
+    const RANK = RANKS[vi ? 'vi' : 'en'] as [number, string][];
     const addRow = (name = '', cr = 3, sc = '') => {
       const r = document.createElement('div');
       r.className = 'grid grid-cols-[1fr_70px_80px_32px] gap-2';
@@ -38,26 +37,36 @@ const vi = lang === 'vi';
       rows.appendChild(r);
     };
     const calc = () => {
-      const scale = plus.checked ? PLUS : BASE;
-      let cr = 0, s4 = 0, s10 = 0;
+      const list = Array.from(rows.querySelectorAll('div')).map((r) => ({
+        name: (r.querySelector('[data-n]') as HTMLInputElement)?.value.trim() || '',
+        credits: Number((r.querySelector('[data-c]') as HTMLInputElement)?.value),
+        score: (r.querySelector('[data-s]') as HTMLInputElement)?.value
+      }));
+      const res = computeGpa(list, plus.checked);
       const marks: string[] = [];
       const items: { label: string; value: number; note: string; color: string }[] = [];
-      rows.querySelectorAll('div').forEach((r) => {
-        const c = Number((r.querySelector('[data-c]') as HTMLInputElement)?.value), raw = (r.querySelector('[data-s]') as HTMLInputElement)?.value;
-        const s = Number(raw);
-        if (!(c > 0) || raw === '' || !(s >= 0 && s <= 10)) { marks.push(''); return; }
-        const g = scale.find(([min]) => s >= min)!;
-        cr += c; s4 += g[2] * c; s10 += s * c; marks.push(g[1]);
-        items.push({ label: (r.querySelector('[data-n]') as HTMLInputElement)?.value.trim() || `${vi ? 'Môn' : 'Course'} ${items.length + 1}`, value: s, note: `${g[1]} · ${c} ${vi ? 'TC' : 'cr'}`, color: `var(--viz-${g[2] >= 3.5 ? 2 : g[2] >= 2.5 ? 1 : g[2] >= 1.5 ? 3 : 4})` });
+      list.forEach((x, i) => {
+        const g = res.letters[i];
+        if (!g) return;
+        marks.push(g.letter);
+        items.push({ label: x.name || `${vi ? 'Môn' : 'Course'} ${items.length + 1}`, value: Number(x.score), note: `${g.letter} · ${x.credits} ${vi ? 'TC' : 'cr'}`, color: `var(--viz-${g.point >= 3.5 ? 2 : g.point >= 2.5 ? 1 : g.point >= 1.5 ? 3 : 4})` });
       });
-      if (!cr) { out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập tín chỉ và điểm hệ 10 của từng môn.' : 'Enter credits and scores.'}</p>`; return; }
-      const g4 = s4 / cr, g10 = s10 / cr;
-      const rank = RANK.find(([m]) => g4 >= m)![1];
+      if (!res.credits) { out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập tín chỉ và điểm hệ 10 của từng môn.' : 'Enter credits and scores.'}</p>`; return; }
+      const g4 = res.g4 as number, g10 = res.g10 as number, cr = res.credits;
+      // Xếp loại theo giá trị chưa làm tròn; số hiển thị không được "chạm" mốc mà giá trị thật chưa tới.
+      const { rank, text, near } = classifyGpa(g4, vi ? 'vi' : 'en');
+      const shown = vi ? text.replace('.', ',') : text;
+      const nearRank = near !== null ? RANK.find(([m]) => m === near)?.[1] : null;
+      const nearNote = nearRank
+        ? `<p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${vi
+          ? `Sát mốc ${nearRank}: GPA tính được là ${shown}, chưa tới ${String(near).replace('.', ',')}. Nếu quy chế trường bạn làm tròn GPA đến 2 chữ số thập phân thì thành ${g4.toFixed(2).replace('.', ',')} và đạt ${nearRank}. Hãy kiểm tra quy chế làm tròn của trường.`
+          : `Close to the ${nearRank} cut-off: your GPA is ${shown}, just below ${near}. If your university rounds GPA to 2 decimals it becomes ${g4.toFixed(2)} and qualifies; check your regulations.`}</p>`
+        : '';
       out.innerHTML = `<div class="text-sm text-slate-500">GPA ${vi ? 'hệ 4' : '(4.0 scale)'}</div>
-        <div class="text-5xl font-extrabold text-brand-700">${g4.toFixed(2)}</div>
-        <div class="mt-1 text-lg font-semibold">${vi ? 'Xếp loại' : 'Class'}: ${rank}</div>
+        <div class="text-5xl font-extrabold text-brand-700">${text}</div>
+        <div class="mt-1 text-lg font-semibold">${vi ? 'Xếp loại' : 'Class'}: ${rank}</div>${nearNote}
         <div class="mt-3 grid grid-cols-2 gap-3 text-sm"><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Hệ 10' : '10-point'}</div><div class="text-lg font-bold">${g10.toFixed(2)}</div></div><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Tổng tín chỉ' : 'Credits'}</div><div class="text-lg font-bold">${cr}</div></div></div>
-        ${vscale(RANK.slice().reverse().map(([, l], i, arr) => ({ to: i < arr.length - 1 ? RANK[RANK.length - 2 - i][0] : 4.01, label: l, color: ['#dc2626', '#f59e0b', '#0d9488', '#2f6bff', '#7c3aed'][i] })), g4, { min: 0, max: 4, comma: vi, valueText: vi ? g4.toFixed(2).replace('.', ',') : g4.toFixed(2), ariaLabel: `GPA ${g4.toFixed(2)}: ${rank}`, title: vi ? 'Vị trí trên thang xếp loại hệ 4' : 'Position on the 4.0 class scale' })}
+        ${vscale(RANK.slice().reverse().map(([, l], i, arr) => ({ to: i < arr.length - 1 ? RANK[RANK.length - 2 - i][0] : 4.01, label: l, color: ['#dc2626', '#f59e0b', '#0d9488', '#2f6bff', '#7c3aed'][i] })), g4 + 1e-9, { min: 0, max: 4, comma: vi, valueText: shown, ariaLabel: `GPA ${shown}: ${rank}`, title: vi ? 'Vị trí trên thang xếp loại hệ 4' : 'Position on the 4.0 class scale' })}
         ${bars(items, { max: 10, format: (x: number) => x.toFixed(1), title: vi ? 'Điểm hệ 10 từng môn (kèm điểm chữ, tín chỉ)' : 'Score /10 per course (letter, credits)' })}
         <p class="mt-3 text-xs text-slate-500">${vi ? `Điểm chữ từng môn: ${marks.filter(Boolean).join(', ')}. Xếp loại theo Điều 10 Thông tư 08/2021/TT-BGDĐT (Xuất sắc từ 3,6; Giỏi từ 3,2; Khá từ 2,5; Trung bình từ 2,0). Bảng quy đổi điểm chữ do từng trường quy định – hãy đối chiếu quy chế trường bạn.` : 'Letter bands vary by university; check your own regulations.'}</p>`;
     };

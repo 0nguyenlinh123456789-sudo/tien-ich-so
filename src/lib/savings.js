@@ -1,0 +1,38 @@
+// Trần lãi suất tiền gửi VND của tổ chức (trừ TCTD) và cá nhân.
+// Căn cứ: Quyết định 2411/QĐ-NHNN ngày 01/11/2024 (theo Thông tư 48/2024/TT-NHNN), Điều 1:
+//   khoản 1 – không kỳ hạn và kỳ hạn dưới 1 tháng: tối đa 0,5%/năm;
+//   khoản 2 – kỳ hạn từ 1 tháng đến dưới 6 tháng: tối đa 4,75%/năm; riêng Quỹ tín dụng nhân dân và
+//             Tổ chức tài chính vi mô: tối đa 5,25%/năm.
+// Hiệu lực từ 20/11/2024 (Điều 2), thay Quyết định 1124/QĐ-NHNN năm 2023. Kỳ hạn từ 6 tháng trở lên không có trần.
+// Đã đối chiếu toàn văn ngày 01/12/2026 (caselaw.vn ghi "Đang có hiệu lực"); nếu NHNN ban hành quyết định mới, sửa tại đây
+// và trong case 'savings' của src/lib/seo-content.js.
+export const DEPOSIT_CAPS = {
+  doc: '2411/QĐ-NHNN',
+  from: '20/11/2024',
+  under1m: 0.5,
+  under6m: 4.75,
+  under6mQtdnd: 5.25
+};
+
+/**
+ * Trần áp dụng cho một kỳ hạn (tháng).
+ * @returns {{ bank: number, qtdnd: number } | null} null = kỳ hạn từ 6 tháng, không có trần
+ */
+export function depositCap(termMonths) {
+  const t = Number(termMonths);
+  if (!(t >= 0) || t >= 6) return null;
+  if (t < 1) return { bank: DEPOSIT_CAPS.under1m, qtdnd: DEPOSIT_CAPS.under1m };
+  return { bank: DEPOSIT_CAPS.under6m, qtdnd: DEPOSIT_CAPS.under6mQtdnd };
+}
+
+/**
+ * So lãi suất nhập với trần.
+ * @returns {{ level: 'ok' | 'qtdnd' | 'over', cap: {bank:number, qtdnd:number} | null }}
+ *   'qtdnd' = vượt trần ngân hàng nhưng còn trong trần quỹ tín dụng nhân dân/TCTCVM; 'over' = vượt mọi trần.
+ */
+export function checkDepositRate(termMonths, ratePct) {
+  const cap = depositCap(termMonths);
+  const r = Number(ratePct);
+  if (!cap || !Number.isFinite(r) || r <= cap.bank) return { level: 'ok', cap };
+  return { level: r <= cap.qtdnd ? 'qtdnd' : 'over', cap };
+}

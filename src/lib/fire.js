@@ -1,4 +1,9 @@
 // Compound interest & FIRE (Financial Independence, Retire Early) simulator.
+import { requiredMonths } from './retirement-age.js';
+
+// Tuổi nghỉ hưu bình thường khi hết lộ trình: nam 62 (từ 2028), nữ 60 (từ 2035) – Điều 169 Bộ luật Lao động
+// 45/2019/QH14, NĐ 135/2020/NĐ-CP Điều 4. Lấy từ retirement-age.js để không lặp số liệu pháp lý.
+export const RETIRE_AGE = { male: requiredMonths('male', 2040) / 12, female: requiredMonths('female', 2040) / 12 };
 
 /**
  * @param {object} p
@@ -28,6 +33,7 @@ export function simulateFire(p) {
   let balance = initial;
   let contributed = initial;
   const rows = [];
+  const all = []; // mọi năm đã mô phỏng, liên tục – để vẽ biểu đồ theo đúng trục thời gian
   let fireYear = null;
   const maxYears = Math.max(years, 70);
 
@@ -41,6 +47,7 @@ export function simulateFire(p) {
     const passiveIncomeMonthly = (balance * wr) / 12;
     const reached = balance >= target && expenses > 0;
     if (reached && fireYear === null) fireYear = y;
+    all.push({ year: y, age: currentAge + y, balance, target, reached });
     if (y <= years || (fireYear === y)) {
       rows.push({
         year: y,
@@ -60,17 +67,43 @@ export function simulateFire(p) {
   }
 
   const last = rows.filter((x) => x.year <= years).pop() || rows[rows.length - 1];
+  const fireAge = fireYear ? currentAge + fireYear : null;
   return {
+    currentAge,
     fireNumberToday,
     fireYear,
-    fireAge: fireYear ? currentAge + fireYear : null,
+    fireAge,
+    // Chưa đạt FIRE trong 70 năm, hoặc đạt khi đã ngang/qua tuổi nghỉ hưu theo luật (lấy mốc thấp hơn: nữ 60).
+    notEarly: fireAge === null || fireAge >= RETIRE_AGE.female,
+    retireAge: RETIRE_AGE,
     rows: rows.filter((x) => x.year <= years || x.year === fireYear),
+    // Năm 1..max(years, fireYear) không đứt quãng (rows nhảy thẳng tới năm FIRE khi năm đó ngoài số năm mô phỏng).
+    series: all.filter((x) => x.year <= Math.max(years, fireYear || 0)),
     finalBalance: last ? last.balance : initial,
     finalContributed: last ? last.contributed : initial,
     finalInterest: last ? last.balance - last.contributed : 0,
     finalReal: last ? last.realBalance : initial,
-    years
+    finalMonthly: last ? last.contribution / 12 : 0, // tiền góp mỗi tháng ở năm cuối (đã tính mức tăng hằng năm)
+    years,
+    // Tiền góp tháng đầu cần có để đạt FIRE trước/đúng tuổi targetAge, giữ nguyên các giả định khác.
+    monthlyForAge: (targetAge) => monthlyForFireAge(p, targetAge)
   };
+}
+
+/**
+ * Tiền góp mỗi tháng ở năm đầu (vẫn tăng theo p.contributionGrowth) để đạt FIRE muộn nhất ở tuổi targetAge.
+ * Làm tròn lên bội số `step`. null nếu không tính được (tuổi đích ≤ tuổi hiện tại, quá 70 năm, chi tiêu 0).
+ */
+export function monthlyForFireAge(p, targetAge, step = 10000) {
+  const age = Math.max(0, Number(p.currentAge) || 30);
+  const n = Math.round(Number(targetAge) - age);
+  if (!(n >= 1 && n <= 70) || !(Number(p.annualExpenses) > 0)) return null;
+  const ok = (x) => { const f = simulateFire({ ...p, monthly: x, years: n }).fireYear; return f !== null && f <= n; };
+  if (ok(0)) return 0;
+  let lo = 0, hi = step;
+  while (!ok(hi)) { lo = hi; hi *= 2; if (hi > 1e13) return null; }
+  while (hi - lo > step / 2) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+  return Math.ceil(hi / step) * step;
 }
 
 /** Simple compound interest: FV of a lump sum + monthly deposits. */

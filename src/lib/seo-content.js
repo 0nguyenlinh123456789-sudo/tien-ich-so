@@ -123,27 +123,65 @@ export function buildRecordContent(record) {
       break;
     }
     case 'fire': {
+      // Bản ghi có thể giả định tiền góp tăng mỗi năm (contributionGrowth) – phải nói rõ, kèm phương án góp cố định để so.
       const r = simulateFire(p);
+      const g = Number(p.contributionGrowth) || 0;
+      const flat = g > 0 ? simulateFire({ ...p, contributionGrowth: 0 }) : null;
+      const age = r.currentAge, Y = r.years;
+      const monthly = Math.max(0, Number(p.monthly) || 0), initial = Math.max(0, Number(p.initial) || 0);
+      const expenses = Math.max(0, Number(p.annualExpenses) || 0);
+      const pc = (x) => (vi ? String(Number(x) || 0).replace('.', ',') : String(Number(x) || 0));
+      const gTxt = pc(g), rTxt = pc(p.annualReturn), infTxt = pc(p.inflation), wrTxt = pc(Number(p.withdrawalRate) || 4);
+      const RA = r.retireAge;
+      // Tiền góp tháng đầu cần để FIRE ở 45/50/55 tuổi (cùng giả định), chỉ với mốc còn ≥ 5 năm.
+      const targets = [45, 50, 55].filter((a) => a - age >= 5).map((a) => [a, r.monthlyForAge(a)]).filter(([, x]) => x !== null);
+      const need = r.notEarly ? targets.find(([a]) => a === 50) || targets[targets.length - 1] : null;
       out = vi
         ? {
-            h1: `Tiết kiệm ${m(p.monthly)}/tháng, lãi ${p.annualReturn}%/năm: bao giờ nghỉ hưu sớm?`,
+            h1: `Tiết kiệm ${vnd(monthly)}/tháng${g ? `, mỗi năm tăng ${gTxt}%` : ''}, lãi ${rTxt}%/năm từ ${age} tuổi: ${r.notEarly ? 'có nghỉ hưu sớm được không?' : 'bao giờ nghỉ hưu sớm?'}`,
             intro: [
-              `Bắt đầu ở tuổi ${p.currentAge} với ${m(p.initial || 0)}, đầu tư đều ${m(p.monthly)} mỗi tháng, lợi nhuận ${p.annualReturn}%/năm, sau ${r.years} năm bạn có khoảng <b>${m(r.finalBalance)}</b>, trong đó tiền lãi kép là ${m(r.finalInterest)}.`,
-              r.fireAge ? `Với chi tiêu ${m(p.annualExpenses)}/năm (giá hôm nay), lạm phát ${p.inflation}% và tỷ lệ rút ${p.withdrawalRate}%, bạn đạt tự do tài chính ở <b>tuổi ${r.fireAge}</b>.` : `Với mức chi tiêu ${m(p.annualExpenses)}/năm, kế hoạch hiện tại chưa đạt FIRE trong 70 năm – hãy tăng tiền đầu tư hoặc giảm chi tiêu.`,
-              `Con số FIRE theo giá hôm nay là ${m(r.fireNumberToday)} (chi tiêu năm ÷ ${p.withdrawalRate}%).`
+              `Góp ${vnd(monthly)}/tháng${g ? ` (mỗi năm tăng ${gTxt}%)` : ' cố định'} từ ${age} tuổi, lợi nhuận ${rTxt}%/năm: ${!r.fireAge
+                ? `kế hoạch <b>chưa đạt tự do tài chính (FIRE) trong 70 năm</b>, nên chưa thể nghỉ hưu sớm.`
+                : r.notEarly
+                  ? `tới <b>tuổi ${r.fireAge}</b> mới đạt tự do tài chính (FIRE), không còn là nghỉ hưu sớm vì đã ngang hoặc qua tuổi nghỉ hưu theo luật (nữ ${RA.female}, nam ${RA.male}).`
+                  : `bạn đạt tự do tài chính (FIRE) ở <b>tuổi ${r.fireAge}</b>, sau ${r.fireYear} năm.`}${need ? ` Muốn đạt FIRE ở tuổi ${need[0]}, cần góp khoảng <b>${m(need[1])}/tháng</b>${g ? ` ở năm đầu rồi tăng ${gTxt}% mỗi năm` : ''}.` : ''}`,
+              `${initial ? `Bắt đầu với ${m(initial)}` : 'Bắt đầu từ 0 đồng'}, góp ${m(monthly)}/tháng ở năm đầu${g ? ` và tăng ${gTxt}% mỗi năm (năm thứ ${Y} góp khoảng ${m(r.finalMonthly)}/tháng)` : ' và giữ nguyên'}: sau ${Y} năm bạn đã góp tổng cộng ${m(r.finalContributed)} và có khoảng <b>${m(r.finalBalance)}</b>, trong đó tiền lãi kép là ${m(r.finalInterest)}.`,
+              ...(flat ? [`Nếu giữ cố định ${m(monthly)}/tháng (tổng góp ${m(flat.finalContributed)}), sau ${Y} năm bạn có khoảng ${m(flat.finalBalance)}${flat.fireAge ? ` và đạt FIRE ở tuổi ${flat.fireAge}` : ', chưa đạt FIRE trong 70 năm'}.`] : []),
+              `Con số FIRE theo giá hôm nay là ${m(r.fireNumberToday)} (chi tiêu ${m(expenses)}/năm ÷ ${wrTxt}%); với lạm phát ${infTxt}%/năm, mục tiêu này tăng dần theo thời gian.`
             ],
-            table: [['Tiết kiệm/tháng', m(p.monthly)], ['Lợi nhuận', `${p.annualReturn}%/năm`], [`Tài sản sau ${r.years} năm`, m(r.finalBalance)], ['Tiền lãi kép', m(r.finalInterest)], ['Con số FIRE', m(r.fireNumberToday)], ['Tuổi FIRE', r.fireAge ? String(r.fireAge) : '—']],
-            faq: [{ q: `Tiết kiệm ${m(p.monthly)} mỗi tháng sau ${r.years} năm được bao nhiêu?`, a: `Khoảng ${m(r.finalBalance)} với lợi nhuận ${p.annualReturn}%/năm.` }]
+            table: [
+              ['Tuổi bắt đầu', String(age)], ['Góp mỗi tháng (năm đầu)', m(monthly)], ['Tăng tiền góp', g ? `${gTxt}%/năm` : 'Không, góp cố định'],
+              ...(g ? [[`Góp mỗi tháng ở năm thứ ${Y}`, m(r.finalMonthly)]] : []),
+              ['Lợi nhuận', `${rTxt}%/năm`], [`Tổng tiền góp sau ${Y} năm`, m(r.finalContributed)], [`Tài sản sau ${Y} năm`, m(r.finalBalance)], ['Tiền lãi kép', m(r.finalInterest)],
+              ...(flat ? [[`Tài sản sau ${Y} năm nếu góp cố định`, m(flat.finalBalance)]] : []),
+              ['Con số FIRE (giá hôm nay)', m(r.fireNumberToday)], ['Tuổi FIRE', r.fireAge ? String(r.fireAge) : 'Chưa đạt trong 70 năm'],
+              ...targets.map(([a, x]) => [`Góp/tháng (năm đầu) để FIRE ở tuổi ${a}`, m(x)])
+            ],
+            faq: [
+              { q: `Tiết kiệm ${m(monthly)} mỗi tháng sau ${Y} năm được bao nhiêu?`, a: flat ? `Góp cố định ${m(monthly)}/tháng: khoảng ${m(flat.finalBalance)} (tổng góp ${m(flat.finalContributed)}). Nếu mỗi năm tăng tiền góp ${gTxt}%: khoảng ${m(r.finalBalance)} (tổng góp ${m(r.finalContributed)}). Lợi nhuận giả định ${rTxt}%/năm.` : `Khoảng ${m(r.finalBalance)} (tổng góp ${m(r.finalContributed)}) với lợi nhuận ${rTxt}%/năm.` },
+              ...(need ? [{ q: `Cần tiết kiệm bao nhiêu mỗi tháng để đạt FIRE ở tuổi ${need[0]}?`, a: `Khoảng ${m(need[1])}/tháng${g ? ` ở năm đầu, sau đó tăng ${gTxt}% mỗi năm` : ''}, với lợi nhuận ${rTxt}%/năm, chi tiêu ${m(expenses)}/năm theo giá hôm nay và tỷ lệ rút ${wrTxt}%.` }] : [])
+            ]
           }
         : {
-            h1: `Invest ${m(p.monthly)}/month at ${p.annualReturn}%: when can you retire?`,
+            h1: `Invest ${m(monthly)}/month${g ? `, rising ${gTxt}% a year` : ''}, at ${rTxt}% from age ${age}: ${r.notEarly ? 'can you retire early?' : 'when can you retire?'}`,
             intro: [
-              `After ${r.years} years you would have about <b>${m(r.finalBalance)}</b> (${m(r.finalInterest)} from compounding).`,
-              r.fireAge ? `You reach financial independence at <b>age ${r.fireAge}</b>.` : `FIRE is not reached within 70 years under these assumptions.`,
-              `FIRE number in today’s money: ${m(r.fireNumberToday)}.`
+              `Investing ${m(monthly)}/month${g ? ` (raised ${gTxt}% each year)` : ' (fixed)'} from age ${age} at ${rTxt}%/year, ${!r.fireAge
+                ? `you do <b>not reach financial independence (FIRE) within 70 years</b>.`
+                : r.notEarly
+                  ? `you only reach financial independence (FIRE) at <b>age ${r.fireAge}</b>, at or after Vietnam’s statutory retirement age (${RA.female} for women, ${RA.male} for men), so this is not early retirement.`
+                  : `you reach financial independence (FIRE) at <b>age ${r.fireAge}</b>, after ${r.fireYear} years.`}${need ? ` To reach FIRE by ${need[0]} you would need about <b>${m(need[1])}/month</b>${g ? ` in year one, rising ${gTxt}% a year` : ''}.` : ''}`,
+              `You contribute ${m(r.finalContributed)} over ${Y} years${g ? ` (about ${m(r.finalMonthly)}/month by year ${Y})` : ''}, growing to about <b>${m(r.finalBalance)}</b> (${m(r.finalInterest)} from compounding).`,
+              ...(flat ? [`With a fixed ${m(monthly)}/month instead, you would have about ${m(flat.finalBalance)} after ${Y} years${flat.fireAge ? ` and reach FIRE at ${flat.fireAge}` : ' and not reach FIRE within 70 years'}.`] : []),
+              `FIRE number in today’s money: ${m(r.fireNumberToday)} (yearly spending ÷ ${wrTxt}%).`
             ],
-            table: [['Monthly investment', m(p.monthly)], ['Return', `${p.annualReturn}%`], [`Wealth after ${r.years}y`, m(r.finalBalance)], ['FIRE number', m(r.fireNumberToday)], ['FIRE age', r.fireAge ? String(r.fireAge) : '—']],
-            faq: [{ q: `How much will ${m(p.monthly)}/month grow to?`, a: `${m(r.finalBalance)} after ${r.years} years.` }]
+            table: [
+              ['Starting age', String(age)], ['Monthly investment (year 1)', m(monthly)], ['Contribution growth', g ? `${gTxt}%/year` : 'None (fixed)'],
+              ['Return', `${rTxt}%`], [`Total contributed (${Y}y)`, m(r.finalContributed)], [`Wealth after ${Y}y`, m(r.finalBalance)],
+              ...(flat ? [[`Wealth after ${Y}y, fixed contributions`, m(flat.finalBalance)]] : []),
+              ['FIRE number', m(r.fireNumberToday)], ['FIRE age', r.fireAge ? String(r.fireAge) : 'Not within 70 years'],
+              ...targets.map(([a, x]) => [`Monthly (year 1) for FIRE by ${a}`, m(x)])
+            ],
+            faq: [{ q: `How much will ${m(monthly)}/month grow to?`, a: flat ? `About ${m(flat.finalBalance)} after ${Y} years if kept fixed, or ${m(r.finalBalance)} if raised ${gTxt}% a year (at ${rTxt}% return).` : `${m(r.finalBalance)} after ${Y} years.` }]
           };
       break;
     }
@@ -395,16 +433,40 @@ export function buildRecordContent(record) {
     }
     case 'savings': {
       const P = Number(p.p), t = Number(p.t), r = Number(p.r);
-      const once = (P * r / 100 * t) / 12;
+      // Trần lãi suất tiền gửi VND kỳ hạn từ 1 đến dưới 6 tháng: 4,75%/năm; quỹ tín dụng nhân dân, tổ chức tài chính vi mô 5,25%/năm.
+      // Quyết định 2411/QĐ-NHNN ngày 01/11/2024, Điều 1 khoản 2, hiệu lực 20/11/2024 (thay QĐ 1124/QĐ-NHNN). Cùng số với src/lib/savings.js.
+      const CAP = 4.75, CAP_QTDND = 5.25, CAP_DOC = 'Quyết định 2411/QĐ-NHNN';
+      const capped = t >= 1 && t < 6 && r > CAP;
+      const rate = capped ? CAP : r; // số liệu chính không dùng mức vượt trần
+      const once = (P * rate / 100 * t) / 12;
       const terms = Math.floor(12 / t) || 1;
-      let bal = P; for (let i = 0; i < Math.max(terms, 1); i++) bal += (bal * r / 100 * t) / 12;
-      const rTxt = String(r).replace('.', ',');
+      let bal = P; for (let i = 0; i < Math.max(terms, 1); i++) bal += (bal * rate / 100 * t) / 12;
+      const pc = (x) => String(x).replace('.', ',');
+      const rTxt = pc(r), capTxt = pc(CAP), qTxt = pc(CAP_QTDND);
+      if (capped) {
+        const qtdnd = r <= CAP_QTDND;
+        const onceR = (P * r / 100 * t) / 12;
+        out = {
+          h1: `Gửi ${m(P)} kỳ hạn ${t} tháng lãi ${rTxt}%/năm được không? Trần là ${capTxt}%/năm`,
+          intro: [
+            `Kỳ hạn ${t} tháng chỉ được trả lãi tối đa <b>${capTxt}%/năm</b> ở ngân hàng (${CAP_DOC}, áp dụng từ 20/11/2024), nên mức ${rTxt}%/năm ${qtdnd ? `chỉ có ở quỹ tín dụng nhân dân hoặc tổ chức tài chính vi mô (trần ${qTxt}%/năm)` : `vượt mọi mức trần, kể cả trần ${qTxt}%/năm của quỹ tín dụng nhân dân`}. Gửi ${m(P)} ở mức trần ${capTxt}%/năm, đến hạn bạn nhận <b>${m(once)}</b> tiền lãi, tổng cộng ${m(P + once)}.`,
+            `Tương đương khoảng <b>${m(once / t)}</b> tiền lãi mỗi tháng. Nếu đáo hạn tự gửi lại cả gốc lẫn lãi trong 12 tháng ở mức này, bạn nhận khoảng ${m(bal - P)} (lãi kép).${qtdnd ? ` Gửi ở quỹ tín dụng nhân dân với ${rTxt}%/năm thì tiền lãi cuối kỳ là ${m(onceR)}.` : ''}`,
+            `Công thức: tiền gửi × lãi suất năm × số tháng ÷ 12. ${CAP_DOC} chỉ đặt trần cho kỳ hạn dưới 6 tháng; muốn lãi cao hơn ${capTxt}%/năm ở ngân hàng, cần chọn kỳ hạn từ 6 tháng trở lên.`
+          ],
+          table: [['Tiền gửi', m(P)], ['Kỳ hạn', `${t} tháng`], ['Lãi suất tối đa (ngân hàng)', `${capTxt}%/năm`], ['Tiền lãi cuối kỳ ở mức trần', m(once)], ['Lãi bình quân/tháng', m(once / t)], ...(qtdnd ? [[`Tiền lãi nếu ${rTxt}%/năm (quỹ tín dụng nhân dân)`, m(onceR)]] : [])],
+          faq: [
+            { q: `${m(P)} gửi ${t} tháng lãi bao nhiêu?`, a: `Tối đa ${m(once)} ở ngân hàng, vì kỳ hạn dưới 6 tháng có trần ${capTxt}%/năm (${CAP_DOC}).` },
+            { q: `Kỳ hạn ${t} tháng có được lãi ${rTxt}%/năm không?`, a: qtdnd ? `Ở ngân hàng thì không (trần ${capTxt}%/năm). Quỹ tín dụng nhân dân và tổ chức tài chính vi mô được trả tới ${qTxt}%/năm; với ${rTxt}%/năm, tiền lãi là ${m(onceR)}.` : `Không. Trần cho kỳ hạn từ 1 đến dưới 6 tháng là ${capTxt}%/năm ở ngân hàng và ${qTxt}%/năm ở quỹ tín dụng nhân dân, tổ chức tài chính vi mô (${CAP_DOC}).` }
+          ]
+        };
+        break;
+      }
       out = {
         h1: `Gửi ${m(P)} kỳ hạn ${t} tháng, lãi ${rTxt}%/năm được bao nhiêu?`,
         intro: [
           `Gửi tiết kiệm <b>${m(P)}</b> kỳ hạn ${t} tháng với lãi suất ${rTxt}%/năm, đến hạn bạn nhận <b>${m(once)}</b> tiền lãi, tổng cộng ${m(P + once)}.`,
           `Tương đương khoảng <b>${m(once / t)}</b> tiền lãi mỗi tháng. ${t < 12 ? `Nếu đáo hạn tự gửi lại cả gốc lẫn lãi trong 12 tháng, bạn nhận khoảng ${m(bal - P)} (lãi kép).` : ''}`,
-          `Công thức: tiền gửi × lãi suất năm × số tháng ÷ 12. Lãi suất thực tế khác nhau giữa các ngân hàng và hình thức gửi online/tại quầy.`
+          `Công thức: tiền gửi × lãi suất năm × số tháng ÷ 12. Lãi suất thực tế khác nhau giữa các ngân hàng và hình thức gửi online/tại quầy.${t >= 1 && t < 6 ? ` Kỳ hạn từ 1 đến dưới 6 tháng có lãi suất tối đa ${capTxt}%/năm (quỹ tín dụng nhân dân, tổ chức tài chính vi mô: ${qTxt}%/năm) theo ${CAP_DOC}.` : ''}`
         ],
         table: [['Tiền gửi', m(P)], ['Kỳ hạn', `${t} tháng`], ['Lãi suất', `${rTxt}%/năm`], ['Tiền lãi cuối kỳ', m(once)], ['Lãi bình quân/tháng', m(once / t)]],
         faq: [{ q: `${m(P)} gửi ${t} tháng lãi bao nhiêu?`, a: `${m(once)} với lãi suất ${rTxt}%/năm.` }]

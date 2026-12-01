@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseFxTime } from '../src/lib/fx.js';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'fx.json');
 const URL_ = 'https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx';
@@ -15,7 +16,9 @@ try {
   const res = await fetch(URL_, { signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const xml = await res.text();
-  const time = (xml.match(/<DateTime>([^<]+)<\/DateTime>/) || [])[1];
+  // Giờ feed (giờ Việt Nam, "M/D/YYYY h:mm:ss AM|PM") hiện trên trang tỷ giá; đọc không được thì dùng giờ lấy dữ liệu (ISO).
+  const raw = ((xml.match(/<DateTime>([^<]+)<\/DateTime>/) || [])[1] || '').trim();
+  const time = parseFxTime(raw) ? raw : '';
   const rates = {};
   for (const m of xml.matchAll(/<Exrate CurrencyCode="(\w{3})" CurrencyName="([^"]*)" Buy="([^"]*)" Transfer="([^"]*)" Sell="([^"]*)"/g)) {
     const [, code, name, buy, transfer, sell] = m;

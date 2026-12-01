@@ -357,7 +357,7 @@ export const TOOLS = [
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
     meta: { vi: 'Đổi USD, EUR, JPY và các ngoại tệ khác sang tiền Việt theo tỷ giá tham khảo Vietcombank cập nhật tự động; ngoại tệ sang VND dùng giá mua chuyển khoản.', en: 'Convert USD, EUR, JPY and other currencies to Vietnamese dong using auto-updated Vietcombank reference rates, showing buy and sell rates for each one.' },
     faq: [
-      { q: { vi: 'Tỷ giá ở đây lấy từ đâu?', en: 'Where do the rates come from?' }, a: { vi: 'Bảng tỷ giá tham khảo công khai của Vietcombank, tự cập nhật mỗi sáng. Giá giao dịch thực tế tại ngân hàng có thể khác.', en: 'Vietcombank public reference rates, refreshed every morning.' } },
+      { q: { vi: 'Tỷ giá ở đây lấy từ đâu?', en: 'Where do the rates come from?' }, a: { vi: 'Bảng tỷ giá tham khảo công khai của Vietcombank, tự lấy lại mỗi ngày (không theo thời gian thực); giờ cập nhật ghi ngay trên khung đổi tiền. Giá giao dịch thực tế tại ngân hàng có thể khác.', en: 'Vietcombank public reference rates, fetched once a day (not real-time); the update time is shown above the converter.' } },
       { q: { vi: 'Giá mua và giá bán khác nhau thế nào?', en: 'Buy vs sell?' }, a: { vi: 'Giá mua là giá ngân hàng mua ngoại tệ của bạn (bạn bán đô lấy tiền Việt); giá bán là giá ngân hàng bán ngoại tệ cho bạn.', en: 'Buy: the bank buys your foreign currency. Sell: the bank sells it to you.' } }
     ]
   },
