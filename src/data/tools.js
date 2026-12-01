@@ -246,12 +246,13 @@ export const TOOLS = [
     slug: { vi: 'lich-nghi-le-2027', en: 'vietnam-public-holidays-2027' },
     title: { vi: 'Lịch nghỉ lễ 2027', en: 'Vietnam Holidays 2027' },
     seo: { vi: 'Lịch nghỉ lễ, nghỉ Tết 2027 chính thức – còn bao nhiêu ngày', en: 'Vietnam Public Holidays 2027' },
-    desc: { vi: 'Tết, 30/4, 2/9 – còn mấy ngày.', en: 'Tết, 30/4, 2/9 dates.' },
-    // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Ngày nghỉ Tết Âm lịch, Giỗ Tổ, 30/4 – 1/5, Quốc khánh 2/9 năm 2027 theo Điều 112 BLLĐ 2019 và Thông báo 11483/TB-BNV, kèm số ngày còn lại tới mỗi dịp.', en: 'Vietnam public holiday dates for 2027 – Tết, Hùng Kings Day, 30 April, 1 May and 2 September – under Labour Code Article 112, with days left to each.' },
+    desc: { vi: 'Tết, 30/4, 2/9, 24/11 – còn mấy ngày.', en: 'Tết, 30/4, 2/9, 24/11 dates.' },
+    // Meta description (120–155 ký tự); số liệu khớp src/lib/holidays-vn.js (Điều 112 BLLĐ 2019 + Điều 2 khoản 1 NQ 28/2026/QH16).
+    meta: { vi: 'Ngày nghỉ Tết, Giỗ Tổ, 30/4 – 1/5, 2/9 và Ngày Văn hóa 24/11 năm 2027 theo BLLĐ 2019, NQ 28/2026/QH16, Thông báo 11483/TB-BNV, kèm số ngày còn lại.', en: 'Vietnam public holiday dates for 2027 – Tết, Hùng Kings Day, 30 April, 1 May, 2 September and Culture Day (24 November) – with the days left to each.' },
     faq: [
       { q: { vi: 'Tết Nguyên đán 2027 nghỉ mấy ngày?', en: 'How long is Tết 2027?' }, a: { vi: 'Cán bộ, công chức, viên chức nghỉ 7 ngày liên tục từ thứ Năm 04/02 đến thứ Tư 10/02/2027 (Thông báo 11483/TB-BNV). Doanh nghiệp tự chọn lịch, tối thiểu 5 ngày.', en: 'Public sector: 7 days, 4–10 Feb 2027.' } },
-      { q: { vi: 'Một năm có bao nhiêu ngày nghỉ lễ?', en: 'How many public holidays?' }, a: { vi: 'Theo Điều 112 Bộ luật Lao động 2019: Tết Dương lịch 1 ngày, Tết Âm lịch 5 ngày, Giỗ Tổ 1 ngày, 30/4 1 ngày, 1/5 1 ngày, Quốc khánh 2 ngày – tổng 11 ngày hưởng nguyên lương.', en: '11 paid days under the Labour Code 2019, Art. 112.' } }
+      { q: { vi: 'Một năm có bao nhiêu ngày nghỉ lễ?', en: 'How many public holidays?' }, a: { vi: 'Theo Điều 112 Bộ luật Lao động 2019: Tết Dương lịch 1 ngày, Tết Âm lịch 5 ngày, Giỗ Tổ 1 ngày, 30/4 1 ngày, 1/5 1 ngày, Quốc khánh 2 ngày (11 ngày). Từ 1/7/2026 có thêm Ngày Văn hóa Việt Nam 24/11 theo Điều 2 Nghị quyết 28/2026/QH16 – tổng 12 ngày hưởng nguyên lương.', en: '12 paid days: 11 under the Labour Code 2019, Art. 112, plus Vietnam Culture Day (24 Nov) under Resolution 28/2026/QH16 from 1 Jul 2026.' } },
+      { q: { vi: 'Ngày 24/11/2027 có được nghỉ không?', en: 'Is 24 November 2027 a day off?' }, a: { vi: 'Có. Ngày 24/11 hằng năm là Ngày Văn hóa Việt Nam; người lao động được nghỉ làm việc và hưởng nguyên lương (Điều 2 khoản 1 Nghị quyết 28/2026/QH16, hiệu lực 1/7/2026). Năm 2027 ngày này là thứ Tư.', en: 'Yes. 24 November is Vietnam Culture Day, a paid day off under Resolution 28/2026/QH16. In 2027 it falls on a Wednesday.' } }
     ]
   },
   {

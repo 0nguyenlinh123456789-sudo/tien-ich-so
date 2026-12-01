@@ -1,28 +1,13 @@
 ---
-// Public holidays (Bộ luật Lao động 2019, Điều 112) with dates for the coming year.
-// Tết 2027 dates come from Thông báo 11483/TB-BNV (public sector). Update HOLIDAYS when a new notice is issued.
-import { solarToLunar } from '../../lib/lunar.js';
+// Public holidays of the coming year. Dates, notes and legal basis live in src/lib/holidays-vn.js
+// (Điều 112 BLLĐ 2019; Điều 2 khoản 1 NQ 28/2026/QH16; Thông báo 11483/TB-BNV).
+import { holidayList, HOLIDAY_YEAR } from '../../lib/holidays-vn.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
-const Y = 2027;
-// Giỗ Tổ Hùng Vương = 10/3 âm lịch, computed from the lunar calendar.
-let hung = '';
-for (let k = 0; k < 120; k++) {
-  const d = new Date(Y, 2, 1 + k);
-  const l = solarToLunar(d.getDate(), d.getMonth() + 1, d.getFullYear());
-  if (l.day === 10 && l.month === 3 && !l.leap) { hung = `${Y}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; break; }
-}
-const HOLIDAYS = [
-  { name: vi ? 'Tết Dương lịch' : 'New Year', from: `${Y}-01-01`, to: `${Y}-01-01`, note: vi ? '1 ngày (Điều 112 BLLĐ).' : '1 day.' },
-  { name: vi ? 'Tết Nguyên đán Đinh Mùi' : 'Lunar New Year', from: `${Y}-02-04`, to: `${Y}-02-10`, note: vi ? '7 ngày liên tục cho cán bộ, công chức, viên chức (Thông báo 11483/TB-BNV). Doanh nghiệp tự chọn lịch nhưng phải bảo đảm đủ 5 ngày nghỉ Tết.' : '7 days for the public sector; companies choose their own schedule (min. 5 days).' },
-  { name: vi ? 'Giỗ Tổ Hùng Vương (10/3 âm lịch)' : 'Hung Kings Festival', from: hung, to: hung, note: vi ? '1 ngày.' : '1 day.' },
-  { name: vi ? 'Ngày Giải phóng miền Nam' : 'Reunification Day', from: `${Y}-04-30`, to: `${Y}-04-30`, note: vi ? '1 ngày.' : '1 day.' },
-  { name: vi ? 'Quốc tế Lao động' : 'Labour Day', from: `${Y}-05-01`, to: `${Y}-05-01`, note: vi ? '1 ngày; trùng ngày nghỉ hằng tuần thì được nghỉ bù vào ngày làm việc kế tiếp.' : '1 day.' },
-  { name: vi ? 'Quốc khánh' : 'National Day', from: `${Y}-09-02`, to: `${Y}-09-05`, note: vi ? 'Công chức, viên chức nghỉ 4 ngày liên tục từ thứ Năm 2/9 đến hết Chủ nhật 5/9/2027 (2 ngày lễ 2/9, 3/9 + 2 ngày nghỉ hằng tuần – Thông báo 11483/TB-BNV). Doanh nghiệp: nghỉ 2/9 và 1/9 hoặc 3/9 theo thông báo của công ty.' : 'Public sector: 4 days, Thu 2 Sep – Sun 5 Sep 2027. Companies: 2 Sep plus 1 or 3 Sep.' }
-];
+const HOLIDAYS = holidayList(vi);
 ---
-<div data-tool="holidays" data-lang={lang} class="grid gap-3">
+<div data-tool="holidays" data-lang={lang} data-year={HOLIDAY_YEAR} class="grid gap-3">
   <div class="card min-w-0">
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="4" y="8" width="54" height="44" rx="6" fill="#fff" stroke="#e11d48" stroke-width="2.5"/><rect x="4" y="8" width="54" height="13" rx="5" fill="#e11d48"/><path d="M16 4v9M46 4v9" stroke="#9f1239" stroke-width="3" stroke-linecap="round"/><path d="m31 26 3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L22 33l6-1z" fill="#f5b83d"/><path d="M70 30h150" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="30" r="6" fill="#2f6bff"/><circle cx="110" cy="30" r="6" fill="#2f6bff"/><circle cx="145" cy="30" r="9" fill="#d97706" stroke="#fde68a" stroke-width="4"/><circle cx="180" cy="30" r="6" fill="#fff" stroke="#2f6bff" stroke-width="2.5"/><circle cx="214" cy="30" r="6" fill="#fff" stroke="#2f6bff" stroke-width="2.5"/></svg>
     <div data-tl></div>
@@ -37,7 +22,7 @@ const HOLIDAYS = [
       </div>
     </div>
   ))}
-  <p class="text-xs text-slate-500">{vi ? 'Căn cứ: Điều 112 Bộ luật Lao động 2019; Thông báo 11483/TB-BNV về lịch nghỉ Tết và Quốc khánh 2027. Người lao động trong doanh nghiệp theo lịch do công ty thông báo.' : 'Basis: Labour Code 2019, Art. 112; Ministry of Home Affairs notice 11483/TB-BNV.'}</p>
+  <p class="text-xs text-slate-500">{vi ? `Căn cứ: Điều 112 Bộ luật Lao động 2019; Điều 2 Nghị quyết 28/2026/QH16 (Ngày Văn hóa Việt Nam 24/11, từ 1/7/2026); Thông báo 11483/TB-BNV về lịch nghỉ Tết và Quốc khánh ${HOLIDAY_YEAR}. Người lao động trong doanh nghiệp theo lịch do công ty thông báo.` : 'Basis: Labour Code 2019, Art. 112; Resolution 28/2026/QH16, Art. 2 (Vietnam Culture Day, 24 Nov); Ministry of Home Affairs notice 11483/TB-BNV.'}</p>
 </div>
 
 <script>
@@ -64,6 +49,6 @@ const HOLIDAYS = [
     if (tl) tl.innerHTML = timeline(items.map((x, i) => {
       const left = Math.round((+x.from - +today) / 864e5);
       return { date: x.range, title: x.name, note: i === nextIdx ? (left > 0 ? (vi ? `Kỳ nghỉ sắp tới · còn ${left} ngày` : `Next holiday · ${left} days to go`) : (vi ? 'Đang nghỉ' : 'On holiday now')) : '', state: nextIdx < 0 || i < nextIdx ? 'done' : i === nextIdx ? 'now' : 'next' };
-    }), { title: vi ? 'Các kỳ nghỉ lễ 2027' : '2027 public holidays' });
+    }), { title: vi ? `Các kỳ nghỉ lễ ${root.dataset.year}` : `${root.dataset.year} public holidays` });
   });
 </script>
