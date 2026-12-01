@@ -34,8 +34,8 @@
   "inboundServices": {
     "enabled": true,
     "badge": {
-      "vi": "💎 DỊCH VỤ & HỢP TÁC TỰ ĐỘNG 24/7",
-      "en": "💎 SELF-SERVE STUDIO & SPONSORSHIP"
+      "vi": "💎 DỊCH VỤ & HỢP TÁC · THANH TOÁN VIETQR 24/7",
+      "en": "💎 STUDIO & SPONSORSHIP · 24/7 VIETQR PAYMENT"
     },
     "headline": {
       "vi": "Cần gắn Tên Miền Riêng (.com/.vn) cho Portfolio, Thiết kế Hồ sơ VIP hoặc Đặt Tài Trợ trên trang?",
@@ -102,8 +102,8 @@
           "en": "Sponsored Tool Placement & Brand Banner"
         },
         "desc": {
-          "vi": "Thẻ giới thiệu thương hiệu/dịch vụ của bạn hiển thị trên các công cụ tài chính & hồ sơ liên quan, kèm báo cáo lượt xem thật hằng tháng.",
-          "en": "Your brand card on the relevant finance and career tools, with a real monthly view report."
+          "vi": "Thẻ giới thiệu thương hiệu/dịch vụ của bạn hiển thị trên các công cụ tài chính & hồ sơ liên quan, kèm link UTM để bạn tự đo lượt khách.",
+          "en": "Your brand card on the relevant finance and career tools, with a UTM-tagged link to measure visits yourself."
         },
         "price": {
           "vi": "990.000đ/tháng",
@@ -126,7 +126,7 @@
           "en": "Client-Winning Portfolio Studio (108 Styles)"
         },
         "desc": {
-          "vi": "Tải Logo, Banner & Sản phẩm để AI tự dàn trang kèm Bảng giá & Nút nhận cọc VietQR/Zalo.",
+          "vi": "Tải Logo, Banner & Sản phẩm để tự dàn trang kèm Bảng giá & Nút nhận cọc VietQR/Zalo.",
           "en": "Upload Logos, Banners & Products for automatic layout with built-in Service Pricing & Booking."
         },
         "price": {
