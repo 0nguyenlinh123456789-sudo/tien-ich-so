@@ -9,7 +9,7 @@ const codes = Object.keys(FX.rates);
 const fmt = (x: number | null) => (x ? x.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : '–');
 // Giờ cập nhật lấy từ feed Vietcombank (giờ Việt Nam), đọc lúc build; trang được build lại mỗi ngày khi fx.json đổi.
 const updated = parseFxTime(FX.updated);
-const updatedText = formatFxTime(FX.updated);
+const updatedText = formatFxTime(FX.updated, lang);
 ---
 <div data-tool="fx" data-lang={lang} class="grid grid-cols-1 gap-5">
   <div class="card grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">

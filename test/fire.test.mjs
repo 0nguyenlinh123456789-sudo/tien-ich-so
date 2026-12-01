@@ -18,7 +18,7 @@ test('FIRE ngoài số năm mô phỏng: series liên tục 1..61 để vẽ the
   assert.equal(r.notEarly, true);
 });
 
-test('tuổi nghỉ hưu theo Điều 169 BLLĐ 45/2019/QH14 (hết lộ trình): nam 62, nữ 60 – lấy từ retirement-age.js', () => {
+test('tuổi nghỉ hưu theo Điều 169 BLLĐ 45/2019/QH14, hiệu lực 01/01/2021 (hết lộ trình): nam 62, nữ 60 – lấy từ retirement-age.js', () => {
   assert.deepEqual(RETIRE_AGE, { male: 62, female: 60 });
   assert.equal(simulateFire({ ...REC25.params, monthly: 10e6 }).notEarly, false);
 });

@@ -30,8 +30,9 @@ export function parseFxTime(s) {
   return null;
 }
 
-/** "18:55 01/12/2026" (giờ Việt Nam) hoặc '' nếu không đọc được. */
-export function formatFxTime(s) {
+/** vi: "18:55 01/12/2026"; en: "2026-12-01 18:55" (tránh nhầm ngày/tháng). Giờ Việt Nam; '' nếu không đọc được. */
+export function formatFxTime(s, lang = 'vi') {
   const t = parseFxTime(s);
-  return t ? `${pad(t.h)}:${pad(t.mi)} ${pad(t.d)}/${pad(t.mo)}/${t.y}` : '';
+  if (!t) return '';
+  return lang === 'en' ? `${t.y}-${pad(t.mo)}-${pad(t.d)} ${pad(t.h)}:${pad(t.mi)}` : `${pad(t.h)}:${pad(t.mi)} ${pad(t.d)}/${pad(t.mo)}/${t.y}`;
 }

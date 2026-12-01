@@ -7,6 +7,7 @@ test('giờ feed Vietcombank "12/1/2026 6:55:24 PM" là giờ Việt Nam (UTC+7)
   const t = parseFxTime('12/1/2026 6:55:24 PM');
   assert.equal(t.ms, Date.UTC(2026, 11, 1, 11, 55, 24));
   assert.equal(formatFxTime('12/1/2026 6:55:24 PM'), '18:55 01/12/2026');
+  assert.equal(formatFxTime('12/1/2026 6:55:24 PM', 'en'), '2026-12-01 18:55');
 });
 
 test('12 AM = 0 giờ, 12 PM = 12 giờ', () => {

@@ -2,7 +2,7 @@
 import { requiredMonths } from './retirement-age.js';
 
 // Tuổi nghỉ hưu bình thường khi hết lộ trình: nam 62 (từ 2028), nữ 60 (từ 2035) – Điều 169 Bộ luật Lao động
-// 45/2019/QH14, NĐ 135/2020/NĐ-CP Điều 4. Lấy từ retirement-age.js để không lặp số liệu pháp lý.
+// 45/2019/QH14 (hiệu lực 01/01/2021), NĐ 135/2020/NĐ-CP Điều 4. Lấy từ retirement-age.js để không lặp số liệu pháp lý.
 export const RETIRE_AGE = { male: requiredMonths('male', 2040) / 12, female: requiredMonths('female', 2040) / 12 };
 
 /**

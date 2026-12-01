@@ -15,7 +15,7 @@ test('QĐ 2411/QĐ-NHNN Điều 1 (hiệu lực 20/11/2024): dưới 1 tháng 0,
   assert.equal(depositCap(12), null);
 });
 
-test('QĐ 2411/QĐ-NHNN Điều 1 khoản 2: so lãi suất nhập với trần', () => {
+test('QĐ 2411/QĐ-NHNN Điều 1 khoản 2, hiệu lực 20/11/2024: so lãi suất nhập với trần', () => {
   assert.equal(checkDepositRate(1, 4.75).level, 'ok');
   assert.equal(checkDepositRate(3, 5).level, 'qtdnd');
   assert.equal(checkDepositRate(3, 5.25).level, 'qtdnd');
@@ -25,7 +25,7 @@ test('QĐ 2411/QĐ-NHNN Điều 1 khoản 2: so lãi suất nhập với trần'
   assert.equal(checkDepositRate(1, NaN).level, 'ok');
 });
 
-test('QĐ 2411/QĐ-NHNN (20/11/2024): trang "1 tháng lãi 5,5%" tính theo trần 4,75%, không đưa số lãi ở 5,5%', () => {
+test('QĐ 2411/QĐ-NHNN Điều 1 khoản 2, hiệu lực 20/11/2024: trang "1 tháng lãi 5,5%" tính theo trần 4,75%, không đưa số lãi ở 5,5%', () => {
   const c = buildRecordContent(rec(10e6, 1, 5.5));
   const cap = String(DEPOSIT_CAPS.under6m).replace('.', ',');
   assert.match(c.h1, new RegExp(`Trần là ${cap}%/năm`));
@@ -36,7 +36,7 @@ test('QĐ 2411/QĐ-NHNN (20/11/2024): trang "1 tháng lãi 5,5%" tính theo tr�
   assert.match(c.faq[1].a, /^Không\./);
 });
 
-test('QĐ 2411/QĐ-NHNN (20/11/2024): trang "1 tháng lãi 5%" ghi rõ chỉ quỹ tín dụng nhân dân được trả tới 5,25%', () => {
+test('QĐ 2411/QĐ-NHNN Điều 1 khoản 2, hiệu lực 20/11/2024: trang "1 tháng lãi 5%" ghi rõ chỉ quỹ tín dụng nhân dân được trả tới 5,25%', () => {
   const c = buildRecordContent(rec(10e6, 1, 5));
   assert.match(c.intro[0], /quỹ tín dụng nhân dân/);
   assert.ok(c.table.some(([k, v]) => /quỹ tín dụng nhân dân/.test(k) && v === '41.667 ₫'));
