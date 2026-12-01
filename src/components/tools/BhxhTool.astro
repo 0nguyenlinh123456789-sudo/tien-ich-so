@@ -99,7 +99,7 @@ const avgLabel = mode === 'maternity'
           out.innerHTML = big(vi ? 'Tổng tiền thai sản' : 'Total maternity pay', `${n(r.total)} đ`)
             + (r.secondChild && !r.unsettled ? box(vi ? 'Sinh con thứ hai từ 1/7/2026: mẹ được nghỉ 7 tháng thay vì 6 (khoản 1 Điều 139 Bộ luật Lao động, sửa bởi Luật Dân số 113/2025/QH15). Điều kiện: khi sinh, mẹ đang có một con đẻ còn sống (Nghị định 168/2026/NĐ-CP).' : 'Second child born from 1 July 2026: 7 months instead of 6 (Population Law 113/2025/QH15). The mother must have one living child at the birth (Decree 168/2026).') : '')
             + (r.unsettled ? box(vi ? `Sinh đôi trở lên khi đang có một con: văn bản chưa nói rõ được cộng cả tháng thứ 7 của con thứ hai lẫn tháng thêm cho mỗi bé hay không. Trang tạm tính theo mức thấp hơn (${r.months} tháng); hãy hỏi cơ quan BHXH nơi giải quyết.` : `Twins or more as a second birth: the texts do not say whether the extra months add up. This uses the lower reading (${r.months} months); ask your social insurance office.`, 'amber') : '')
-            + (before ? box(vi ? 'Sinh trước 1/7/2026 nên chưa áp dụng chế độ sinh con thứ hai: tính theo mức cũ 6 tháng.' : 'Born before 1 July 2026: the second-child rule does not apply yet (6 months).', 'amber') : '')
+            + (before ? box(vi ? 'Sinh trước 1/7/2026 nên chưa áp dụng chế độ sinh con thứ hai: tính theo mức cũ.' : 'Born before 1 July 2026: the second-child rule does not apply yet.', 'amber') : '')
             + `<div class="mt-4">${statCards([
               { label: vi ? 'Thời gian nghỉ' : 'Leave', value: `${r.months} ${vi ? 'tháng' : 'months'}`, tone: 'sky' },
               { label: vi ? 'Tiền nghỉ sinh' : 'Leave pay', value: `${n(r.leavePay)} đ`, tone: 'brand' },
