@@ -10,7 +10,7 @@ import { maternity, paternity, lumpSum, BASE_SALARY } from './bhxh.js';
 import { moneyToWords } from './numwords.js';
 import { fmtMoney, fmtNum, fmtPct, escapeHtml } from './format.js';
 import { retirementAge } from './retirement-age.js';
-import { registrationFee } from './registration-fee.js';
+import { registrationFee, vneidCut, VNEID_CUT_MAX } from './registration-fee.js';
 import { hourlyWage, nightRate, OT_RATES } from './overtime.js';
 import { waterBill, WATER_REGIONS, WATER_VAT, drainageVat } from './water.js';
 import { hkdTax, SECTORS as HKD_SECTORS, THRESHOLD as HKD_THRESHOLD } from './hkd.js';
@@ -490,9 +490,12 @@ export function buildRecordContent(record) {
     }
     case 'truocba': {
       // Căn cứ: Điều 8 NĐ 10/2022/NĐ-CP sửa bởi NĐ 175/2025/NĐ-CP; phí biển số: Điều 4, 5 + Biểu mức thu TT 155/2025/TT-BTC (từ 01/01/2026).
+      // Giảm lần 2 trở đi cho VNeID mức 2 (mô tô 100%, ô tô ≤ 9 chỗ 50%, tối đa 5 lần lương cơ sở): Điều 1 khoản 1 TT 117/2026/TT-BTC,
+      // hiệu lực 15/8/2026 – 28/02/2027; vneidCut() theo ngày build nên câu này tự bỏ khi hết hạn.
       const P = Number(p.price);
       const pr = vnd(P);
       if (p.vehicle === 'car9') {
+        const carCutOn = vneidCut({ vehicle: 'car9', first: false, tax: 1 }).rate > 0;
         const c = (rate, region) => registrationFee({ vehicle: 'car9', price: P, first: true, carRate: rate, region });
         const a1 = c(0.1, '1'), a2 = c(0.1, '2'), b1 = c(0.12, '1'), b2 = c(0.12, '2');
         out = {
@@ -510,7 +513,7 @@ export function buildRecordContent(record) {
           ],
           faq: [
             { q: `Mua ô tô ${pr} đóng trước bạ bao nhiêu?`, a: `${m(a1.tax)} nếu tỉnh thu 10%, ${m(b1.tax)} nếu thu 12% (đăng ký lần đầu, xe ≤ 9 chỗ).` },
-            { q: 'Ô tô cũ sang tên đóng trước bạ bao nhiêu?', a: 'Lần thứ 2 trở đi thu 2% trên giá tính lệ phí (đã tính tỷ lệ chất lượng còn lại).' }
+            { q: 'Ô tô cũ sang tên đóng trước bạ bao nhiêu?', a: 'Lần thứ 2 trở đi thu 2% trên giá tính lệ phí (đã tính tỷ lệ chất lượng còn lại).' + (carCutOn ? ` Từ 15/8/2026 đến hết 28/02/2027 được giảm 50%, tối đa ${m(VNEID_CUT_MAX)} (5 lần mức lương cơ sở), nếu người mua dùng tài khoản định danh điện tử mức 2 để khai, nộp hồ sơ trực tuyến và người bán đã tích hợp giấy tờ, mã số thuế, thông tin đăng ký xe trên VNeID; mỗi người được giảm 1 lần cho mỗi loại tài sản trong năm (Điều 1 khoản 1 TT 117/2026/TT-BTC).` : '') }
           ]
         };
       } else {
@@ -521,13 +524,14 @@ export function buildRecordContent(record) {
           h1: `Phí trước bạ xe máy ${pr} là bao nhiêu?`,
           intro: [
             `Xe máy giá tính lệ phí <b>${pr}</b> đăng ký lần đầu phải nộp lệ phí trước bạ 2% là <b>${m(r1.tax)}</b>. Cộng phí cấp biển số, tổng cộng <b>${m(r1.total)}</b> tại Hà Nội, TP.HCM hoặc <b>${m(r2.total)}</b> tại tỉnh khác.`,
-            `Ở Hà Nội, TP.HCM (khu vực I) phí biển số xe máy phụ thuộc giá xe: ${P <= 15e6 ? 'đến 15 triệu' : P <= 40e6 ? 'trên 15 đến 40 triệu' : 'trên 40 triệu'} thu ${m(r1.plate)}; ở tỉnh khác (khu vực II) mọi mức giá đều thu ${m(r2.plate)}. Nếu mua xe cũ sang tên, lệ phí trước bạ chỉ 1%: ${m(used.tax)}.`,
+            `Ở Hà Nội, TP.HCM (khu vực I) phí biển số xe máy phụ thuộc giá xe: ${P <= 15e6 ? 'đến 15 triệu' : P <= 40e6 ? 'trên 15 đến 40 triệu' : 'trên 40 triệu'} thu ${m(r1.plate)}; ở tỉnh khác (khu vực II) mọi mức giá đều thu ${m(r2.plate)}. Nếu mua xe cũ sang tên, lệ phí trước bạ chỉ 1%: ${m(used.tax)}.${used.vneid.rate > 0 ? ` Từ 15/8/2026 đến hết 28/02/2027 khoản này được giảm 100% (tối đa ${m(VNEID_CUT_MAX)}) nếu người mua dùng tài khoản định danh điện tử mức 2 để khai, nộp hồ sơ trực tuyến và người bán đã tích hợp giấy tờ xe trên VNeID (Điều 1 khoản 1 TT 117/2026/TT-BTC).` : ''}`,
             `Căn cứ: Điều 8 NĐ 10/2022/NĐ-CP (sửa bởi NĐ 175/2025/NĐ-CP); phí đăng ký, cấp biển số theo TT 155/2025/TT-BTC (từ 01/01/2026). Giá tính lệ phí theo bảng giá của UBND tỉnh, có thể khác giá mua.`
           ],
           table: [
             ['Giá tính lệ phí', m(P)], ['Lệ phí trước bạ lần đầu (2%)', m(r1.tax)],
             ['Biển số khu vực I (Hà Nội, TP.HCM)', m(r1.plate)], ['Biển số khu vực II (tỉnh khác)', m(r2.plate)],
-            ['Tổng khu vực I', m(r1.total)], ['Tổng khu vực II', m(r2.total)], ['Xe cũ sang tên (1%)', m(used.tax)]
+            ['Tổng khu vực I', m(r1.total)], ['Tổng khu vực II', m(r2.total)], ['Xe cũ sang tên (1%)', m(used.tax)],
+            ...(used.vneid.rate > 0 ? [['Xe cũ, đủ điều kiện giảm theo TT 117/2026/TT-BTC (đến 28/02/2027)', m(used.vneid.after)]] : [])
           ],
           faq: [
             { q: `Xe máy ${pr} đóng trước bạ bao nhiêu?`, a: `${m(r1.tax)} (2%, đăng ký lần đầu), chưa gồm phí biển số.` },
@@ -648,7 +652,7 @@ export function buildRecordContent(record) {
         h1: `Thuế hộ kinh doanh doanh thu ${rt}/năm – ${s.vi.toLowerCase()}`,
         intro: [
           `Hộ kinh doanh ngành <b>${s.vi.toLowerCase()}</b> có doanh thu <b>${rt}/năm</b> nộp khoảng <b>${m(r.total)}</b> thuế mỗi năm (≈ ${m(r.monthly)}/tháng) theo phương pháp tỷ lệ trên doanh thu: GTGT ${m(r.vat)} và thuế TNCN ${m(r.pit)}${cut ? ` (đã giảm ${pct(r.cutRate)} từ ${m(r.pitBefore)})` : ''}.`,
-          `GTGT = ${rt} × ${pct(s.vat)}; TNCN = (doanh thu − ${vnd(HKD_THRESHOLD)} ngưỡng không chịu thuế) × ${pct(s.pit)}.${cut ? ` Năm ${r.year} số TNCN này được giảm ${pct(r.cutRate)} vì doanh thu không quá 10 tỷ đồng (Điều 1 NQ 43/2026/QH16, Điều 2 NĐ 398/2026/NĐ-CP); thuế GTGT không được giảm.` : ''} Từ năm 2026 bỏ thuế khoán và lệ phí môn bài. ${r.mode === 'choice' ? `Doanh thu đến 3 tỷ được chọn cách tính theo thu nhập (15% × (doanh thu − chi phí)) nếu có đủ hóa đơn chi phí; cách đó chỉ lợi hơn khi chi phí lớn hơn ${m(Math.max(0, R - r.rateAmt / 0.15))}.` : ''}`,
+          `GTGT = ${rt} × ${pct(s.vat)}; TNCN = (doanh thu − ${vnd(HKD_THRESHOLD)} ngưỡng không chịu thuế) × ${pct(s.pit)}.${cut ? ` Năm ${r.year} số TNCN này được giảm ${pct(r.cutRate)} vì doanh thu không quá 10 tỷ đồng (Điều 1 NQ 43/2026/QH16, Điều 2 NĐ 398/2026/NĐ-CP); với hộ kinh doanh, NQ 43/2026/QH16 chỉ giảm thuế TNCN, không giảm thuế GTGT.` : ''} Từ năm 2026 bỏ thuế khoán và lệ phí môn bài. ${r.mode === 'choice' ? `Doanh thu đến 3 tỷ được chọn cách tính theo thu nhập (15% × (doanh thu − chi phí)) nếu có đủ hóa đơn chi phí; cách đó chỉ lợi hơn khi chi phí lớn hơn ${m(Math.max(0, R - r.rateAmt / 0.15))}.` : ''}`,
           `Căn cứ: Luật Thuế TNCN 109/2025/QH15, NĐ 141/2026/NĐ-CP (ngưỡng 1 tỷ đồng), NQ 198/2025/QH15, Luật Thuế GTGT 48/2024/QH15${cut ? ', NQ 43/2026/QH16 và NĐ 398/2026/NĐ-CP (giảm 30% TNCN năm 2026, 2027)' : ''}. Số liệu ước tính, chưa gồm thuế tiêu thụ đặc biệt, tài nguyên (nếu có).`
         ],
         table: [

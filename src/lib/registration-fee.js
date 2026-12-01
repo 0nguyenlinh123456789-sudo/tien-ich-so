@@ -17,9 +17,33 @@
 //   Khu vực theo nơi cư trú/trụ sở (Điều 5 khoản 2). Khu vực I: Hà Nội, TP.HCM trừ đặc khu; khu vực II: đặc khu
 //   thuộc khu vực I và các tỉnh, thành khác (Điều 4 khoản 2).
 //   "Ô tô tải pick-up cabin kép", VAN không phải "xe con pick-up" → nhóm ô tô khác.
+import TAX from '../config/tax-vn.json';
 
 export const CAR_RATES = [0.1, 0.11, 0.12, 0.13, 0.14, 0.15];
 export const EV_FREE_UNTIL = new Date(2027, 1, 28, 23, 59, 59); // hết 28/02/2027
+
+// Giảm lệ phí trước bạ lần 2 trở đi cho công dân có tài khoản định danh điện tử mức 2: TT 117/2026/TT-BTC ngày 14/8/2026
+// (toàn văn trên xaydungchinhsach.chinhphu.vn, đọc 01/12/2026), triển khai NQ 66.22/2026/NQ-CP.
+//   Điều 1 khoản 1 điểm b: ô tô chở người từ 09 chỗ trở xuống nộp lần 2 trở đi giảm 50%;
+//   điểm c: xe mô tô nộp lần 2 trở đi giảm 100%. Chỉ 01 lần cho mỗi loại tài sản (nhà, đất; ô tô; xe mô tô)/01 công dân/01 năm;
+//   số được giảm tối đa 05 lần mức lương cơ sở tại thời điểm kê khai (lương cơ sở: src/config/tax-vn.json).
+//   Điểm d: khai, nộp hồ sơ lệ phí trước bạ điện tử bằng tài khoản định danh mức 2; bên chuyển nhượng đã tích hợp trên VNeID
+//   05 loại giấy tờ cơ bản, mã số thuế cá nhân và thông tin đăng ký xe.
+//   Hiệu lực 15/8/2026 đến hết 28/02/2027 (Điều 2 khoản 1). Công cụ không kiểm tra được điều kiện → chỉ báo "nếu đủ điều kiện",
+//   không trừ vào tổng. Pick-up chở hàng, VAN, ô tô khác không thuộc điểm b.
+export const VNEID_CUT = { moto: 1, car9: 0.5, ev: 0.5 };
+export const VNEID_CUT_FROM = new Date(2026, 7, 15); // 15/08/2026
+export const VNEID_CUT_UNTIL = new Date(2027, 1, 28, 23, 59, 59); // hết 28/02/2027
+export const VNEID_CUT_MAX = 5 * TAX.baseSalary;
+
+export function vneidCut({ vehicle, first, tax, now = new Date() } = {}) {
+  const t = Number.isFinite(tax) && tax > 0 ? tax : 0;
+  const active = !first && now >= VNEID_CUT_FROM && now <= VNEID_CUT_UNTIL;
+  const rate = active ? VNEID_CUT[vehicle] || 0 : 0;
+  const raw = Math.round(t * rate);
+  const cut = Math.min(raw, VNEID_CUT_MAX);
+  return { rate, cut, after: t - cut, cap: VNEID_CUT_MAX, capped: raw > VNEID_CUT_MAX };
+}
 
 export const VEHICLES = [
   { id: 'moto', vi: 'Xe máy', en: 'Motorbike' },
@@ -67,6 +91,7 @@ export function registrationFee({ vehicle = 'moto', price = 0, first = true, car
   else rate = 0.02;
   const tax = Math.round(P * rate);
   const plate = first ? plateFee(v, P, region) : 0;
-  if (P <= 0) return { vehicle: v, price: 0, first, rate, carRate: cr, region: region === '1' ? '1' : '2', tax: 0, plate: 0, total: 0, evExpired, missingPrice: true };
-  return { vehicle: v, price: P, first, rate, carRate: cr, region: region === '1' ? '1' : '2', tax, plate, total: tax + plate, evExpired, missingPrice: false };
+  const vneid = vneidCut({ vehicle: v, first, tax: P > 0 ? tax : 0, now });
+  if (P <= 0) return { vehicle: v, price: 0, first, rate, carRate: cr, region: region === '1' ? '1' : '2', tax: 0, plate: 0, total: 0, evExpired, vneid, missingPrice: true };
+  return { vehicle: v, price: P, first, rate, carRate: cr, region: region === '1' ? '1' : '2', tax, plate, total: tax + plate, evExpired, vneid, missingPrice: false };
 }

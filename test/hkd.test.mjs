@@ -56,3 +56,16 @@ test('HKD doanh thu 1 tỷ → miễn thuế', () => {
   assert.equal(r.exempt, true);
   assert.equal(r.total, 0);
 });
+
+// NQ 43/2026/QH16 Điều 1 chỉ nói thuế TNCN/TNDN, không nói GTGT → không khẳng định "GTGT không được giảm" (còn NĐ 174/2025
+// về giảm GTGT, xem hkd-2). Khai bù quý đã khai: Điều 2 khoản 4 điểm d NĐ 398/2026/NĐ-CP (hiệu lực 29/10/2026).
+test('NQ 43/2026/QH16 Đ1 + NĐ 398/2026/NĐ-CP Đ2 k4 điểm d (hiệu lực 29/10/2026): lời giải thích không khẳng định quá văn bản', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+  for (const p of ['src/components/tools/HkdTool.astro', 'src/data/tools.js', 'src/lib/seo-content.js']) {
+    const s = read(p);
+    assert.equal(/GTGT không được giảm|VAT is not reduced|trừ khi quyết toán/i.test(s), false, p);
+  }
+  assert.match(read('src/components/tools/HkdTool.astro'), /Với hộ kinh doanh, NQ 43\/2026\/QH16 chỉ giảm thuế TNCN, không giảm thuế GTGT/);
+  assert.match(read('src/data/tools.js'), /xác định số được giảm khi quyết toán thuế năm \(Điều 2 khoản 4 điểm d NĐ 398\/2026\/NĐ-CP\)/);
+});
