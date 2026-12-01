@@ -87,23 +87,87 @@ export function integerToEnglish(digits) {
   return parts.join(' ');
 }
 
+// Cộng 1 vào chuỗi chữ số (số rất lớn vẫn đúng).
+function incDigits(d) {
+  const a = d.split('');
+  let i = a.length - 1;
+  while (i >= 0 && a[i] === '9') a[i--] = '0';
+  if (i < 0) a.unshift('1');
+  else a[i] = String(Number(a[i]) + 1);
+  return a.join('');
+}
+
+const CURRENCY_TOKENS = '(?:vnđ|vnd|usd|us\\$|\\$|₫|đồng|dong|đ)';
+const CURRENCY_EDGE = new RegExp(`^${CURRENCY_TOKENS}+|${CURRENCY_TOKENS}+$`, 'g');
+
 /**
- * @param {string|number} amount  e.g. "1250000" or "1,250.75"
+ * Tách số tiền người dùng gõ hoặc dán từ Excel/phần mềm kế toán:
+ * "1.250.000", "1,250,000.00", "1.250.000,00 đ", "1 250 000 VND", "-500".
+ * - Nhóm cuối 1–2 chữ số sau "." hoặc "," là phần lẻ (nhóm nghìn luôn đủ 3 chữ số).
+ *   Có cả "." lẫn "," thì dấu xuất hiện sau cùng (một lần) là dấu thập phân.
+ * - VND không có phần lẻ: phần lẻ toàn 0 bị bỏ; khác 0 thì làm tròn đến đồng (rounded = true).
+ * - USD: phần lẻ là cent (làm tròn đến 2 chữ số).
+ * @returns {{ ok: false } | { ok: true, negative: boolean, intPart: string, cents: number, rounded: boolean, hadFraction: boolean }}
+ */
+export function parseAmount(amount, currency = 'VND') {
+  let s = String(amount ?? '').normalize('NFC').toLowerCase().replace(/[\s  ]/g, '');
+  let negative = false;
+  if (s.startsWith('-')) { negative = true; s = s.slice(1); }
+  s = s.replace(CURRENCY_EDGE, '');
+  if (!negative && s.startsWith('-')) { negative = true; s = s.slice(1); }
+  if (!/^[\d.,]+$/.test(s) || !/\d/.test(s)) return { ok: false };
+
+  let intRaw = s;
+  let frac = '';
+  const last = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  if (last >= 0) {
+    const sep = s[last];
+    const other = sep === '.' ? ',' : '.';
+    const after = s.slice(last + 1);
+    const mixed = s.indexOf(sep) === last && s.includes(other) && s.indexOf(other) < last;
+    // "0.995", ",5": phần trước dấu là 0 hoặc rỗng nên không thể là nhóm nghìn.
+    const leadZero = /^0*$/.test(s.slice(0, last));
+    if (/^\d{1,2}$/.test(after) || ((mixed || leadZero) && /^\d+$/.test(after))) {
+      intRaw = s.slice(0, last);
+      frac = after;
+    }
+  }
+  let intPart = intRaw.replace(/\D/g, '').replace(/^0+(?=\d)/, '') || '0';
+  let cents = 0;
+  let rounded = false;
+  const hadFraction = frac !== '';
+  if (frac && /[1-9]/.test(frac)) {
+    if (currency === 'USD') {
+      cents = Math.round(Number(`0.${frac}`) * 100);
+      rounded = frac.length > 2;
+      if (cents >= 100) { cents = 0; intPart = incDigits(intPart); }
+    } else {
+      rounded = true;
+      if (Number(`0.${frac}`) >= 0.5) intPart = incDigits(intPart);
+    }
+  }
+  if (intPart === '0' && !cents) negative = false;
+  return { ok: true, negative, intPart, cents, rounded, hadFraction };
+}
+
+/** Hiển thị lại số đã hiểu: vi "1.250.000,75", en "1,250,000.75". */
+export function formatAmount(p, currency = 'VND', lang = 'vi') {
+  if (!p || !p.ok) return '';
+  const [g, dec] = lang === 'vi' ? ['.', ','] : [',', '.'];
+  const n = p.intPart.replace(/\B(?=(\d{3})+(?!\d))/g, g) + (currency === 'USD' && p.cents ? dec + String(p.cents).padStart(2, '0') : '');
+  return `${p.negative ? '-' : ''}${n} ${currency === 'VND' ? (lang === 'vi' ? 'đ' : 'VND') : 'USD'}`;
+}
+
+/**
+ * @param {string|number} amount  e.g. "1250000", "1.250.000,00" or "1,250.75"
  * @param {'VND'|'USD'} currency
  * @param {'vi'|'en'} lang
+ * @returns {string} '' nếu không đọc được số tiền
  */
 export function moneyToWords(amount, currency = 'VND', lang = 'vi') {
-  const raw = String(amount ?? '').trim();
-  const negative = raw.startsWith('-');
-  // decimal separator: last "." or "," followed by 1-2 digits
-  const m = raw.replace(/\s/g, '').match(/^-?([\d.,]*?)(?:[.,](\d{1,2}))?$/);
-  let intPart = raw.replace(/\D/g, '');
-  let frac = '';
-  if (m && m[2] !== undefined && currency === 'USD') {
-    intPart = (m[1] || '0').replace(/\D/g, '');
-    frac = m[2].padEnd(2, '0');
-  }
-  const cents = frac ? Number(frac) : 0;
+  const p = parseAmount(amount, currency);
+  if (!p.ok) return '';
+  const { negative, intPart, cents } = p;
   let text;
   if (lang === 'vi') {
     const words = integerToVietnamese(intPart);

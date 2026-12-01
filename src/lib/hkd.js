@@ -4,9 +4,18 @@
 // - Bỏ thuế khoán, bỏ lệ phí môn bài từ 01/01/2026: NQ 198/2025/QH15 Điều 10.
 // - GTGT theo phương pháp trực tiếp trên doanh thu: Luật Thuế GTGT 48/2024/QH15.
 // - Cho thuê bất động sản: (R − ngưỡng) × 5%, không có phương pháp thu nhập (Điều 7 khoản 4 Luật 109/2025/QH15).
+// - Giảm 30% số thuế TNCN phải nộp kỳ tính thuế năm 2026 và 2027 đối với thu nhập từ kinh doanh của cá nhân cư trú
+//   có doanh thu năm không quá 10 tỷ đồng: NQ 43/2026/QH16 Điều 1 khoản 1 (hiệu lực 24/8/2026, Điều 2).
+//   NĐ 398/2026/NĐ-CP (hiệu lực 29/10/2026, Điều 4) Điều 2 khoản 2: tính trên toàn bộ TNCN từ sản xuất, kinh doanh,
+//   không phân biệt phương pháp tính thuế; ghi chú chỉ tiêu [09]/[10] Mẫu số 01 kể cả cho thuê bất động sản.
+//   Điều 2 khoản 4 điểm c: doanh thu thực tế vượt 10 tỷ thì không được giảm, nộp bổ sung (Mẫu số 03);
+//   điểm d: đã khai nhưng chưa khai giảm thì khai bổ sung hoặc xác định khi quyết toán năm.
 export const THRESHOLD = 1_000_000_000;
 export const TIER_3B = 3_000_000_000;
 export const TIER_50B = 50_000_000_000;
+export const PIT_CUT_MAX_REVENUE = 10_000_000_000;
+export const PIT_CUT = { 2026: 0.3, 2027: 0.3 };
+export const pitCutRate = (year, revenue) => (revenue <= PIT_CUT_MAX_REVENUE ? PIT_CUT[year] ?? 0 : 0);
 
 // vat/pit: tỷ lệ; vatEst: tỷ lệ GTGT là ước tính; rent: cho thuê BĐS.
 export const SECTORS = [
@@ -21,12 +30,17 @@ export const SECTORS = [
 
 const safe = (x) => (Number.isFinite(x) && x > 0 ? x : 0);
 
-export function hkdTax(revenue, sectorId = 'goods', expenses = 0) {
+// rateAmt / incomeAmt: TNCN của 2 phương án TRƯỚC khi giảm (giảm 30% như nhau nên không đổi phương án thấp hơn).
+// pitBefore: TNCN trước giảm; pitCut: số được giảm; pit: TNCN phải nộp sau giảm.
+export function hkdTax(revenue, sectorId = 'goods', expenses = 0, { year = new Date().getFullYear() } = {}) {
   const R = safe(revenue);
   const C = safe(expenses);
   const s = SECTORS.find((x) => x.id === sectorId) ?? SECTORS[0];
-  const base = { sector: s, revenue: R, expenses: C, exempt: R <= THRESHOLD };
-  if (base.exempt) return { ...base, vat: 0, pit: 0, total: 0, monthly: 0, mode: 'exempt' };
+  const cutRate = pitCutRate(Number(year), R);
+  // Năm có chính sách giảm nhưng doanh thu vượt 10 tỷ: mất mức giảm.
+  const cutLost = !cutRate && PIT_CUT[Number(year)] !== undefined && R > PIT_CUT_MAX_REVENUE;
+  const base = { sector: s, revenue: R, expenses: C, exempt: R <= THRESHOLD, year: Number(year), cutRate, cutLost };
+  if (base.exempt) return { ...base, vat: 0, pit: 0, pitBefore: 0, pitCut: 0, total: 0, monthly: 0, mode: 'exempt' };
 
   const vat = R * s.vat;
   let pit, mode, rateAmt = null, incomeAmt = null, lower = null, incomeRate = null;
@@ -45,8 +59,11 @@ export function hkdTax(revenue, sectorId = 'goods', expenses = 0) {
     incomeRate = R <= TIER_50B ? 0.17 : 0.2;
     pit = Math.max(0, R - C) * incomeRate;
   }
+  const pitBefore = pit;
+  const pitCut = Math.round(pitBefore * cutRate);
+  pit = pitBefore - pitCut;
   const total = vat + pit;
   // Trên 3 tỷ bắt buộc phương pháp thu nhập: chi phí = 0 cho ra số thuế phóng đại → cảnh báo.
   const missingExpenses = mode === 'income' && C === 0;
-  return { ...base, vat, pit, total, monthly: total / 12, mode, rateAmt, incomeAmt, lower, incomeRate, missingExpenses };
+  return { ...base, vat, pit, pitBefore, pitCut, total, monthly: total / 12, mode, rateAmt, incomeAmt, lower, incomeRate, missingExpenses };
 }

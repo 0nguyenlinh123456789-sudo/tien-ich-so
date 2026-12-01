@@ -26,13 +26,13 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
     </div>
     <div class="grid gap-3" data-bank>
       <div class="min-w-0"><label class="label" for="qr-bank">{vi ? 'Ngân hàng nhận' : 'Bank'}</label>
-        <select id="qr-bank" class="input w-full min-w-0" name="bin">{BANKS.map(([b, n]) => <option value={b} selected={b === '970415'}>{n}</option>)}</select></div>
-      <div class="min-w-0"><label class="label" for="qr-acc">{vi ? 'Số tài khoản' : 'Account number'}</label><input id="qr-acc" class="input w-full min-w-0" name="acc" inputmode="numeric" autocomplete="off" value="105612356699" placeholder="0123456789" /></div>
+        <select id="qr-bank" class="input w-full min-w-0" name="bin"><option value="">{vi ? '– Chọn ngân hàng của bạn –' : '– Select your bank –'}</option>{BANKS.map(([b, n]) => <option value={b}>{n}</option>)}</select></div>
+      <div class="min-w-0"><label class="label" for="qr-acc">{vi ? 'Số tài khoản nhận tiền' : 'Receiving account number'}</label><input id="qr-acc" class="input w-full min-w-0" name="acc" inputmode="numeric" autocomplete="off" placeholder={vi ? 'Ví dụ: 0123456789' : 'e.g. 0123456789'} /></div>
       <div class="min-w-0"><label class="label" for="qr-name">{vi ? 'Tên chủ tài khoản (hiện dưới mã, không bắt buộc)' : 'Account holder (shown under the code, optional)'}</label><input id="qr-name" class="input w-full min-w-0" name="holder" autocomplete="off" placeholder="NGUYEN VAN A" /></div>
-      <div class="min-w-0"><label class="label" for="qr-amt">{vi ? 'Số tiền (để trống = người chuyển tự nhập)' : 'Amount (blank = payer enters it)'}</label><input id="qr-amt" class="input w-full min-w-0" name="amount" inputmode="numeric" value="199000" /></div>
-      <div class="min-w-0"><label class="label" for="qr-memo">{vi ? 'Nội dung chuyển khoản' : 'Transfer note'}</label><input id="qr-memo" class="input w-full min-w-0" name="memo" maxlength="60" value="THANH TOAN DICH VU" /></div>
+      <div class="min-w-0"><label class="label" for="qr-amt">{vi ? 'Số tiền (để trống = người chuyển tự nhập)' : 'Amount (blank = payer enters it)'}</label><input id="qr-amt" class="input w-full min-w-0" name="amount" inputmode="numeric" autocomplete="off" placeholder={vi ? 'Ví dụ: 150.000' : 'e.g. 150000'} /></div>
+      <div class="min-w-0"><label class="label" for="qr-memo">{vi ? 'Nội dung chuyển khoản' : 'Transfer note'}</label><input id="qr-memo" class="input w-full min-w-0" name="memo" maxlength="60" autocomplete="off" placeholder={vi ? 'Ví dụ: Thanh toan don hang 123' : 'e.g. Order 123'} /></div>
     </div>
-    <div class="hidden min-w-0" data-text><label class="label" for="qr-text">{vi ? 'Link hoặc nội dung' : 'Link or text'}</label><textarea id="qr-text" class="input min-h-28 w-full min-w-0" name="text" maxlength="1200">{vi ? 'https://tienichso.vn' : 'https://example.com'}</textarea></div>
+    <div class="hidden min-w-0" data-text><label class="label" for="qr-text">{vi ? 'Link hoặc nội dung' : 'Link or text'}</label><textarea id="qr-text" class="input min-h-28 w-full min-w-0" name="text" maxlength="1200" placeholder="https://">{vi ? '' : 'https://example.com'}</textarea></div>
     <div class="hidden grid gap-3" data-wifi>
       <div class="min-w-0"><label class="label" for="qr-ssid">{vi ? 'Tên WiFi (SSID)' : 'Network name (SSID)'}</label><input id="qr-ssid" class="input w-full min-w-0" name="ssid" autocomplete="off" /></div>
       <div class="min-w-0"><label class="label" for="qr-pass">{vi ? 'Mật khẩu' : 'Password'}</label><input id="qr-pass" class="input w-full min-w-0" name="pass" autocomplete="off" /></div>
@@ -60,7 +60,15 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
     const show = (sel: string, on: boolean) => root.querySelector(sel)!.classList.toggle('hidden', !on);
     const hint = (s: string) => `<div class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-600">${s}</div>`;
     const wifiEsc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
-    let payload = '', fileName = 'ma-qr';
+    let payload = '', fileName = 'ma-qr', payloadMode = '';
+    // Chỉ nhớ ngân hàng đã chọn trên trình duyệt này (không nhớ số tài khoản: máy dùng chung dễ in nhầm TK người khác).
+    const BANK_KEY = 'qr-last-bank';
+    const bankSel = form.querySelector<HTMLSelectElement>('[name="bin"]')!;
+    try {
+      const saved = localStorage.getItem(BANK_KEY);
+      if (saved && !bankSel.value && BANKS.some(([b]) => b === saved)) bankSel.value = saved;
+    } catch { /* storage blocked */ }
+    bankSel.addEventListener('change', () => { try { if (bankSel.value) localStorage.setItem(BANK_KEY, bankSel.value); } catch { /* ignore */ } });
 
     const draw = (data: string) => {
       const q = qrcode(0, 'M');
@@ -73,18 +81,23 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
       const mode = get('mode');
       show('[data-bank]', mode === 'bank'); show('[data-text]', mode === 'text'); show('[data-wifi]', mode === 'wifi');
       let caption = '';
+      payloadMode = '';
       try {
         if (mode === 'bank') {
           const acc = get('acc').replace(/\s/g, '');
+          const bin = get('bin');
+          if (!bin && !acc) { out.innerHTML = hint(vi ? 'Chọn ngân hàng và nhập số tài khoản <b>của bạn</b> để tạo mã chuyển khoản.' : 'Select <b>your</b> bank and enter your account number.'); payload = ''; return; }
+          if (!bin) { out.innerHTML = hint(vi ? 'Chọn ngân hàng nhận tiền.' : 'Select the receiving bank.'); payload = ''; return; }
           if (!acc) { out.innerHTML = hint(vi ? 'Nhập số tài khoản để tạo mã chuyển khoản.' : 'Enter an account number.'); payload = ''; return; }
           if (!/^[A-Za-z0-9]{1,19}$/.test(acc)) { out.innerHTML = hint(vi ? 'Số tài khoản chỉ gồm chữ số (tối đa 19 ký tự).' : 'Account: digits only, max 19.'); payload = ''; return; }
           const amtRaw = get('amount').replace(/[.,\s]/g, '');
           const amount = amtRaw ? Number(amtRaw) : 0;
           if (!Number.isFinite(amount) || amount < 0 || amount > 1e12) { out.innerHTML = hint(vi ? 'Số tiền không hợp lệ.' : 'Invalid amount.'); payload = ''; return; }
-          payload = vietQr({ bin: get('bin'), account: acc, amount, memo: get('memo') });
-          const bank = BANKS.find(([b]) => b === get('bin'))?.[1] || '';
+          payload = vietQr({ bin, account: acc, amount, memo: get('memo') });
+          const bank = BANKS.find(([b]) => b === bin)?.[1] || '';
           const holder = get('holder').trim();
-          caption = `<div class="font-bold">${escapeHtml(bank)} · ${escapeHtml(acc)}</div>`
+          caption = `<div class="text-xs text-slate-500">${vi ? 'Tiền sẽ chuyển vào' : 'Money goes to'}</div>`
+            + `<div class="font-bold">${escapeHtml(bank)} · ${escapeHtml(acc)}</div>`
             + (holder ? `<div>${escapeHtml(holder.toUpperCase())}</div>` : '')
             + (amount > 0 ? `<div class="text-lg font-extrabold text-brand-700">${amount.toLocaleString('vi-VN')} đ</div>` : '')
             + (cleanMemo(get('memo')) ? `<div class="text-sm text-slate-500">${vi ? 'Nội dung' : 'Note'}: ${escapeHtml(cleanMemo(get('memo')))}</div>` : '');
@@ -102,6 +115,7 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
           fileName = 'wifi-qr';
         }
         const q = draw(payload);
+        payloadMode = mode;
         out.innerHTML = `<div class="w-full max-w-72 rounded-xl bg-white p-2">${q.createSvgTag({ cellSize: 6, margin: 4, scalable: true })}</div>`
           + `<div class="grid gap-1 text-center">${caption}</div>`
           + `<div class="flex flex-wrap justify-center gap-2"><button type="button" class="btn-primary px-4 py-2 text-sm font-bold" data-png>⬇️ ${vi ? 'Tải ảnh QR sắc nét (.PNG)' : 'Download High-Res QR (.PNG)'}</button></div>`
@@ -129,7 +143,9 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
           a.download = `${fileName}.png`;
           a.click();
         };
-        gate(doDownload);
+        // Mã chuyển khoản tải thẳng, không qua hộp ủng hộ (có mã QR của trang) để người dùng không lẫn hai mã.
+        if (payloadMode === 'bank') doDownload();
+        else gate(doDownload);
       }
     });
     form.addEventListener('input', calc);

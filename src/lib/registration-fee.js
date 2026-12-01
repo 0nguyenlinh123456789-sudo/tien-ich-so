@@ -1,4 +1,4 @@
-// Lệ phí trước bạ & phí đăng ký, cấp biển số xe (cập nhật 31/10/2026).
+// Lệ phí trước bạ & phí đăng ký, cấp biển số xe (cập nhật 01/12/2026).
 // - Giá tính lệ phí: Bảng giá UBND tỉnh/thành nơi đăng ký (NĐ 175/2025/NĐ-CP sửa Điều 7 NĐ 10/2022/NĐ-CP).
 //   Người dùng tự nhập; KHÔNG tự áp tỷ lệ chất lượng còn lại cho xe cũ.
 // - Mức thu (Điều 8 NĐ 10/2022/NĐ-CP, sửa bởi NĐ 175/2025/NĐ-CP):
@@ -8,10 +8,15 @@
 //   + Pick-up chở hàng cabin kép, VAN ≥ 2 hàng ghế lần đầu: 60% mức ô tô con của tỉnh.
 //   + Ô tô khác (tải, khách > 9 chỗ...): 2%. Ô tô lần 2 trở đi: 2%.
 //   + Ô tô điện chạy pin lần đầu: 0% đến hết 28/02/2027 (NĐ 51/2025/NĐ-CP).
-// - Phí đăng ký, cấp biển số lần đầu: TT 60/2023/TT-BTC sửa bởi TT 71/2025/TT-BTC (từ 01/7/2025).
-//   Khu vực I: Hà Nội, TP.HCM; khu vực II: tỉnh khác.
-//   Mức 20tr/1tr chỉ cho ô tô chở người ≤ 9 chỗ (kể cả "xe con pick-up" và ô tô điện ≤ 9 chỗ);
-//   "ô tô tải pick-up cabin kép", VAN thuộc nhóm ô tô khác: 500.000 / 150.000.
+// - Lệ phí cấp mới chứng nhận đăng ký xe và biển số: TT 155/2025/TT-BTC ngày 31/12/2025 (hiệu lực 01/01/2026,
+//   Điều 8 khoản 1; khoản 2–3: TT 60/2023/TT-BTC hết hiệu lực, bãi bỏ khoản 5 Điều 1 TT 71/2025/TT-BTC),
+//   Điều 5 + Biểu mức thu mục I:
+//   ô tô ≤ 9 chỗ (bao gồm cả xe con pick-up) 14.000.000 / 140.000; ô tô khác 350.000 / 100.000;
+//   mô tô ≤ 15tr 700.000, 15–40tr 1.400.000, > 40tr 2.800.000 ở khu vực I; 105.000 ở khu vực II.
+//   Trị giá mô tô để xác định mức thu = giá tính lệ phí trước bạ (Điều 5 khoản 4).
+//   Khu vực theo nơi cư trú/trụ sở (Điều 5 khoản 2). Khu vực I: Hà Nội, TP.HCM trừ đặc khu; khu vực II: đặc khu
+//   thuộc khu vực I và các tỉnh, thành khác (Điều 4 khoản 2).
+//   "Ô tô tải pick-up cabin kép", VAN không phải "xe con pick-up" → nhóm ô tô khác.
 
 export const CAR_RATES = [0.1, 0.11, 0.12, 0.13, 0.14, 0.15];
 export const EV_FREE_UNTIL = new Date(2027, 1, 28, 23, 59, 59); // hết 28/02/2027
@@ -24,13 +29,13 @@ export const VEHICLES = [
   { id: 'other', vi: 'Ô tô khác (tải, khách > 9 chỗ...)', en: 'Other vehicles (trucks, buses > 9 seats...)' },
 ];
 
-// [khu vực I, khu vực II]
+// [khu vực I, khu vực II] – Biểu mức thu mục I, TT 155/2025/TT-BTC (từ 01/01/2026).
 export const PLATE_FEES = {
-  car9: [20_000_000, 1_000_000],
-  carOther: [500_000, 150_000],
-  moto15: [1_000_000, 200_000],
-  moto40: [2_000_000, 400_000],
-  motoMax: [4_000_000, 800_000],
+  car9: [14_000_000, 140_000],
+  carOther: [350_000, 100_000],
+  moto15: [700_000, 105_000],
+  moto40: [1_400_000, 105_000],
+  motoMax: [2_800_000, 105_000],
 };
 
 export const MAX_PRICE = 1e13;
