@@ -1532,7 +1532,8 @@ ${p.gallery.length < 8 ? `<label class="flex aspect-square cursor-pointer items-
         if (data.style) style = data.style;
         if (data.avatar) avatar = safeImageSrc(data.avatar);
         if (data.values) {
-          Object.entries(data.values).forEach(([k, val]) => {
+          // File JSON xuất trước 12/2026 có thể chứa số tài khoản mặc định cũ của trang.
+          Object.entries(scrubLegacyPayee(data.values).values).forEach(([k, val]) => {
             const el = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-pf-fields] [name="${k}"]`);
             if (el && typeof val === 'string') el.value = val;
           });
