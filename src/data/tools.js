@@ -138,12 +138,13 @@ export const TOOLS = [
   {
     id: 'address', section: 'life', icon: '🗺️',
     slug: { vi: 'dia-chi-sau-sap-nhap', en: 'vietnam-province-merger-2025' },
-    title: { vi: 'Địa chỉ sau sáp nhập', en: 'Address After Merger' },
-    seo: { vi: 'Tra cứu địa chỉ sau sáp nhập tỉnh 2025 – 34 tỉnh thành mới', en: 'Vietnam 2025 Province Merger – old to new address' },
-    desc: { vi: 'Tỉnh cũ đổi thành tỉnh nào.', en: 'Old province to new.' },
+    title: { vi: 'Tra cứu phường, xã sau sáp nhập', en: 'Ward Lookup After Merger' },
+    seo: { vi: 'Tra cứu phường, xã mới sau sáp nhập 2025 – địa chỉ mới của bạn', en: 'Vietnam 2025 Merger – old ward to new ward and address' },
+    desc: { vi: 'Phường, xã cũ nay tên gì.', en: 'Old ward to new ward.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Chọn tỉnh, thành cũ để biết nay thuộc tỉnh, thành nào trong 34 đơn vị cấp tỉnh từ 1/7/2025, kèm cách ghi địa chỉ mới trên giấy tờ, đơn từ.', en: 'Pick an old Vietnamese province to see which of the 34 provinces and cities from 1 July 2025 it now belongs to, and how to write the new address.' },
+    meta: { vi: 'Gõ tên phường, xã cũ (có hoặc không dấu) để biết nay thuộc phường, xã nào trong 3.321 đơn vị mới từ 1/7/2025 và chép địa chỉ mới để ghi giấy tờ.', en: 'Type a former Vietnamese ward or commune (accents optional) to find its new ward among the 3,321 units from 1 July 2025 and copy the new address.' },
     faq: [
+      { q: { vi: 'Cả nước có bao nhiêu xã, phường sau sáp nhập?', en: 'How many wards and communes now?' }, a: { vi: '3.321 đơn vị cấp xã gồm 2.621 xã, 687 phường và 13 đặc khu, hình thành từ 10.036 xã, phường, thị trấn cũ.', en: '3,321 units: 2,621 communes, 687 wards and 13 special zones, formed from 10,036 former units.' } },
       { q: { vi: 'Cả nước còn bao nhiêu tỉnh, thành?', en: 'How many provinces now?' }, a: { vi: '34 (28 tỉnh, 6 thành phố) theo Nghị quyết 202/2025/QH15; chính quyền mới hoạt động từ 1/7/2025.', en: '34 (28 provinces, 6 cities) under Resolution 202/2025/QH15, from 1 July 2025.' } },
       { q: { vi: 'Địa chỉ mới viết thế nào?', en: 'How to write the new address?' }, a: { vi: 'Bỏ cấp huyện: Số nhà, đường, xã/phường, tỉnh/thành phố. Ví dụ: 12 Lê Lợi, phường X, TP. Hồ Chí Minh.', en: 'Drop the district: street, ward/commune, province.' } },
       { q: { vi: 'Có phải đổi CCCD, giấy tờ không?', en: 'Must I update my ID?' }, a: { vi: 'Không bắt buộc. Giấy tờ đã cấp vẫn còn giá trị sử dụng; khi cấp đổi theo nhu cầu sẽ ghi địa chỉ mới.', en: 'No; existing documents remain valid.' } }

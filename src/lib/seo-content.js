@@ -8,7 +8,7 @@ import { solarToLunar, napAm, monthDays, evaluateDay } from './lunar.js';
 import { electricBill, ELECTRIC_TIERS } from './electric.js';
 import { maternity, paternity, lumpSum, BASE_SALARY } from './bhxh.js';
 import { moneyToWords } from './numwords.js';
-import { fmtMoney, fmtNum, fmtPct } from './format.js';
+import { fmtMoney, fmtNum, fmtPct, escapeHtml } from './format.js';
 import { retirementAge } from './retirement-age.js';
 import { registrationFee } from './registration-fee.js';
 import { hourlyWage, nightRate, OT_RATES } from './overtime.js';
@@ -17,6 +17,10 @@ import { hkdTax, SECTORS as HKD_SECTORS, THRESHOLD as HKD_THRESHOLD } from './hk
 import { severance, jobLoss, unemployment } from './severance.js';
 import { semesterAvg, round1, classify, LEVELS } from './grade-avg.js';
 import NUM from '../data/numerology.json';
+import ADMIN from '../data/admin-units-2025.json';
+import { createIndex as createAdminIndex, provinceWards } from './admin-lookup.js';
+
+const ADMIN_INDEX = createAdminIndex(ADMIN);
 
 // "1,2 tỷ", "40 triệu" – short Vietnamese money words for titles.
 const vnd = (n) => {
@@ -755,6 +759,43 @@ export function buildRecordContent(record) {
         faq: [
           { q: `Có 1 môn dưới ${LV === 3 ? '6,5' : LV === 2 ? '5,0' : '3,5'} có được ${name} không?`, a: `Không đạt mức ${name} theo Điều 9 k2; nhưng nếu chỉ vì môn đó mà bị hạ từ 2 bậc trở lên thì được điều chỉnh lên 1 bậc.` },
           { q: 'Tiểu học có xếp học lực theo điểm trung bình không?', a: 'Không. Tiểu học đánh giá theo TT 27/2020/TT-BGDĐT, không tính điểm trung bình; TT 22/2021 áp dụng cho THCS, THPT.' }
+        ]
+      };
+      break;
+    }
+    case 'address': {
+      // Data: src/data/admin-units-2025.json (sapnhap.bando.com.vn + GSO via vietnamadminunits, MIT); every string is escaped.
+      const code = Number(p.province);
+      const prov = ADMIN_INDEX.provinces.find((x) => x.code === code);
+      if (!prov) throw new Error(`address record: unknown province ${p.province}`);
+      const rows = provinceWards(ADMIN_INDEX, code);
+      const typeCount = (t) => rows.filter((w) => w.name.startsWith(t)).length;
+      const nP = typeCount('Phường'), nX = typeCount('Xã'), nD = typeCount('Đặc khu');
+      const olds = [...new Set(rows.flatMap((w) => w.groups.map((g) => g.oldProvince)))];
+      const oldCount = ADMIN_INDEX.old.filter((o) => o.to.some((w) => w.province.code === code)).length;
+      const merged = olds.length > 1;
+      const shortOld = (s) => s.replace(/^(Tỉnh|Thành phố) /, '');
+      const kinds = [nP && `${nP} phường`, nX && `${nX} xã`, nD && `${nD} đặc khu`].filter(Boolean).join(', ');
+      const ex = rows.find((w) => w.groups.length === 1 && w.groups[0].wards.length > 1) || rows[0];
+      const exOld = ex.groups[0].wards[0].name;
+      const e = escapeHtml;
+      out = {
+        h1: `Danh sách ${rows.length} phường, xã mới ${prov.short} sau sáp nhập (từ 1/7/2025)`,
+        description: cutDesc(`${prov.name} có ${rows.length} đơn vị cấp xã từ 1/7/2025 (${kinds}), hình thành từ ${fmtNum(oldCount)} xã, phường cũ. Tra phường cũ của bạn nay là phường nào.`),
+        intro: [
+          `Từ ngày 1/7/2025, <b>${e(prov.name)}</b> có <b>${rows.length} đơn vị hành chính cấp xã</b>: ${e(kinds)}. ${merged ? `Tỉnh, thành mới được hợp từ ${e(olds.map(shortOld).join(', '))}; ` : ''}tổng cộng ${fmtNum(oldCount)} xã, phường, thị trấn cũ đã được sắp xếp lại và cấp huyện (quận, huyện, thị xã) không còn.`,
+          `Bảng dưới liệt kê từng phường, xã mới và các đơn vị cũ hợp thành, nhóm theo quận, huyện cũ. Ghi chú <i>(một phần)</i> nghĩa là xã, phường cũ bị chia cho nhiều đơn vị mới, cần xem số nhà, thôn, tổ dân phố để biết thuộc bên nào.`,
+          `Địa chỉ mới chỉ còn 3 cấp: số nhà, đường, ${e(ex.name.toLowerCase().startsWith('xã') ? 'xã' : 'phường')} mới, tỉnh/thành. Ví dụ nhà ở ${e(exOld)} cũ nay ghi: <i>số nhà, tên đường, ${e(ex.name)}, ${e(prov.name)}</i>. Gõ tên phường, xã cũ vào ô tra cứu bên dưới để chép địa chỉ mới.`,
+          `Nguồn: sapnhap.bando.com.vn và danh mục hành chính của Tổng cục Thống kê (thu thập 07–08/2025), tổng hợp bởi dự án mở vietnamadminunits (giấy phép MIT). Khi làm hồ sơ chính thức, hãy đối chiếu nghị quyết của Ủy ban Thường vụ Quốc hội về sắp xếp đơn vị hành chính cấp xã của ${e(prov.short)}.`
+        ],
+        table: rows.map((w) => [
+          w.name,
+          w.groups.map((g) => `${g.district}${merged && g.oldProvince !== prov.name ? ` (${shortOld(g.oldProvince)} cũ)` : ''}: ${g.wards.map((x) => `${x.name}${x.partial ? ' (một phần)' : ''}`).join(', ')}`).join('; ')
+        ]),
+        faq: [
+          { q: `${prov.short} có bao nhiêu phường, xã sau sáp nhập?`, a: `${rows.length} đơn vị cấp xã gồm ${kinds}, áp dụng từ ngày 1/7/2025.` },
+          { q: `${ex.name} (${prov.short}) gồm những xã, phường cũ nào?`, a: `${ex.groups.map((g) => `${g.wards.map((x) => x.name + (x.partial ? ' (một phần)' : '')).join(', ')} thuộc ${g.district}`).join('; ')}.` },
+          ...(merged ? [{ q: `Những tỉnh, thành nào sáp nhập vào ${prov.short}?`, a: `${olds.map(shortOld).join(', ')}; tên gọi và trụ sở chính quyền mới là ${prov.name}.` }] : [])
         ]
       };
       break;

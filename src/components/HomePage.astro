@@ -115,7 +115,7 @@ const allToolsList = TOOLS.map((tl) => {
 
         <h1 class="mt-4 text-3xl leading-[1.12] font-black tracking-tight text-white md:text-5xl">
           {vi
-            ? <>Hồ sơ <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">Độc Bản 108 Mẫu</span> & Tính Nhanh 10 Giây.</>
+            ? <>Tra cứu & tính nhanh <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">miễn phí</span>: phường xã mới, lương, thuế, CV.</>
             : <>108 Bespoke <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">Portfolios, CVs</span> & Smart Calculators.</>}
         </h1>
 
@@ -241,6 +241,24 @@ const allToolsList = TOOLS.map((tl) => {
       )}
     </div>
   </section>
+
+  {vi && (
+    <section class="mt-6 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-sky-50 p-4 md:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="inline-block rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-white uppercase">🗺️ Mới · 10.036 xã, phường cũ</span>
+          <h2 class="mt-1.5 text-lg font-black text-slate-900 md:text-xl">Phường, xã cũ của bạn nay tên gì? Tra trong 3 giây</h2>
+          <p class="text-sm text-slate-600">Gõ tên cũ có hoặc không dấu, ra ngay phường, xã mới từ 1/7/2025 và địa chỉ mới để ghi giấy tờ.</p>
+        </div>
+        <a href="/doi-song/dia-chi-sau-sap-nhap" data-track-tool="address" class="btn-primary shrink-0 px-5 py-2.5">Tra cứu ngay →</a>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2 text-sm">
+        {[['Hồ Chí Minh', 'ho-chi-minh'], ['Hà Nội', 'ha-noi'], ['Đà Nẵng', 'da-nang'], ['Hải Phòng', 'hai-phong'], ['Cần Thơ', 'can-tho'], ['Đồng Nai', 'dong-nai']].map(([n, s]) => (
+          <a class="rounded-full border border-emerald-300 bg-white px-3 py-1 font-semibold text-emerald-800 hover:bg-emerald-50" href={`/doi-song/phuong-xa-moi-sau-sap-nhap-${s}`}>{n}</a>
+        ))}
+      </div>
+    </section>
+  )}
 
   <!-- SMART PERSONALIZED STRIP (Auto-surfaces when client has interacted with tools) -->
   <section id="client-memory-bar" hidden class="mt-6 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/90 via-white to-amber-50/70 px-4 py-3 shadow-2xs">

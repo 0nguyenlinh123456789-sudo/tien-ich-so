@@ -1,18 +1,54 @@
 ---
-import { MERGED, UNCHANGED, OLD_TO_NEW } from '../../lib/provinces-2025.js';
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+import { MERGED, UNCHANGED } from '../../lib/provinces-2025.js';
+import { provinceSlug } from '../../lib/admin-lookup.js';
+import ADMIN from '../../data/admin-units-2025.json';
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; }
+const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
-const olds = Object.keys(OLD_TO_NEW).sort((a, b) => a.localeCompare(b, 'vi'));
+const count = new Map<number, number>();
+for (const [, p] of ADMIN.wards as [string, number][]) count.set(p, (count.get(p) || 0) + 1);
+const provinces = (ADMIN.provinces as [string, string, number][]).map(([name, short, code], i) => ({ name, short, code, n: count.get(i) || 0 }));
+const byName = [...provinces].sort((a, b) => a.short.localeCompare(b.short, 'vi'));
+const presetCode = Number(preset.province) || 0;
+const presetName = provinces.find((p) => p.code === presetCode)?.short;
 ---
 <div data-tool="address" data-lang={lang} class="grid gap-5">
-  <div class="card grid min-w-0 gap-3 sm:grid-cols-2">
-    <svg class="viz-art sm:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M6 12l18-6 16 8 18-6v38l-18 6-16-8-18 6z" fill="#d9eaff" stroke="#2f6bff" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 6v38M40 14v38" stroke="#2f6bff" stroke-width="1.5"/><path d="M70 12l18-6 16 8 18-6v38l-18 6-16-8-18 6z" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round"/><path d="M88 6v38M104 14v38" stroke="#0d9488" stroke-width="1.5"/><path d="M132 29h30m-9-8 9 8-9 8" stroke="#d97706" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M172 12l20-6 20 8 22-6v38l-22 6-20-8-20 6z" fill="#fef3c7" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/><path d="M203 18c-6 0-10 4-10 9 0 7 10 15 10 15s10-8 10-15c0-5-4-9-10-9z" fill="#e11d48"/><circle cx="203" cy="27" r="3.5" fill="#fff"/></svg>
-    <div><label class="label">{vi ? 'Tỉnh/thành cũ' : 'Former province'}</label>
-      <select class="input text-lg" data-old>{olds.map((o) => <option value={o} selected={o === 'Bình Dương'}>{o}</option>)}</select></div>
-    <div><label class="label">{vi ? 'Số nhà, đường, xã/phường (tùy chọn)' : 'Street, ward (optional)'}</label><input class="input text-lg" data-street placeholder={vi ? '12 Lê Lợi, phường …' : '12 Le Loi, ward …'} /></div>
-    <div class="sm:col-span-2 rounded-2xl bg-brand-50 p-4" data-out></div>
+  <div class="card grid min-w-0 gap-3">
+    <div>
+      <label class="label" for="addr-q">{vi ? 'Tên phường, xã cũ hoặc mới (gõ có hay không dấu đều được)' : 'Former or new ward / commune name (accents optional)'}</label>
+      <input id="addr-q" class="input text-lg" data-q type="search" autocomplete="off" enterkeyhint="search"
+        placeholder={vi ? 'vd: Bến Nghé, phường 12 Gò Vấp, xã Thanh Liệt' : 'e.g. Ben Nghe, phuong 12 Go Vap'} />
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div><label class="label">{vi ? 'Lọc theo tỉnh, thành mới' : 'Filter by new province'}</label>
+        <select class="input" data-prov>
+          <option value="0">{vi ? 'Cả nước (34 tỉnh, thành)' : 'Whole country (34)'}</option>
+          {byName.map((p) => <option value={p.code} selected={p.code === presetCode}>{p.short} ({p.n})</option>)}
+        </select></div>
+      <div><label class="label">{vi ? 'Số nhà, đường (để ghép địa chỉ mới, tùy chọn)' : 'House no., street (optional)'}</label>
+        <input class="input" data-street placeholder={vi ? '12 Lê Lợi' : '12 Le Loi'} /></div>
+    </div>
+    <div class="min-w-0 rounded-2xl bg-brand-50 p-4" data-out aria-live="polite">
+      <p class="text-sm text-slate-600">{vi
+        ? `Có đủ ${ADMIN.old.length.toLocaleString('vi-VN')} xã, phường cũ của 63 tỉnh và ${ADMIN.wards.length.toLocaleString('vi-VN')} đơn vị mới. Gõ tên để tra, ví dụ "Bến Nghé" hay "phường 1 quận 3".`
+        : `Covers all ${ADMIN.old.length.toLocaleString('en-US')} former wards of 63 provinces and ${ADMIN.wards.length.toLocaleString('en-US')} new units. Start typing a name.`}</p>
+    </div>
+    <p class="text-xs text-slate-500">{vi
+      ? <>Dữ liệu từ sapnhap.bando.com.vn và danh mục hành chính Tổng cục Thống kê (07–08/2025), tổng hợp bởi dự án mở <a class="underline" href="https://github.com/tranngocminhhieu/vietnamadminunits" target="_blank" rel="noopener nofollow">vietnamadminunits</a> (giấy phép MIT). Khi làm giấy tờ chính thức, hãy đối chiếu nghị quyết sắp xếp đơn vị hành chính của Ủy ban Thường vụ Quốc hội cho tỉnh bạn.</>
+      : <>Data: sapnhap.bando.com.vn and the GSO administrative register (Jul–Aug 2025) via the open <a class="underline" href="https://github.com/tranngocminhhieu/vietnamadminunits" target="_blank" rel="noopener nofollow">vietnamadminunits</a> project (MIT). Check the official resolution for legal paperwork.</>}</p>
   </div>
+
+  {vi && (
+    <div class="card">
+      <h2 class="mb-2 font-bold">{presetName ? 'Danh sách phường, xã mới của tỉnh, thành khác' : 'Danh sách phường, xã mới theo từng tỉnh, thành'}</h2>
+      <ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3 lg:grid-cols-4">
+        {byName.map((p) => (
+          <li><a class="underline decoration-slate-300 hover:text-brand-700" href={`/doi-song/${provinceSlug(p)}`}>{p.short}</a> <span class="text-slate-400">{p.n}</span></li>
+        ))}
+      </ul>
+    </div>
+  )}
+
   <div class="card">
     <h2 class="mb-2 font-bold">{vi ? '34 tỉnh, thành từ 1/7/2025' : '34 provinces from 1 July 2025'}</h2>
     <div class="table-wrap"><table class="data-table"><tbody>
@@ -24,33 +60,67 @@ const olds = Object.keys(OLD_TO_NEW).sort((a, b) => a.localeCompare(b, 'vi'));
 
 <script>
   import { escapeHtml as esc } from '../../lib/format.js';
-  import { OLD_TO_NEW, MERGED } from '../../lib/provinces-2025.js';
-  import { flow } from '../../lib/viz.js';
+  import { createIndex, lookup } from '../../lib/admin-lookup.js';
+
+  let indexP: Promise<ReturnType<typeof createIndex>> | null = null;
+  const load = () => (indexP ||= fetch('/data/xa-phuong-2025.json')
+    .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then(createIndex)
+    .catch((e) => { indexP = null; throw e; }));
+
   document.querySelectorAll<HTMLElement>('[data-tool="address"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
-    const sel = root.querySelector<HTMLSelectElement>('[data-old]')!;
+    const q = root.querySelector<HTMLInputElement>('[data-q]')!;
+    const prov = root.querySelector<HTMLSelectElement>('[data-prov]')!;
     const st = root.querySelector<HTMLInputElement>('[data-street]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
-    const draw = () => {
-      const nw = OLD_TO_NEW[sel.value];
-      const street = st.value.trim();
-      const members: string[] = (MERGED as Record<string, string[]>)[nw] || [sel.value];
-      const addr = `${street ? street + ', ' : ''}${nw}`;
-      out.innerHTML = `
-        <div class="text-sm text-slate-500">${vi ? 'Tỉnh/thành mới' : 'New province'}</div>
-        <div class="text-3xl font-extrabold text-brand-700">${esc(nw)}</div>
-        ${flow([
-          { title: members.join(' + '), text: members.length > 1 ? (vi ? `${members.length} tỉnh/thành cũ (bạn chọn: ${sel.value})` : `${members.length} former provinces (selected: ${sel.value})`) : (vi ? 'Không sáp nhập' : 'Not merged') },
-          { icon: '✓', title: nw, text: vi ? 'Tên tỉnh/thành từ 1/7/2025' : 'Province name from 1 July 2025' }
-        ], { ariaLabel: `${members.join(' + ')} → ${nw}` })}
-        ${street ? `<div class="mt-2"><b>${vi ? 'Địa chỉ mới' : 'New address'}:</b> ${esc(addr)} <button type="button" class="btn-ghost ml-2 py-1 text-sm" data-copy>📋 Copy</button></div>` : ''}
-        <p class="mt-3 text-sm text-slate-600">${vi
-          ? 'Cấp huyện (quận, huyện, thị xã) đã bỏ: địa chỉ mới chỉ còn <b>xã/phường + tỉnh/thành</b>. Tên xã/phường có thể đã đổi, hãy tra tên mới trên cổng thông tin của tỉnh hoặc <a class="underline" href="https://sapnhap.bando.com.vn" target="_blank" rel="noopener nofollow">sapnhap.bando.com.vn</a>.'
-          : 'Districts were abolished: addresses are now ward/commune + province. Check new ward names on the provincial portal.'}</p>`;
-      out.querySelector('[data-copy]')?.addEventListener('click', () => navigator.clipboard?.writeText(addr));
+    const T = vi
+      ? { loading: 'Đang tải dữ liệu 10.036 xã, phường…', fail: 'Không tải được dữ liệu, hãy thử lại.', none: 'Không tìm thấy. Thử bỏ bớt chữ, gõ không dấu, hoặc đổi bộ lọc tỉnh.', before: 'Trước 1/7/2025', now: 'Nay là', split: 'Được chia vào', units: 'đơn vị mới', formed: 'được hợp từ', part: 'một phần', copy: '📋 Chép địa chỉ mới', copied: '✓ Đã chép', newUnits: 'Đơn vị mới trùng tên' }
+      : { loading: 'Loading 10,036 former wards…', fail: 'Could not load the data, please retry.', none: 'No match. Try fewer words, no accents, or another province.', before: 'Before 1 Jul 2025', now: 'Now', split: 'Split into', units: 'new units', formed: 'formed from', part: 'part of', copy: '📋 Copy new address', copied: '✓ Copied', newUnits: 'New units with this name' };
+
+    const addr = (w: any) => [st.value.trim(), w.name, w.province.name].filter(Boolean).join(', ');
+    const copyBtn = (w: any) => `<button type="button" class="btn-ghost mt-1 py-1 text-xs" data-copy="${esc(addr(w))}">${T.copy}</button>`;
+
+    let timer = 0;
+    const render = async () => {
+      const text = q.value.trim();
+      const url = new URL(location.href);
+      text ? url.searchParams.set('q', text) : url.searchParams.delete('q');
+      history.replaceState(null, '', url);
+      if (text.length < 2) return;
+      out.innerHTML = `<p class="text-sm text-slate-500">${T.loading}</p>`;
+      let ix;
+      try { ix = await load(); } catch { out.innerHTML = `<p class="text-sm text-red-700">${T.fail}</p>`; return; }
+      if (q.value.trim() !== text) return;
+      const r = lookup(ix, text, { province: Number(prov.value) || 0, limit: 10 });
+      if (!r.old.length && !r.current.length) { out.innerHTML = `<p class="text-sm text-slate-700">${T.none}</p>`; return; }
+      const oldHtml = r.old.map((o: any) => `
+        <div class="rounded-xl bg-white p-3 shadow-2xs">
+          <div class="text-xs text-slate-500">${T.before}: <b class="text-slate-800">${esc(o.name)}</b>, ${esc(o.district)}, ${esc(o.oldProvince)}</div>
+          ${o.split ? `<div class="mt-1 text-xs font-semibold text-amber-700">${T.split} ${o.to.length} ${T.units}:</div>` : `<div class="mt-1 text-xs text-slate-500">${T.now}:</div>`}
+          ${o.to.map((w: any) => `<div class="mt-0.5"><span class="text-lg font-extrabold text-brand-700">${esc(w.name)}</span>, <span class="font-semibold">${esc(w.province.name)}</span><br>${copyBtn(w)}</div>`).join('')}
+        </div>`).join('');
+      const newHtml = r.current.slice(0, 4).map((w: any) => `
+        <div class="rounded-xl border border-brand-100 bg-white/70 p-3">
+          <div><b class="text-brand-700">${esc(w.name)}</b>, ${esc(w.province.name)} ${T.formed}:</div>
+          <div class="mt-1 text-sm text-slate-700">${w.from.map((o: any) => `${o.split ? `${T.part} ` : ''}${esc(o.name)} (${esc(o.district)})`).join('; ')}</div>
+        </div>`).join('');
+      out.innerHTML = `<div class="grid gap-2">${oldHtml}</div>${newHtml ? `<div class="mt-4 text-xs font-bold uppercase text-slate-500">${T.newUnits}</div><div class="mt-1 grid gap-2">${newHtml}</div>` : ''}`;
     };
-    sel.addEventListener('change', draw);
-    st.addEventListener('input', draw);
-    draw();
+    const schedule = () => { clearTimeout(timer); timer = window.setTimeout(render, 160); };
+
+    q.addEventListener('focus', () => { load().catch(() => {}); }, { once: true });
+    q.addEventListener('input', schedule);
+    prov.addEventListener('change', schedule);
+    st.addEventListener('input', schedule);
+    out.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-copy]');
+      if (!b) return;
+      navigator.clipboard?.writeText(b.dataset.copy || '');
+      b.textContent = T.copied;
+      setTimeout(() => { b.textContent = T.copy; }, 1600);
+    });
+    const initial = new URL(location.href).searchParams.get('q');
+    if (initial) { q.value = initial; render(); }
   });
 </script>
