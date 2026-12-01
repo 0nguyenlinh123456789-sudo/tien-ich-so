@@ -29,6 +29,7 @@ const vi = lang === 'vi';
 
 <script>
   import { statCards, timeline, progress, barStack, bars } from '../../lib/viz.js';
+  import { ymdDiff, birthdays, lunarAge } from '../../lib/date-diff.js';
   document.querySelectorAll<HTMLElement>('[data-tool="date"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const mode = root.dataset.mode;
@@ -45,12 +46,8 @@ const vi = lang === 'vi';
     const fmt = (d: Date) => d.toLocaleDateString(vi ? 'vi-VN' : 'en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     const big = (l: string, v: string) => `<div class="text-sm text-slate-500">${l}</div><div class="text-4xl font-extrabold text-brand-700">${v}</div>`;
     const tile = (l: string, v: string) => `<div class="rounded-xl bg-slate-50 p-3"><div class="text-xs text-slate-500">${l}</div><div class="text-lg font-bold">${v}</div></div>`;
-    const ymd = (a: Date, b: Date) => {
-      let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
-      if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
-      if (m < 0) { y--; m += 12; }
-      return [y, m, d];
-    };
+    // Năm/tháng/ngày: cộng tháng trọn từ ngày đầu (kẹp về cuối tháng), phần dư là ngày – không bao giờ âm.
+    const ymd = (a: Date, b: Date) => ymdDiff(a, b) as [number, number, number];
     const calc = () => {
       const f = new FormData(form);
       if (!fa.value || !fb.value) return;
@@ -59,14 +56,15 @@ const vi = lang === 'vi';
         if (b < a) { out.innerHTML = vi ? 'Ngày sinh phải trước ngày tính.' : 'Birth date must be before the target date.'; return; }
         const [y, m, d] = ymd(a, b);
         const days = Math.round((+b - +a) / 864e5);
-        let next = new Date(b.getFullYear(), a.getMonth(), a.getDate());
-        if (next < b) next = new Date(b.getFullYear() + 1, a.getMonth(), a.getDate());
+        const bd = birthdays(a, b);
+        const next = +bd.last === +b ? b : bd.next;
         const toNext = Math.round((+next - +b) / 864e5);
+        const la = lunarAge(a, b);
         out.innerHTML = big(vi ? 'Tuổi' : 'Age', vi ? `${y} tuổi ${m} tháng ${d} ngày` : `${y} years ${m} months ${d} days`)
-          + `<div class="mt-4 grid grid-cols-2 gap-3">${tile(vi ? 'Tổng số tháng' : 'Months', n(y * 12 + m))}${tile(vi ? 'Tổng số tuần' : 'Weeks', n(Math.floor(days / 7)))}${tile(vi ? 'Tổng số ngày' : 'Days', n(days))}${tile(vi ? 'Sinh nhật tiếp theo' : 'Next birthday', toNext === 0 ? (vi ? 'Hôm nay! 🎂' : 'Today! 🎂') : (vi ? `còn ${toNext} ngày` : `in ${toNext} days`))}</div>
+          + `<div class="mt-4 grid grid-cols-2 gap-3">${tile(vi ? 'Tổng số tháng' : 'Months', n(y * 12 + m))}${tile(vi ? 'Tổng số tuần' : 'Weeks', n(Math.floor(days / 7)))}${tile(vi ? 'Tổng số ngày' : 'Days', n(days))}${tile(vi ? 'Sinh nhật tiếp theo' : 'Next birthday', toNext === 0 ? (vi ? 'Hôm nay! 🎂' : 'Today! 🎂') : (vi ? `còn ${toNext} ngày` : `in ${toNext} days`))}${la ? tile(vi ? 'Tuổi mụ (tính theo Tết)' : 'East Asian age (by Tết)', vi ? `${la.age} tuổi` : String(la.age)) + tile(vi ? 'Năm sinh âm lịch' : 'Lunar birth year', vi ? `${la.canChi} (tuổi ${la.animal})` : `${la.canChi} – ${la.animalEn}`) : ''}</div>
           <p class="mt-3 text-sm text-slate-600">${vi ? 'Sinh vào' : 'Born on a'} ${a.toLocaleDateString(vi ? 'vi-VN' : 'en-US', { weekday: 'long' })}.</p>`
           + `<div class="mt-4">${statCards([{ label: vi ? 'Năm' : 'Years', value: String(y), tone: 'brand' }, { label: vi ? 'Tháng' : 'Months', value: String(m), tone: 'green' }, { label: vi ? 'Ngày' : 'Days', value: String(d), tone: 'amber' }])}</div>`
-          + progress(1 - toNext / Math.max(1, Math.round((+next - +new Date(next.getFullYear() - 1, next.getMonth(), next.getDate())) / 864e5)), toNext === 0 ? (vi ? 'Sinh nhật hôm nay' : 'Birthday today') : (vi ? `Chặng đường từ sinh nhật gần nhất tới tuổi ${y + 1}` : `Way from last birthday to age ${y + 1}`))
+          + progress(toNext === 0 ? 1 : 1 - toNext / Math.max(1, Math.round((+bd.next - +bd.last) / 864e5)), toNext === 0 ? (vi ? 'Sinh nhật hôm nay' : 'Birthday today') : (vi ? `Chặng đường từ sinh nhật gần nhất tới tuổi ${y + 1}` : `Way from last birthday to age ${y + 1}`))
           + timeline([
             { date: fmt(a), title: vi ? 'Ngày sinh' : 'Born', state: 'done' },
             { date: fmt(b), title: vi ? `Hôm nay / ngày tính: ${y} tuổi` : `Target date: age ${y}`, state: 'now' },

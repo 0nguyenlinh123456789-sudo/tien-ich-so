@@ -159,8 +159,8 @@ export const TOOLS = [
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
     meta: { vi: 'Nhập ngày sinh để biết chính xác bạn bao nhiêu tuổi tính theo năm, tháng, ngày, tổng số ngày đã sống và còn bao nhiêu ngày đến sinh nhật kế tiếp.', en: 'Enter a date of birth to get exact age in years, months and days, total days lived and how many days remain until the next birthday. Free and instant.' },
     faq: [
-      { q: { vi: 'Tính tuổi chính xác thế nào?', en: 'How is exact age calculated?' }, a: { vi: 'Lấy năm, tháng, ngày hiện tại trừ ngày sinh; nếu chưa tới ngày sinh trong tháng thì mượn số ngày của tháng trước.', en: 'Subtract the birth date from the target date, borrowing days from the previous month when needed.' } },
-      { q: { vi: 'Tuổi mụ khác tuổi thật thế nào?', en: 'What is East Asian age?' }, a: { vi: 'Tuổi mụ tính thêm 1 tuổi lúc sinh và cộng tuổi vào mỗi Tết âm lịch, nên thường hơn tuổi thật 1–2 tuổi.', en: 'Traditional age counts 1 at birth and adds a year at each Lunar New Year.' } }
+      { q: { vi: 'Tính tuổi chính xác thế nào?', en: 'How is exact age calculated?' }, a: { vi: 'Đếm số tháng trọn kể từ ngày sinh, phần còn lại tính bằng ngày. Tháng không có ngày sinh (29–31) thì lấy ngày cuối tháng: sinh 31/1, đến 1/3 là 1 tháng 1 ngày.', en: 'Count the whole months from the birth date, then the leftover days. If a month lacks the birth day (29–31), its last day is used: born 31 Jan, on 1 Mar you are 1 month 1 day older.' } },
+      { q: { vi: 'Tuổi mụ khác tuổi thật thế nào?', en: 'What is East Asian age?' }, a: { vi: 'Tuổi mụ tính 1 tuổi lúc sinh và cộng thêm 1 tuổi mỗi Tết âm lịch, nên thường hơn tuổi thật 1–2 tuổi. Công cụ tự tính tuổi mụ và năm sinh âm lịch (can chi, con giáp); sinh trước Tết thì thuộc năm âm lịch trước.', en: 'Traditional age counts 1 at birth and adds a year at each Lunar New Year. The tool shows it with the lunar birth year; births before Tết belong to the previous lunar year.' } }
     ]
   },
   {
