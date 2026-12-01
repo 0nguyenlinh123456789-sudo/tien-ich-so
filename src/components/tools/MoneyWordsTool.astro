@@ -58,7 +58,9 @@ const vi = lang === 'vi';
         return;
       }
       out('parsed').textContent = `${vi ? 'Đã hiểu là' : 'Read as'}: ${formatAmount(p, d.currency, vi ? 'vi' : 'en')}`;
-      warn(p.rounded
+      warn(p.ambiguous
+        ? (vi ? 'Số có cả dấu chấm và dấu phẩy nên phần sau dấu cuối cùng được hiểu là phần lẻ. Nếu không đúng, hãy nhập lại chỉ dùng một loại dấu, ví dụ 1.250.000.' : 'The number mixes dots and commas, so the part after the last one was read as decimals. If that is wrong, re-enter it with one kind of separator, e.g. 1,250,000.')
+        : p.rounded
         ? (d.currency === 'VND'
           ? (vi ? 'Tiền đồng không có phần lẻ: số lẻ sau dấu thập phân đã được làm tròn. Kiểm tra lại số tiền trên chứng từ.' : 'VND has no fractional unit: the decimals were rounded. Check the amount on your document.')
           : (vi ? 'Phần lẻ dài hơn 2 chữ số đã được làm tròn đến cent.' : 'Decimals beyond 2 digits were rounded to the cent.'))

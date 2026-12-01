@@ -107,7 +107,7 @@ const CURRENCY_EDGE = new RegExp(`^${CURRENCY_TOKENS}+|${CURRENCY_TOKENS}+$`, 'g
  *   Có cả "." lẫn "," thì dấu xuất hiện sau cùng (một lần) là dấu thập phân.
  * - VND không có phần lẻ: phần lẻ toàn 0 bị bỏ; khác 0 thì làm tròn đến đồng (rounded = true).
  * - USD: phần lẻ là cent (làm tròn đến 2 chữ số).
- * @returns {{ ok: false } | { ok: true, negative: boolean, intPart: string, cents: number, rounded: boolean, hadFraction: boolean }}
+ * @returns {{ ok: false } | { ok: true, negative: boolean, intPart: string, cents: number, rounded: boolean, hadFraction: boolean, ambiguous: boolean }}
  */
 export function parseAmount(amount, currency = 'VND') {
   let s = String(amount ?? '').normalize('NFC').toLowerCase().replace(/[\s  ]/g, '');
@@ -119,6 +119,8 @@ export function parseAmount(amount, currency = 'VND') {
 
   let intRaw = s;
   let frac = '';
+  // "1,250.000" / "1.250,000": dấu lẫn lộn và phần lẻ ≥ 3 chữ số → có thể gõ nhầm dấu, cần báo người dùng.
+  let ambiguous = false;
   const last = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
   if (last >= 0) {
     const sep = s[last];
@@ -130,6 +132,7 @@ export function parseAmount(amount, currency = 'VND') {
     if (/^\d{1,2}$/.test(after) || ((mixed || leadZero) && /^\d+$/.test(after))) {
       intRaw = s.slice(0, last);
       frac = after;
+      ambiguous = mixed && after.length >= 3;
     }
   }
   let intPart = intRaw.replace(/\D/g, '').replace(/^0+(?=\d)/, '') || '0';
@@ -147,7 +150,7 @@ export function parseAmount(amount, currency = 'VND') {
     }
   }
   if (intPart === '0' && !cents) negative = false;
-  return { ok: true, negative, intPart, cents, rounded, hadFraction };
+  return { ok: true, negative, intPart, cents, rounded, hadFraction, ambiguous };
 }
 
 /** Hiển thị lại số đã hiểu: vi "1.250.000,75", en "1,250,000.75". */

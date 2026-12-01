@@ -32,6 +32,15 @@ test('VND phần lẻ khác 0 được làm tròn và báo cho người dùng', 
   assert.equal(parseAmount('1.250.000,00', 'VND').rounded, false);
 });
 
+test('dấu chấm, dấu phẩy lẫn lộn ("1,250.000") được đánh dấu để báo người dùng', () => {
+  const p = parseAmount('1,250.000', 'VND');
+  assert.equal(p.ok, true);
+  assert.equal(p.intPart, '1250');
+  assert.equal(p.ambiguous, true);
+  assert.equal(parseAmount('1.250.000,00', 'VND').ambiguous, false);
+  assert.equal(parseAmount('1.250.000', 'VND').ambiguous, false);
+});
+
 test('nhập không phải số → chuỗi rỗng, không ra "Không đồng"', () => {
   assert.equal(moneyToWords('abc', 'VND', 'vi'), '');
   assert.equal(moneyToWords('12abc', 'VND', 'vi'), '');
