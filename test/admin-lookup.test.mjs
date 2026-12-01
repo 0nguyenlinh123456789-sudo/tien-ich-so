@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createIndex, lookup, norm, provinceWards, provinceSlug } from '../src/lib/admin-lookup.js';
+import { createIndex, lookup, norm, provinceWards, provinceSlug, parseAddress } from '../src/lib/admin-lookup.js';
 
 const data = JSON.parse(readFileSync(new URL('../src/data/admin-units-2025.json', import.meta.url), 'utf8'));
 const idx = createIndex(data);
@@ -61,6 +61,50 @@ test('10.035 former communes + 5 island districts that became special zones whol
   assert.equal(islands.length, 5);
   assert.ok(islands.every((o) => o.to.length === 1 && o.to[0].name.startsWith('Đặc khu')));
   assert.deepEqual(names(first('con dao')), ['Đặc khu Côn Đảo']);
+});
+
+test('a full pasted old address (TP., TP.HCM, house number, Tổ) finds the old ward', () => {
+  const cases = [
+    ['Phường Bến Nghé, Quận 1, TP.HCM', 'Phường Bến Nghé', 'Quận 1', ''],
+    ['P. Bến Nghé, Q.1, TP.HCM', 'Phường Bến Nghé', 'Quận 1', ''],
+    ['Phường Dịch Vọng Hậu, Quận Cầu Giấy, TP. Hà Nội', 'Phường Dịch Vọng Hậu', 'Quận Cầu Giấy', ''],
+    ['phường Hòa Khánh Bắc, quận Liên Chiểu, TP Đà Nẵng', 'Phường Hòa Khánh Bắc', 'Quận Liên Chiểu', ''],
+    ['123 Nguyễn Trãi, Phường 2, Quận 5, TP.HCM', 'Phường 2', 'Quận 5', '123 Nguyễn Trãi'],
+    ['Tổ 5, phường Dịch Vọng Hậu, quận Cầu Giấy', 'Phường Dịch Vọng Hậu', 'Quận Cầu Giấy', 'Tổ 5'],
+    ['xã Tân Thông Hội, huyện Củ Chi, TP.HCM', 'Xã Tân Thông Hội', 'Huyện Củ Chi', ''],
+    ['Số 12, ngõ 34, đường Phương Mai, phường Phương Mai, quận Đống Đa, Hà Nội', 'Phường Phương Mai', 'Quận Đống Đa', 'Số 12, ngõ 34, đường Phương Mai'],
+    ['Ấp 3, xã Tân Thông Hội, Củ Chi, TPHCM', 'Xã Tân Thông Hội', 'Huyện Củ Chi', 'Ấp 3'],
+    ['123 Nguyễn Trãi Phường 2 Quận 5 TP.HCM', 'Phường 2', 'Quận 5', '123 Nguyễn Trãi'],
+    ['45 Hai Bà Trưng, Bến Nghé, Quận 1', 'Phường Bến Nghé', 'Quận 1', '45 Hai Bà Trưng'],
+    ['TT. Củ Chi, H. Củ Chi', 'Thị trấn Củ Chi', 'Huyện Củ Chi', '']
+  ];
+  for (const [q, name, district, street] of cases) {
+    const r = lookup(idx, q);
+    assert.ok(r.old.length, `no match: ${q}`);
+    assert.equal(r.old[0].name, name, q);
+    assert.equal(r.old[0].district, district, q);
+    assert.equal(r.street, street, q);
+  }
+  assert.deepEqual(names(lookup(idx, 'P. Bến Nghé, Q.1, TP.HCM').old[0]), ['Phường Sài Gòn']);
+});
+
+test('the province part may be the new province, and is dropped when it does not fit', () => {
+  const r = lookup(idx, 'Phường 1, TP Vũng Tàu, TP.HCM').old[0];
+  assert.equal(r.name, 'Phường 1');
+  assert.equal(r.district, 'Thành phố Vũng Tàu');
+  assert.equal(lookup(idx, 'Phường Bến Nghé, Quận 1, Sài Gòn xưa').old[0].name, 'Phường Bến Nghé');
+});
+
+test('parseAddress keeps accented street names apart from ward keywords', () => {
+  const [c] = parseAddress('12 Xa lộ Hà Nội, phường Thảo Điền, TP Thủ Đức');
+  assert.equal(c.street, '12 Xa lộ Hà Nội');
+  assert.deepEqual(c.name, ['thao', 'dien']);
+  assert.deepEqual(c.ctx, [['thu', 'duc']]);
+  // "Ngô Quyền" / "Tô Hiệu" are ward names, not "ngõ" / "tổ" noise.
+  assert.ok(lookup(idx, 'Ngô Quyền').old.some((o) => o.name === 'Phường Ngô Quyền'));
+  assert.equal(parseAddress('Tô Hiệu, Sơn La')[0].street, '');
+  // Plain word search still wins when it finds something (typeahead keeps its old results).
+  assert.equal(lookup(idx, 'phuong 1 quan 3').street, '');
 });
 
 test('helpers', () => {
