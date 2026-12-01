@@ -1,7 +1,7 @@
 import './helpers/json-hook.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { progressiveTax, grossToNet, netToGross, minWagePeriod, regionalMinWage, periodRange, toIsoDay, MIN_WAGE_PERIODS } = await import('../src/lib/salary.js');
+const { progressiveTax, grossToNet, netToGross, minWagePeriod, regionalMinWage, periodRange, toIsoDay, MIN_WAGE_PERIODS, pendingLegalUpdates } = await import('../src/lib/salary.js');
 
 test('progressiveTax: mốc 10tr và 30tr', () => {
   assert.equal(progressiveTax(10_000_000).total, 500_000);
@@ -53,4 +53,20 @@ test('trần BHTN = 20 × lương tối thiểu vùng tại thời điểm đón
   assert.equal(neu.bhxh, old.bhxh);
   // Net → Gross giữ nguyên kỳ được chọn.
   assert.equal(netToGross({ net: neu.net, region: 1, date: '2027-01' }).gross, 150_000_000);
+});
+
+test('văn bản legal-watch gắn impact, mới hơn verifiedAt của tax-vn.json → báo chưa đối chiếu', () => {
+  const items = [
+    { code: '399/2026/NĐ-CP', date: '02/11/2026', impact: true, checkedAt: '2026-11-04' },
+    { code: '418/2026/NĐ-CP', date: '20/11/2026', impact: false, checkedAt: '2026-11-25' },
+    // Ký trước ngày đối chiếu nhưng cổng văn bản đăng muộn, legal-watch mới thấy sau đó.
+    { code: '1/2026/TT-X', date: '28/11/2026', impact: true, checkedAt: '2026-12-03' }
+  ];
+  assert.deepEqual(pendingLegalUpdates(items, '2026-10-30').map((i) => i.code), ['399/2026/NĐ-CP', '1/2026/TT-X']);
+  assert.deepEqual(pendingLegalUpdates(items, '2026-12-01').map((i) => i.code), ['1/2026/TT-X']);
+  assert.deepEqual(pendingLegalUpdates(items, '2026-12-03'), []);
+  // Không có checkedAt: dùng ngày ký. Dữ liệu hỏng không làm lỗi trang.
+  assert.equal(pendingLegalUpdates([{ code: 'A', date: '05/01/2027', impact: true }], '2026-12-01').length, 1);
+  assert.deepEqual(pendingLegalUpdates([null, { impact: true }], '2026-12-01'), []);
+  assert.deepEqual(pendingLegalUpdates(undefined), []);
 });

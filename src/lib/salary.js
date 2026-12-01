@@ -49,6 +49,21 @@ export function regionalMinWage(region = 1, at) {
   return v[String(region)] || v['1'];
 }
 
+/**
+ * Documents flagged `impact` by scripts/legal-watch.mjs (src/data/legal-updates.json) that are newer
+ * than the last check of tax-vn.json (`verifiedAt`). A document counts as unchecked if it was signed
+ * (date, dd/mm/yyyy) or first seen by the watcher (checkedAt, yyyy-mm-dd) after that day, so a late
+ * upload to the portal is not missed. Pure function: the page passes the JSON at build time.
+ */
+export function pendingLegalUpdates(items = [], verifiedAt = TAX.verifiedAt || '') {
+  const iso = (d) => (typeof d === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(d) ? d.split('/').reverse().join('-') : '');
+  return (items || []).filter((i) => {
+    if (!i || !i.impact) return false;
+    const seen = [iso(i.date), i.checkedAt || ''].sort().pop();
+    return seen > verifiedAt;
+  });
+}
+
 export function progressiveTax(assessable, brackets = TAX.taxBrackets) {
   let remaining = Math.max(0, assessable);
   let lower = 0;
