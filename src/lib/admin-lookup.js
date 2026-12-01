@@ -142,9 +142,14 @@ function rankParts(list, name, type, ctx, provinceCode) {
 export function lookup(index, query, { limit = 12, province = 0 } = {}) {
   const old = rank(index.old, query, province), current = rank(index.wards, query, province);
   if (old.length || current.length) return { old: old.slice(0, limit), current: current.slice(0, limit), street: '', rest: '' };
-  for (const c of parseAddress(query)) {
-    for (let keep = c.ctx.length; keep >= 0; keep--) {
-      const ctx = c.ctx.slice(0, keep);
+  // Every candidate is tried with all of its context before any candidate loses a part, so a street that is
+  // also a ward name elsewhere ("Lê Lợi, Bến Thành, Quận 1") does not win over the ward the context confirms.
+  const cands = parseAddress(query);
+  const maxDrop = Math.max(0, ...cands.map((c) => c.ctx.length));
+  for (let drop = 0; drop <= maxDrop; drop++) {
+    for (const c of cands) {
+      if (drop > c.ctx.length) continue;
+      const ctx = c.ctx.slice(0, c.ctx.length - drop);
       const o = rankParts(index.old, c.name, c.type, ctx, province), w = rankParts(index.wards, c.name, c.type, ctx, province);
       if (o.length || w.length) return { old: o.slice(0, limit), current: w.slice(0, limit), street: c.street, rest: c.rest };
     }

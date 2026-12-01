@@ -76,6 +76,10 @@ test('a full pasted old address (TP., TP.HCM, house number, Tổ) finds the old 
     ['Ấp 3, xã Tân Thông Hội, Củ Chi, TPHCM', 'Xã Tân Thông Hội', 'Huyện Củ Chi', 'Ấp 3'],
     ['123 Nguyễn Trãi Phường 2 Quận 5 TP.HCM', 'Phường 2', 'Quận 5', '123 Nguyễn Trãi'],
     ['45 Hai Bà Trưng, Bến Nghé, Quận 1', 'Phường Bến Nghé', 'Quận 1', '45 Hai Bà Trưng'],
+    // Street names that are also ward names elsewhere: the context (Quận 1) decides.
+    ['Lê Lợi, Bến Thành, Quận 1, TP.HCM', 'Phường Bến Thành', 'Quận 1', 'Lê Lợi'],
+    ['Hai Bà Trưng, Bến Nghé, Quận 1', 'Phường Bến Nghé', 'Quận 1', 'Hai Bà Trưng'],
+    ['Trần Hưng Đạo, Cầu Kho, Quận 1, TP.HCM', 'Phường Cầu Kho', 'Quận 1', 'Trần Hưng Đạo'],
     ['TT. Củ Chi, H. Củ Chi', 'Thị trấn Củ Chi', 'Huyện Củ Chi', '']
   ];
   for (const [q, name, district, street] of cases) {
