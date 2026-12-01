@@ -522,10 +522,12 @@ export const TOOLS = [
     id: 'goodday', section: 'destiny', icon: '📅',
     slug: { vi: 'xem-ngay-tot-xau', en: 'auspicious-day-finder' },
     title: { vi: 'Xem ngày tốt', en: 'Lucky Days' },
-    seo: { vi: 'Xem ngày tốt xấu, giờ hoàng đạo – cưới hỏi, khai trương', en: 'Auspicious Day & Lucky Hour Finder' },
-    desc: { vi: 'Cưới hỏi, khai trương.', en: 'Weddings, openings.' },
+    // Một danh sách ngày dùng chung cho mọi việc (chưa có tiêu chí riêng có nguồn cho cưới hỏi, khai trương…), nên tiêu đề
+    // và mô tả không hứa lọc theo từng việc. Nguồn các ngày kỵ: src/lib/lunar.js.
+    seo: { vi: 'Xem ngày tốt xấu trong tháng, giờ hoàng đạo, ngày kỵ', en: 'Auspicious Day & Lucky Hour Finder' },
+    desc: { vi: 'Ngày hoàng đạo, ngày kỵ.', en: 'Lucky and taboo days.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Lọc ngày hoàng đạo trong tháng để cưới hỏi, khai trương, động thổ, xuất hành; xem giờ tốt, tuổi xung theo lịch âm Việt Nam. Tham khảo dân gian.', en: 'List auspicious days in a month for weddings, openings or moving, with lucky hours and clashing ages from the Vietnamese lunar calendar. Folklore only.' }
+    meta: { vi: 'Xem ngày hoàng đạo trong tháng theo lịch âm Việt Nam, loại ngày Tam Nương, Nguyệt Kỵ, Dương Công Kỵ, Thọ Tử, Sát Chủ; kèm giờ tốt, tuổi xung. Tham khảo.', en: 'Auspicious days in a month from the Vietnamese lunar calendar, minus traditional taboo days, with lucky hours and clashing zodiac ages. Folklore only.' }
   },
   {
     id: 'compress', section: 'tools', icon: '🗜️',

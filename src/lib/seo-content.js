@@ -181,24 +181,37 @@ export function buildRecordContent(record) {
       break;
     }
     case 'goodday': {
+      // Ngày kỵ và nguồn: src/lib/lunar.js. Chưa có tiêu chí riêng có nguồn cho từng việc, nên p.purpose không đổi
+      // danh sách và không được đưa vào h1 như thể đã lọc riêng (các trang biến thể theo mục đích là trùng lặp).
       const days = monthDays(Number(p.month), Number(p.year));
       const good = days.filter((x) => x.rating === 'good');
+      // Ngày hoàng đạo nhưng phạm ngày kỵ: nêu rõ để người đọc không nhầm là ngày tốt.
+      const avoided = days.filter((x) => x.star.good && x.taboos.length);
+      const tabooText = (x) => x.tabooNames.join(', ');
       const list = good.slice(0, 12).map((x) => `${(vi ? WD_VI : WD_EN)[x.weekday]} ${x.solar.day}/${x.solar.month} (${x.lunar.day}/${x.lunar.month} ${vi ? 'ÂL' : 'lunar'}, ${x.canChi.day})`);
+      const TABOOS_VI = 'Tam Nương, Nguyệt Kỵ, Dương Công Kỵ, Thọ Tử, Sát Chủ';
+      const purposeVi = ({ wedding: 'cưới hỏi', move: 'chuyển nhà', business: 'khai trương', travel: 'xuất hành', build: 'động thổ' })[p.purpose];
       out = vi
         ? {
-            h1: `Ngày tốt tháng ${p.month} năm ${p.year}${p.purpose && p.purpose !== 'general' ? ` để ${({ wedding: 'cưới hỏi', move: 'chuyển nhà', business: 'khai trương', travel: 'xuất hành', build: 'động thổ' })[p.purpose] || ''}` : ''}`,
+            h1: `Ngày tốt tháng ${p.month} năm ${p.year}`,
             intro: [
-              `Tháng ${p.month}/${p.year} có <b>${good.length} ngày hoàng đạo tốt</b> (không phạm Tam Nương, Nguyệt Kỵ): ${list.join('; ')}.`,
-              `Hãy nhập năm sinh vào công cụ bên dưới để lọc thêm ngày hợp tuổi và tránh ngày xung tuổi (lục xung), đồng thời xem giờ hoàng đạo chi tiết từng ngày.`
-            ],
+              `Tháng ${p.month}/${p.year} có <b>${good.length} ngày hoàng đạo không phạm ngày kỵ</b> (${TABOOS_VI}): ${list.join('; ')}.`,
+              avoided.length ? `Ngày hoàng đạo nhưng phạm ngày kỵ, nên tránh việc lớn: ${avoided.map((x) => `${x.solar.day}/${x.solar.month} (${tabooText(x)})`).join('; ')}.` : '',
+              purposeVi ? `Danh sách này dùng chung cho mọi việc, kể cả ${purposeVi}; công cụ chưa xét tiêu chí riêng từng việc như 12 trực, Nhị thập bát tú hay tuổi Kim Lâu.` : '',
+              `Nhập năm sinh vào công cụ bên dưới để đánh dấu thêm ngày hợp tuổi, ngày xung tuổi (lục xung) và xem giờ hoàng đạo từng ngày. Thông tin để tham khảo, mang tính văn hóa.`
+            ].filter(Boolean),
             table: good.slice(0, 12).map((x) => [`${WD_VI[x.weekday]} ${x.solar.day}/${x.solar.month}`, `ÂL ${x.lunar.day}/${x.lunar.month} · ${x.canChi.day} · ${x.star.vi}`]),
-            faq: [{ q: `Tháng ${p.month}/${p.year} có bao nhiêu ngày tốt?`, a: `${good.length} ngày hoàng đạo không phạm Tam Nương, Nguyệt Kỵ.` }]
+            faq: [{ q: `Tháng ${p.month}/${p.year} có bao nhiêu ngày tốt?`, a: `${good.length} ngày hoàng đạo không phạm ${TABOOS_VI}. Thông tin để tham khảo, mang tính văn hóa.` }]
           }
         : {
             h1: `Auspicious days in ${p.month}/${p.year}`,
-            intro: [`${good.length} auspicious days: ${list.join('; ')}.`, `Enter your birth year below to exclude days that clash with your zodiac.`],
+            intro: [
+              `${good.length} auspicious (Hoàng Đạo) days that avoid the traditional taboo days (Tam Nương, Nguyệt Kỵ, Dương Công Kỵ, Thọ Tử, Sát Chủ): ${list.join('; ')}.`,
+              avoided.length ? `Hoàng Đạo days that fall on a taboo day, best avoided for major events: ${avoided.map((x) => `${x.solar.day}/${x.solar.month} (${tabooText(x)})`).join('; ')}.` : '',
+              `Enter your birth year below to mark days that clash with your zodiac. Cultural reference only.`
+            ].filter(Boolean),
             table: good.slice(0, 12).map((x) => [`${WD_EN[x.weekday]} ${x.solar.day}/${x.solar.month}`, `Lunar ${x.lunar.day}/${x.lunar.month} · ${x.canChi.day} · ${x.star.en}`]),
-            faq: [{ q: `How many good days in ${p.month}/${p.year}?`, a: `${good.length}.` }]
+            faq: [{ q: `How many good days in ${p.month}/${p.year}?`, a: `${good.length}, after removing the traditional taboo days.` }]
           };
       break;
     }
@@ -348,15 +361,19 @@ export function buildRecordContent(record) {
       const days = monthDays(mm, yy);
       const first = days[0], last = days[days.length - 1];
       const good = days.filter((x) => x.star.good).map((x) => x.solar.day);
+      // Ngày kỵ (nguồn trong src/lib/lunar.js): Dương Công Kỵ, Thọ Tử, Sát Chủ theo bảng tháng âm; Tam Nương, Nguyệt Kỵ quá
+      // phổ biến (9 ngày/tháng) nên chỉ ghi trong bảng, không liệt kê ở đoạn mở đầu.
+      const major = days.filter((x) => x.taboos.some((k) => k !== 'tamNuong' && k !== 'nguyetKy'));
       const special = days.filter((x) => x.lunar.day === 1 || x.lunar.day === 15).map((x) => `${x.solar.day}/${mm} (${x.lunar.day === 1 ? 'mùng 1' : 'rằm'} tháng ${x.lunar.month}${x.lunar.leap ? ' nhuận' : ''})`);
       out = {
         h1: `Lịch âm tháng ${mm} năm ${yy} – Lịch vạn niên`,
         intro: [
           `Tháng ${mm}/${yy} dương lịch bắt đầu ngày <b>${first.lunar.day}/${first.lunar.month}${first.lunar.leap ? ' nhuận' : ''}</b> và kết thúc ngày <b>${last.lunar.day}/${last.lunar.month}${last.lunar.leap ? ' nhuận' : ''}</b> âm lịch, năm ${first.canChi.year}${first.canChi.year !== last.canChi.year ? ` – ${last.canChi.year}` : ''}.`,
           special.length ? `Ngày mùng 1 và rằm trong tháng: ${special.join('; ')}.` : '',
-          `Ngày hoàng đạo: ${good.join(', ')}. Bảng dưới liệt kê ngày âm, can chi và ngày hoàng đạo/hắc đạo của cả tháng.`
+          `Ngày hoàng đạo: ${good.join(', ')}. Bảng dưới liệt kê ngày âm, can chi, ngày hoàng đạo/hắc đạo và ngày kỵ của cả tháng.`,
+          major.length ? `Ngày phạm Dương Công Kỵ, Thọ Tử hoặc Sát Chủ (sách lịch cổ ghi là ngày kỵ): ${major.map((x) => `${x.solar.day}/${mm} (${x.tabooNames.join(', ')})`).join('; ')}. Thông tin để tham khảo, mang tính văn hóa.` : ''
         ].filter(Boolean),
-        table: days.map((x) => [`${WD_VI[x.weekday]} ${x.solar.day}/${mm}`, `${x.lunar.day}/${x.lunar.month}${x.lunar.leap ? 'N' : ''} · ${x.canChi.day} · ${x.star.good ? 'Hoàng đạo' : 'Hắc đạo'}`]),
+        table: days.map((x) => [`${WD_VI[x.weekday]} ${x.solar.day}/${mm}`, `${x.lunar.day}/${x.lunar.month}${x.lunar.leap ? 'N' : ''} · ${x.canChi.day} · ${x.star.good ? 'Hoàng đạo' : 'Hắc đạo'}${x.taboos.length ? ` · ${x.tabooNames.join(', ')}` : ''}`]),
         faq: [{ q: `Ngày 1/${mm}/${yy} là bao nhiêu âm?`, a: `Ngày ${first.lunar.day} tháng ${first.lunar.month}${first.lunar.leap ? ' nhuận' : ''} năm ${first.canChi.year}.` }, ...(special.length ? [{ q: `Rằm, mùng 1 tháng này vào ngày nào?`, a: special.join('; ') + '.' }] : [])]
       };
       break;
@@ -368,11 +385,11 @@ export function buildRecordContent(record) {
         h1: `Lịch âm ngày ${p.d}/${p.m}/${p.y}`,
         intro: [
           `${WD_VI[e.weekday]}, ngày ${p.d}/${p.m}/${p.y} dương lịch là <b>ngày ${l.day} tháng ${l.month}${leap} năm ${e.canChi.year}</b> âm lịch.`,
-          `Ngày ${e.canChi.day}, tháng ${e.canChi.month}. Đây là ngày <b>${e.star.good ? 'hoàng đạo' : 'hắc đạo'}</b> (sao ${e.star.vi})${e.notes.some((n) => n.key === 'tamNuong') ? ', phạm Tam Nương' : ''}${e.notes.some((n) => n.key === 'nguyetKy') ? ', phạm Nguyệt Kỵ' : ''}${l.day === 1 ? ' – mùng 1 âm lịch' : l.day === 15 ? ' – ngày rằm' : ''}.`,
+          `Ngày ${e.canChi.day}, tháng ${e.canChi.month}. Đây là ngày <b>${e.star.good ? 'hoàng đạo' : 'hắc đạo'}</b> (sao ${e.star.vi})${e.taboos.length ? `, phạm ${e.tabooNames.join(', ')}` : ''}${l.day === 1 ? ' – mùng 1 âm lịch' : l.day === 15 ? ' – ngày rằm' : ''}.`,
           `Giờ hoàng đạo: ${e.hours.map((x) => `${x.name} (${x.range})`).join(', ')}.`
         ],
-        table: [['Dương lịch', `${WD_VI[e.weekday]}, ${p.d}/${p.m}/${p.y}`], ['Âm lịch', `${l.day}/${l.month}${leap}/${l.year}`], ['Can chi ngày', e.canChi.day], ['Can chi tháng', e.canChi.month], ['Năm', e.canChi.year], ['Ngày', e.star.good ? 'Hoàng đạo' : 'Hắc đạo']],
-        faq: [{ q: `Ngày ${p.d}/${p.m}/${p.y} là bao nhiêu âm?`, a: `Ngày ${l.day} tháng ${l.month}${leap} năm ${e.canChi.year}.` }, { q: `Ngày ${p.d}/${p.m}/${p.y} có tốt không?`, a: `Là ngày ${e.star.good ? 'hoàng đạo' : 'hắc đạo'}. Thông tin mang tính tham khảo văn hóa.` }]
+        table: [['Dương lịch', `${WD_VI[e.weekday]}, ${p.d}/${p.m}/${p.y}`], ['Âm lịch', `${l.day}/${l.month}${leap}/${l.year}`], ['Can chi ngày', e.canChi.day], ['Can chi tháng', e.canChi.month], ['Năm', e.canChi.year], ['Ngày', e.star.good ? 'Hoàng đạo' : 'Hắc đạo'], ...(e.taboos.length ? [['Ngày kỵ', e.tabooNames.join(', ')]] : [])],
+        faq: [{ q: `Ngày ${p.d}/${p.m}/${p.y} là bao nhiêu âm?`, a: `Ngày ${l.day} tháng ${l.month}${leap} năm ${e.canChi.year}.` }, { q: `Ngày ${p.d}/${p.m}/${p.y} có tốt không?`, a: `Là ngày ${e.star.good ? 'hoàng đạo' : 'hắc đạo'}${e.taboos.length ? `, ${e.star.good ? 'nhưng' : 'lại'} phạm ${e.tabooNames.join(', ')} – sách lịch cổ ghi là ngày kỵ` : ''}. Thông tin để tham khảo, mang tính văn hóa.` }]
       };
       break;
     }

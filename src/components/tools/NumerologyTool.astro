@@ -47,12 +47,14 @@ const vi = lang === 'vi';
       birthday: 'Chỉ số ngày sinh', attitude: 'Chỉ số thái độ', chart: 'Biểu đồ ngày sinh', strongArrows: 'Mũi tên sức mạnh', missingArrows: 'Mũi tên trống', isolated: 'Số cô lập',
       peaks: '4 Đỉnh cao đời người', peak: 'Đỉnh', age: 'Tuổi', yearLbl: 'Năm', challenge: 'Thử thách', personalYear: 'Năm cá nhân', personalMonth: 'Tháng cá nhân hiện tại',
       next: 'Dự báo 3 năm tới', lucky: 'Con số may mắn', destiny: 'Mệnh (nạp âm)', colors: 'Màu hợp', avoid: 'Màu nên tránh', nameTitle: 'Chỉ số theo họ tên',
-      expression: 'Chỉ số Sứ mệnh (Expression)', soul: 'Chỉ số Linh hồn (Soul Urge)', personality: 'Chỉ số Nhân cách', maturity: 'Chỉ số Trưởng thành', none: 'Không có', lunar: 'Âm lịch' },
+      expression: 'Chỉ số Sứ mệnh (Expression)', soul: 'Chỉ số Linh hồn (Soul Urge)', personality: 'Chỉ số Nhân cách', maturity: 'Chỉ số Trưởng thành', none: 'Không có', lunar: 'Âm lịch',
+      disclaimer: 'Thần số học và nạp âm là quan niệm dân gian, để tham khảo, mang tính văn hóa; không phải căn cứ khoa học.' },
     en: { lifePath: 'Life Path number', strengths: 'Strengths', weaknesses: 'Growth areas', career: 'Suitable careers', love: 'Love', advice: 'Advice',
       birthday: 'Birthday number', attitude: 'Attitude number', chart: 'Birth chart', strongArrows: 'Arrows of strength', missingArrows: 'Empty arrows', isolated: 'Isolated numbers',
       peaks: 'The 4 Pinnacles', peak: 'Pinnacle', age: 'Age', yearLbl: 'Year', challenge: 'Challenge', personalYear: 'Personal Year', personalMonth: 'Current personal month',
       next: '3-year forecast', lucky: 'Lucky numbers', destiny: 'Element (Nạp Âm)', colors: 'Lucky colors', avoid: 'Colors to avoid', nameTitle: 'Name numbers',
-      expression: 'Expression number', soul: 'Soul Urge number', personality: 'Personality number', maturity: 'Maturity number', none: 'None', lunar: 'Lunar date' }
+      expression: 'Expression number', soul: 'Soul Urge number', personality: 'Personality number', maturity: 'Maturity number', none: 'None', lunar: 'Lunar date',
+      disclaimer: 'Numerology and the Nạp Âm elements are folk beliefs, for cultural reference only, not science.' }
   };
 
   // Minh họa đầu thẻ: chòm sao + số (aria-hidden, chỉ trang trí).
@@ -81,8 +83,8 @@ const vi = lang === 'vi';
             <div class="nm-badge-in"><div class="nm-badge-n">${r.lifePath}</div><div class="nm-badge-l">${L.lifePath}</div></div>
           </div>
           <div class="min-w-0 flex-1">
-            <div class="text-2xl font-bold">${mm.title}</div>
-            <div class="mt-1 font-medium text-violet-700">${mm.keyword}</div>
+            <div class="text-2xl font-bold">${escapeHtml(mm.title)}</div>
+            <div class="mt-1 font-medium text-violet-700">${escapeHtml(mm.keyword)}</div>
             <div class="mt-3 grid gap-2 text-sm sm:grid-cols-3">
               <div class="stat"><div class="stat-label">${L.birthday}</div><div class="stat-value">${r.birthdayNumber}</div></div>
               <div class="stat"><div class="stat-label">${L.attitude}</div><div class="stat-value">${r.attitude}</div></div>
@@ -91,16 +93,17 @@ const vi = lang === 'vi';
           </div>
         </div>
         <div class="prose-lite mt-5">
-          <h3>💪 ${L.strengths}</h3><p>${mm.strengths}</p>
-          <h3>⚠️ ${L.weaknesses}</h3><p>${mm.weaknesses}</p>
-          <h3>💼 ${L.career}</h3><p>${mm.career}</p>
-          <h3>❤️ ${L.love}</h3><p>${mm.love}</p>
-          <h3>🧭 ${L.advice}</h3><p>${mm.advice}</p>
-        </div>`;
+          <h3>💪 ${L.strengths}</h3><p>${escapeHtml(mm.strengths)}</p>
+          <h3>⚠️ ${L.weaknesses}</h3><p>${escapeHtml(mm.weaknesses)}</p>
+          <h3>💼 ${L.career}</h3><p>${escapeHtml(mm.career)}</p>
+          <h3>❤️ ${L.love}</h3><p>${escapeHtml(mm.love)}</p>
+          <h3>🧭 ${L.advice}</h3><p>${escapeHtml(mm.advice)}</p>
+        </div>
+        <p class="mt-4 text-xs text-slate-500">${L.disclaimer}</p>`;
 
       const grid = [[3, 6, 9], [2, 5, 8], [1, 4, 7]];
       const arrowText = (ids: string[], kind: 'strong' | 'missing') =>
-        ids.length ? `<ul>${ids.map((id) => `<li>${(DATA.arrows as any)[id][kind][lang]}</li>`).join('')}</ul>` : `<p>${L.none}</p>`;
+        ids.length ? `<ul>${ids.map((id) => `<li>${escapeHtml((DATA.arrows as any)[id][kind][lang])}</li>`).join('')}</ul>` : `<p>${L.none}</p>`;
       out('chart').innerHTML = `<h3 class="mb-3 text-lg font-semibold">${L.chart}</h3>
         <div class="flex flex-col gap-6 md:flex-row">
           <div class="grid w-56 shrink-0 grid-cols-3 gap-1 rounded-2xl bg-violet-100 p-2">
@@ -126,21 +129,21 @@ const vi = lang === 'vi';
             <div class="text-xs uppercase text-violet-600">${L.peak} ${pk.index}</div>
             <div class="text-3xl font-black text-violet-700">${pk.number}</div>
             <div class="text-sm font-medium">${L.age} ${pk.age} · ${L.yearLbl} ${pk.year}</div>
-            <div class="mt-2 text-sm">${pm.keyword}</div>
-            <div class="mt-2 text-xs text-slate-600"><b>${L.challenge} ${r.challenges[i]}:</b> ${ch}</div></div>`;
+            <div class="mt-2 text-sm">${escapeHtml(pm.keyword)}</div>
+            <div class="mt-2 text-xs text-slate-600"><b>${L.challenge} ${r.challenges[i]}:</b> ${escapeHtml(ch)}</div></div>`;
         }).join('')}</div>`;
 
       out('year').innerHTML = `<h3 class="mb-3 text-lg font-semibold">${L.personalYear} ${r.input.targetYear}: <span class="text-violet-700">${r.personalYear}</span></h3>
-        <p class="text-slate-700">${(DATA.personalYear as any)[String(r.personalYear)][lang]}</p>
-        <p class="mt-2 text-sm text-slate-600">${L.personalMonth}: <b>${r.personalMonth}</b></p>
+        <p class="text-slate-700">${escapeHtml((DATA.personalYear as any)[String(r.personalYear)][lang])}</p>
+        <p class="mt-2 text-sm text-slate-600">${L.personalMonth} (${r.personalMonthOf.month}/${r.personalMonthOf.year}): <b>${r.personalMonth}</b></p>
         <h4 class="mt-4 mb-2 font-semibold">${L.next}</h4>
         <div class="table-wrap"><table class="data-table"><tbody>
-          ${r.nextYears.map((y: any) => `<tr><td class="font-semibold">${y.year}</td><td>${y.number}</td><td class="whitespace-normal">${(DATA.personalYear as any)[String(y.number)][lang]}</td></tr>`).join('')}
+          ${r.nextYears.map((y: any) => `<tr><td class="font-semibold">${y.year}</td><td>${y.number}</td><td class="whitespace-normal">${escapeHtml((DATA.personalYear as any)[String(y.number)][lang])}</td></tr>`).join('')}
         </tbody></table></div>
         <div class="mt-4 grid gap-3 sm:grid-cols-3">
           <div class="stat"><div class="stat-label">${L.lucky}</div><div class="stat-value">${r.luckyNumbers.join(' · ')}</div></div>
-          <div class="stat"><div class="stat-label">${L.colors}</div><div class="text-sm font-semibold">${colors.good.join(', ')}</div></div>
-          <div class="stat"><div class="stat-label">${L.avoid}</div><div class="text-sm font-semibold">${colors.bad.join(', ')}</div></div>
+          <div class="stat"><div class="stat-label">${L.colors}</div><div class="text-sm font-semibold">${escapeHtml(colors.good.join(', '))}</div></div>
+          <div class="stat"><div class="stat-label">${L.avoid}</div><div class="text-sm font-semibold">${escapeHtml(colors.bad.join(', '))}</div></div>
         </div>`;
 
       if (r.names && r.names.normalized) {
@@ -149,7 +152,7 @@ const vi = lang === 'vi';
         const block = (label: string, num: number) => {
           const nm = meaning(num, lang);
           const c = TONES[bi++ % 6];
-          return `<div class="nm-cell min-w-0" style="--c:${c}"><div class="text-xs uppercase text-slate-500">${label}</div><div class="nm-cell-n">${num}</div><div class="text-sm font-medium">${nm?.title || ''}</div><div class="mt-1 text-xs text-slate-600">${nm?.keyword || ''}</div></div>`;
+          return `<div class="nm-cell min-w-0" style="--c:${c}"><div class="text-xs uppercase text-slate-500">${label}</div><div class="nm-cell-n">${num}</div><div class="text-sm font-medium">${escapeHtml(nm?.title || '')}</div><div class="mt-1 text-xs text-slate-600">${escapeHtml(nm?.keyword || '')}</div></div>`;
         };
         // Bảng chữ–số Pythagoras (A=1…I=9, J=1…) chỉ để hiển thị, cùng quy tắc với lib/numerology.js.
         const chips = String(n.normalized).split(' ').filter(Boolean).map((w: string) => `<span class="nm-word">${w.split('').map((ch: string) => {

@@ -192,8 +192,57 @@ export function goodHours(dayChi) {
   return [0, 1, 4, 5, 7, 10].map((o) => (s + o) % 12).sort((a, b) => a - b).map((h) => ({ chi: h, name: CHI[h], nameEn: CHI_EN[h], range: HOUR_RANGES[h] }));
 }
 
+// ---- Ngày kỵ theo sách lịch cổ ----
+// Chỉ đưa vào những bảng có nguồn ghi rõ dưới đây; không tự đặt thêm quy tắc riêng cho từng việc.
+// Tra theo tháng âm lịch; tháng nhuận dùng bảng của tháng thường cùng số.
+// Tam Nương: mùng 3, 7, 13, 18, 22, 27 âm lịch. Ngọc Hạp Chánh Tông (Viên Tài Hà Tấn Phát) xếp vào nhóm ngày kỵ cưới gả
+// ("Phàm giá thú kỵ ngày Tu La, Tam Xa, Dương Công, Tam Nương…"); Hiệp Kỷ Biện Phương Thư không có mục này.
 const TAM_NUONG = [3, 7, 13, 18, 22, 27];
+// Nguyệt Kỵ: mùng 5, 14, 23. Khâm định Hiệp Kỷ Biện Phương Thư (bản Tứ khố), quyển 6, mục 月忌日, dẫn Tề Đông Dã Ngữ
+// (Chu Mật, đời Tống): "俗以每月初五十四二十三日為月忌凡事必避之".
 const NGUYET_KY = [5, 14, 23];
+// Dương Công Kỵ Nhật: Hiệp Kỷ Biện Phương Thư, quyển 36, mục 楊公忌: "每月遞退二日故正月十三二月十一以至七月初一二十九
+// 而終于十二月十九凡十三日" (lùi 2 ngày mỗi tháng, cả năm 13 ngày). Sách chép đây là tục kiêng phổ biến, coi là ngày
+// "不宜出行舉事" (không nên xuất hành, khởi sự), dù soạn giả cho rằng cách tính không có căn cứ.
+// Một số lịch Việt ghi tháng 7 là mùng 8 thay cho mùng 1; ở đây theo đúng văn bản Hiệp Kỷ.
+const DUONG_CONG_KY = [null, [13], [11], [9], [7], [5], [3], [1, 29], [27], [25], [23], [21], [19]];
+// Thọ Tử (Thụ Tử, 受死): chi ngày kỵ theo tháng âm: 1 Tuất, 2 Thìn, 3 Hợi, 4 Tỵ, 5 Tý, 6 Ngọ, 7 Sửu, 8 Mùi, 9 Dần,
+// 10 Thân, 11 Mão, 12 Dậu (câu "Chính Tuất, nhị Thìn, tam Hợi…" trong các sách Thông thư; bảng sao xấu Ngọc Hạp ghi
+// "xấu mọi việc, trừ săn bắn"). Lịch Nhật (暦注下段, 受死日) có cùng thứ tự chi nhưng tính theo tháng tiết khí.
+const THO_TU = [null, 10, 4, 11, 5, 0, 6, 1, 7, 2, 8, 3, 9];
+// Sát Chủ: Ngọc Hạp Chánh Tông có hai bảng, đều ghi "kỵ cất nhà, cưới gả".
+// - "Ngày Sát Chủ" (theo sách Thọ Mai): "Nhất Tỵ, nhị Tý, tam Dương vị; Tứ Thố, ngũ Hầu, lục Khuyển quỷ; Thất Trư, bát Ngưu,
+//   cửu Mã thị; Thập Kê, thập nhất Hổ, thập nhị Long" – lịch ngày nay gọi là Sát Chủ Âm. Có bảng khác đảo tháng 7 và 8
+//   (Sửu/Hợi), bản giải nghĩa có chỗ ghi tháng Chạp là Thân; ở đây theo đúng câu thơ.
+// - "Tháng Sát Chủ" (theo sách Lưu Thị): tháng Giêng ngày Tý; tháng 2, 3, 7, 9 ngày Sửu; tháng 4 ngày Tuất; tháng 11 ngày Mùi;
+//   tháng 5, 6, 8, 10, 12 ngày Thìn – lịch ngày nay gọi là Sát Chủ Dương.
+const SAT_CHU_AM = [null, 5, 0, 7, 3, 8, 10, 11, 1, 6, 9, 2, 4];
+const SAT_CHU_DUONG = [null, 0, 1, 1, 10, 4, 4, 1, 4, 1, 4, 7, 4];
+
+// Tên riêng, giữ nguyên ở cả bản tiếng Việt lẫn tiếng Anh.
+export const TABOO_NAMES = {
+  tamNuong: 'Tam Nương',
+  nguyetKy: 'Nguyệt Kỵ',
+  duongCongKy: 'Dương Công Kỵ',
+  thoTu: 'Thọ Tử',
+  satChuAm: 'Sát Chủ Âm',
+  satChuDuong: 'Sát Chủ Dương'
+};
+// Điểm trừ: Tam Nương, Nguyệt Kỵ trừ nhẹ; ba loại sách ghi kỵ mọi việc lớn trừ nặng. Ngày phạm bất kỳ ngày kỵ nào
+// đều không được xếp "Tốt" (xem evaluateDay).
+const TABOO_WEIGHT = { tamNuong: 1, nguyetKy: 1, duongCongKy: 3, thoTu: 3, satChuAm: 3, satChuDuong: 3 };
+
+/** Ngày kỵ của một ngày âm lịch (ngày, tháng âm; chi ngày 0 = Tý). */
+export function dayTaboos(lunarDay, lunarMonth, dayChi) {
+  const out = [];
+  if (TAM_NUONG.includes(lunarDay)) out.push('tamNuong');
+  if (NGUYET_KY.includes(lunarDay)) out.push('nguyetKy');
+  if ((DUONG_CONG_KY[lunarMonth] || []).includes(lunarDay)) out.push('duongCongKy');
+  if (THO_TU[lunarMonth] === dayChi) out.push('thoTu');
+  if (SAT_CHU_AM[lunarMonth] === dayChi) out.push('satChuAm');
+  if (SAT_CHU_DUONG[lunarMonth] === dayChi) out.push('satChuDuong');
+  return out;
+}
 
 /**
  * Evaluate a solar date for a person born in birthYear (optional).
@@ -207,8 +256,8 @@ export function evaluateDay(dd, mm, yy, birthYear) {
   const notes = [];
   let score = star.good ? 2 : -2;
   notes.push({ type: star.good ? 'good' : 'bad', key: star.good ? 'hoangDao' : 'hacDao', star });
-  if (TAM_NUONG.includes(lunar.day)) { score -= 1; notes.push({ type: 'bad', key: 'tamNuong' }); }
-  if (NGUYET_KY.includes(lunar.day)) { score -= 1; notes.push({ type: 'bad', key: 'nguyetKy' }); }
+  const taboos = dayTaboos(lunar.day, lunar.month, dCC.chi);
+  for (const k of taboos) { score -= TABOO_WEIGHT[k]; notes.push({ type: 'bad', key: k }); }
   if (lunar.day === 1 || lunar.day === 15) notes.push({ type: 'info', key: lunar.day === 1 ? 'mung1' : 'ram' });
   let personal = null;
   if (birthYear) {
@@ -218,7 +267,8 @@ export function evaluateDay(dd, mm, yy, birthYear) {
     else if ((bChi + dCC.chi) % 12 === 1) { score += 1; personal = 'lucHop'; notes.push({ type: 'good', key: 'lucHop' }); }
     else if (bChi % 4 === dCC.chi % 4 && bChi !== dCC.chi) { score += 1; personal = 'tamHop'; notes.push({ type: 'good', key: 'tamHop' }); }
   }
-  const rating = score >= 2 ? 'good' : score >= 0 ? 'normal' : 'bad';
+  // Phạm ngày kỵ thì tối đa là "Bình thường", kể cả khi hợp tuổi bù điểm.
+  const rating = score >= 2 && !taboos.length ? 'good' : score >= 0 ? 'normal' : 'bad';
   return {
     solar: { day: dd, month: mm, year: yy },
     weekday: new Date(yy, mm - 1, dd).getDay(),
@@ -229,6 +279,8 @@ export function evaluateDay(dd, mm, yy, birthYear) {
     score,
     rating,
     personal,
+    taboos,
+    tabooNames: taboos.map((k) => TABOO_NAMES[k]),
     notes
   };
 }

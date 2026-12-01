@@ -101,11 +101,11 @@ export function birthChart(day, month, year) {
 
 /**
  * Full numerology profile.
- * @param {{name?: string, day: number, month: number, year: number, targetYear?: number}} p
+ * @param {{name?: string, day: number, month: number, year: number, targetYear?: number, now?: Date}} p
+ *   now: "hôm nay" (mặc định ngày giờ hiện tại) – dùng cho tháng cá nhân hiện tại.
  */
-export function numerologyProfile({ name = '', day, month, year, targetYear }) {
+export function numerologyProfile({ name = '', day, month, year, targetYear, now = new Date() }) {
   day = Number(day); month = Number(month); year = Number(year);
-  const now = new Date();
   targetYear = Number(targetYear) || now.getFullYear();
 
   const totalDigits = digitSum(day) + digitSum(month) + digitSum(year);
@@ -138,10 +138,13 @@ export function numerologyProfile({ name = '', day, month, year, targetYear }) {
   const c4 = Math.abs(m - y);
   const challenges = [c1, c2, c3, c4];
 
-  const personalYear = toSingle(d + m + toSingle(digitSum(targetYear)));
+  const yearNumber = (yr) => toSingle(d + m + toSingle(digitSum(yr)));
+  const personalYear = yearNumber(targetYear);
+  // Tháng cá nhân hiện tại = năm cá nhân của NĂM HIỆN TẠI + tháng hiện tại, không phụ thuộc năm đang xem (targetYear).
+  const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
-  const personalMonth = toSingle(personalYear + currentMonth);
-  const nextYears = [0, 1, 2].map((k) => ({ year: targetYear + k, number: toSingle(d + m + toSingle(digitSum(targetYear + k))) }));
+  const personalMonth = toSingle(yearNumber(currentYear) + currentMonth);
+  const nextYears = [0, 1, 2].map((k) => ({ year: targetYear + k, number: yearNumber(targetYear + k) }));
 
   const names = name ? nameNumbers(name) : null;
   const maturity = names ? reduceNumber(toSingle(lifePath) + toSingle(names.expression)) : null;
@@ -158,6 +161,7 @@ export function numerologyProfile({ name = '', day, month, year, targetYear }) {
     challenges,
     personalYear,
     personalMonth,
+    personalMonthOf: { month: currentMonth, year: currentYear },
     nextYears,
     names,
     maturity,

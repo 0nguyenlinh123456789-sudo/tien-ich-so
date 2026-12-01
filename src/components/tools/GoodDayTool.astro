@@ -4,14 +4,24 @@ import MonetizedResult from '../MonetizedResult.astro';
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
 const now = new Date();
-const p = { month: now.getMonth() + 1, year: now.getFullYear(), birthYear: '', purpose: 'general', ...preset };
+// preset.purpose (từ các trang record cũ) bị bỏ qua: chưa có tiêu chí riêng có nguồn cho từng việc,
+// nên mọi việc dùng chung một danh sách ngày (xem nguồn các ngày kỵ trong src/lib/lunar.js).
+const p = { month: now.getMonth() + 1, year: now.getFullYear(), birthYear: '', ...preset };
 const vi = lang === 'vi';
-const purposes = vi
-  ? [['general', 'Việc chung'], ['wedding', 'Cưới hỏi'], ['move', 'Nhập trạch, chuyển nhà'], ['business', 'Khai trương, ký hợp đồng'], ['travel', 'Xuất hành, đi xa'], ['build', 'Động thổ, sửa nhà']]
-  : [['general', 'General'], ['wedding', 'Wedding'], ['move', 'Moving house'], ['business', 'Opening a business / signing'], ['travel', 'Travel'], ['build', 'Construction / renovation']];
+const taboos = vi
+  ? [['Tam Nương', 'mùng 3, 7, 13, 18, 22, 27 âm lịch; Ngọc Hạp Chánh Tông ghi kỵ cưới gả.'],
+     ['Nguyệt Kỵ', 'mùng 5, 14, 23 âm lịch; Hiệp Kỷ Biện Phương Thư (quyển 6) chép dân gian kiêng mọi việc.'],
+     ['Dương Công Kỵ', '13 ngày mỗi năm (13/1, 11/2 … 19/12 âm lịch); Hiệp Kỷ Biện Phương Thư (quyển 36) chép tục kiêng xuất hành, khởi sự.'],
+     ['Thọ Tử', 'tính theo chi ngày trong tháng âm; sách lịch cổ ghi xấu mọi việc.'],
+     ['Sát Chủ Âm, Sát Chủ Dương', 'tính theo chi ngày; Ngọc Hạp Chánh Tông ghi kỵ cất nhà, cưới gả.']]
+  : [['Tam Nương', 'lunar days 3, 7, 13, 18, 22, 27; the Ngọc Hạp Chánh Tông lists it as a day to avoid weddings.'],
+     ['Nguyệt Kỵ', 'lunar days 5, 14, 23; the Hiệp Kỷ Biện Phương Thư (vol. 6) records it as avoided for everything.'],
+     ['Dương Công Kỵ', '13 fixed lunar dates a year; the Hiệp Kỷ Biện Phương Thư (vol. 36) records it as avoided for travel and new ventures.'],
+     ['Thọ Tử', 'by the day’s earthly branch in each lunar month; old almanacs mark it bad for everything.'],
+     ['Sát Chủ Âm, Sát Chủ Dương', 'by the day’s earthly branch; the Ngọc Hạp Chánh Tông lists them as days to avoid building and weddings.']];
 ---
 <div data-tool="goodday" data-lang={lang}>
-  <form class="card grid gap-4 md:grid-cols-4" data-tool-form data-autorun={String(autorun)}>
+  <form class="card grid gap-4 md:grid-cols-3" data-tool-form data-autorun={String(autorun)}>
     <div>
       <label class="label" for="gd-m">{vi ? 'Tháng (dương lịch)' : 'Month'}</label>
       <select id="gd-m" name="month" class="input">
@@ -26,19 +36,27 @@ const purposes = vi
       <label class="label" for="gd-b">{vi ? 'Năm sinh của bạn (xem hợp/xung)' : 'Your birth year (optional)'}</label>
       <input id="gd-b" name="birthYear" type="number" min="1900" max="2199" class="input" value={p.birthYear} />
     </div>
-    <div>
-      <label class="label" for="gd-p">{vi ? 'Mục đích' : 'Purpose'}</label>
-      <select id="gd-p" name="purpose" class="input">
-        {purposes.map(([v, l]) => <option value={v} selected={p.purpose === v}>{l}</option>)}
-      </select>
-    </div>
-    <div class="md:col-span-4"><button class="btn-primary" type="submit">{vi ? 'Xem lịch ngày tốt' : 'Show good days'}</button></div>
+    <div class="md:col-span-3"><button class="btn-primary" type="submit">{vi ? 'Xem lịch ngày tốt' : 'Show good days'}</button></div>
   </form>
 
   <MonetizedResult context="destiny" lang={lang}>
     <div data-out="best"></div>
     <div data-out="calendar" class="mt-6"></div>
-    <div slot="bottom"><div data-out="detail" class="mt-6"></div></div>
+    <div slot="bottom">
+      <div data-out="detail" class="mt-6"></div>
+      <details class="mt-4 text-sm text-slate-600">
+        <summary class="cursor-pointer font-semibold text-slate-700">{vi ? 'Cách xếp loại và nguồn các ngày kỵ' : 'How days are rated, and sources'}</summary>
+        <p class="mt-2">{vi
+          ? 'Ngày Hoàng đạo, Hắc đạo tính theo 12 sao trực nhật. Ngày phạm một trong các ngày kỵ dưới đây không được xếp Tốt:'
+          : 'Hoàng Đạo and Hắc Đạo come from the 12 day stars. A day that falls on any taboo below is never rated Good:'}</p>
+        <ul class="mt-1 list-disc pl-5">
+          {taboos.map(([name, text]) => <li><b>{name}</b>: {text}</li>)}
+        </ul>
+        <p class="mt-2">{vi
+          ? 'Danh sách dùng chung cho mọi việc (cưới hỏi, khai trương, chuyển nhà…). Công cụ chưa xét tiêu chí riêng từng việc như 12 trực, Nhị thập bát tú hay tuổi Kim Lâu, Tam Tai. Tháng nhuận dùng bảng của tháng thường cùng số.'
+          : 'The list is the same for every purpose (weddings, openings, moving house…). The tool does not apply purpose-specific criteria such as the 12 Trực or the 28 lunar mansions. Leap months use the table of the regular month with the same number.'}</p>
+      </details>
+    </div>
   </MonetizedResult>
 </div>
 
@@ -52,16 +70,16 @@ const purposes = vi
 
   const WD = { vi: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
   const NOTE = {
-    vi: { hoangDao: 'Ngày Hoàng đạo', hacDao: 'Ngày Hắc đạo', tamNuong: 'Ngày Tam Nương (kỵ khởi sự)', nguyetKy: 'Ngày Nguyệt Kỵ', mung1: 'Mùng 1 âm lịch', ram: 'Ngày Rằm',
+    vi: { hoangDao: 'Ngày Hoàng đạo', hacDao: 'Ngày Hắc đạo', tamNuong: 'Ngày Tam Nương (kỵ khởi sự)', nguyetKy: 'Ngày Nguyệt Kỵ', duongCongKy: 'Ngày Dương Công Kỵ', thoTu: 'Ngày Thọ Tử', satChuAm: 'Ngày Sát Chủ Âm', satChuDuong: 'Ngày Sát Chủ Dương', mung1: 'Mùng 1 âm lịch', ram: 'Ngày Rằm',
       xungTuoi: 'Xung tuổi bạn (lục xung)', lucHop: 'Lục hợp với tuổi bạn', tamHop: 'Tam hợp với tuổi bạn' },
-    en: { hoangDao: 'Auspicious (Hoàng Đạo) day', hacDao: 'Inauspicious (Hắc Đạo) day', tamNuong: 'Tam Nương day (avoid starting things)', nguyetKy: 'Nguyệt Kỵ day', mung1: '1st lunar day', ram: 'Full-moon day',
+    en: { hoangDao: 'Auspicious (Hoàng Đạo) day', hacDao: 'Inauspicious (Hắc Đạo) day', tamNuong: 'Tam Nương day (avoid starting things)', nguyetKy: 'Nguyệt Kỵ day', duongCongKy: 'Dương Công Kỵ day', thoTu: 'Thọ Tử day', satChuAm: 'Sát Chủ Âm day', satChuDuong: 'Sát Chủ Dương day', mung1: '1st lunar day', ram: 'Full-moon day',
       xungTuoi: 'Clashes with your zodiac', lucHop: 'Harmonious with your zodiac', tamHop: 'Trine with your zodiac' }
   };
   const T = {
     vi: { best: 'Ngày đẹp nhất trong tháng', good: 'Tốt', normal: 'Bình thường', bad: 'Xấu', lunar: 'Âm lịch', hours: 'Giờ hoàng đạo', dayCC: 'Ngày', monthCC: 'Tháng', yearCC: 'Năm', star: 'Sao trực nhật', detail: 'Chi tiết từng ngày', date: 'Ngày', rating: 'Đánh giá', notes: 'Ghi chú', today: 'Hôm nay', nextGood: 'Ngày tốt gần nhất', none: 'Không có ngày đạt chuẩn tốt – chọn ngày Bình thường có giờ hoàng đạo.', yourAge: 'Tuổi của bạn',
-      purpose: { general: '', wedding: 'Cưới hỏi nên ưu tiên ngày Hoàng đạo, tránh Tam Nương, Nguyệt Kỵ và ngày xung tuổi cô dâu chú rể.', move: 'Nhập trạch nên chọn giờ hoàng đạo buổi sáng, mang theo bếp, gạo, nước vào nhà trước.', business: 'Khai trương nên chọn ngày Hoàng đạo hợp tuổi chủ, tiến hành trong giờ hoàng đạo đầu ngày.', travel: 'Xuất hành nên khởi hành trong giờ hoàng đạo, tránh ngày Nguyệt Kỵ.', build: 'Động thổ cần tránh ngày xung tuổi gia chủ, ưu tiên ngày có sao Thanh Long, Kim Quỹ.' } },
+      allPast: 'Các ngày tốt của tháng này đã qua – hãy xem tháng sau.', disclaimer: 'Để tham khảo, mang tính văn hóa dân gian. Danh sách dùng chung cho mọi việc; nguồn các ngày kỵ ở cuối phần kết quả.' },
     en: { best: 'Best days this month', good: 'Good', normal: 'Neutral', bad: 'Bad', lunar: 'Lunar', hours: 'Lucky hours', dayCC: 'Day', monthCC: 'Month', yearCC: 'Year', star: 'Day star', detail: 'Day-by-day detail', date: 'Date', rating: 'Rating', notes: 'Notes', today: 'Today', nextGood: 'Nearest good day', none: 'No highly auspicious day – choose a neutral day and act during lucky hours.', yourAge: 'Your zodiac',
-      purpose: { general: '', wedding: 'For weddings prefer Hoàng Đạo days, avoid Tam Nương, Nguyệt Kỵ and days clashing with the couple.', move: 'Move in during a morning lucky hour.', business: 'Open on a Hoàng Đạo day that suits the owner, in the first lucky hour.', travel: 'Depart during a lucky hour, avoid Nguyệt Kỵ days.', build: 'Avoid days clashing with the owner; prefer Azure Dragon and Golden Coffer days.' } }
+      allPast: 'The good days of this month have passed – try next month.', disclaimer: 'For reference only, as cultural folklore. The same list applies to every purpose; sources for the taboo days are listed below the results.' }
   };
   const color = { good: 'bg-emerald-100 text-emerald-800 border-emerald-300', normal: 'bg-white text-slate-700 border-slate-200', bad: 'bg-rose-50 text-rose-700 border-rose-200' };
 
@@ -75,16 +93,18 @@ const purposes = vi
       const month = Number(d.month), year = Number(d.year);
       const birthYear = Number(d.birthYear) || undefined;
       const days = monthDays(month, year, birthYear);
-      const best = days.filter((x: any) => x.rating === 'good').sort((a: any, b: any) => b.score - a.score).slice(0, 6);
-      const purposeNote = (L.purpose as any)[d.purpose] || '';
       const now = new Date();
       const tD = now.getDate(), tM = now.getMonth() + 1, tY = now.getFullYear();
       const tKey = tY * 10000 + tM * 100 + tD;
+      const dayKey = (x: any) => x.solar.year * 10000 + x.solar.month * 100 + x.solar.day;
+      const goodDays = days.filter((x: any) => x.rating === 'good');
+      // "Ngày đẹp nhất": chỉ những ngày chưa qua, điểm cao trước, cùng điểm thì ngày sớm trước.
+      const best = goodDays.filter((x: any) => dayKey(x) >= tKey).sort((a: any, b: any) => b.score - a.score || dayKey(a) - dayKey(b)).slice(0, 6);
       // Ngày tốt gần nhất tính từ hôm nay (chỉ để làm nổi bật, không đổi đánh giá).
-      const nextGood = days.find((x: any) => x.rating === 'good' && x.solar.year * 10000 + x.solar.month * 100 + x.solar.day >= tKey) || null;
+      const nextGood = goodDays.find((x: any) => dayKey(x) >= tKey) || null;
 
       out('best').innerHTML = `${ART}<h3 class="mb-2 text-lg font-semibold">⭐ ${L.best} ${month}/${year}${birthYear ? ` · ${L.yourAge}: ${yearCanChi(birthYear).text}` : ''}</h3>
-        ${purposeNote ? `<p class="mb-3 text-sm text-slate-600">${purposeNote}</p>` : ''}
+        <p class="mb-3 text-xs text-slate-500">${L.disclaimer}</p>
         ${best.length ? `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${best.map((x: any) => `
           <div class="gd-best min-w-0${x === nextGood ? ' is-next' : ''}">
             ${x === nextGood ? `<span class="gd-badge">${L.nextGood}</span>` : ''}
@@ -92,7 +112,7 @@ const purposes = vi
             <div class="text-sm">${L.lunar}: ${x.lunar.day}/${x.lunar.month}${x.lunar.leap ? ' (nhuận)' : ''} · ${x.canChi.day}</div>
             <div class="mt-1 text-sm">${L.star}: <b>${x.star[lang]}</b></div>
             <div class="mt-1 text-xs text-slate-600">${L.hours}: ${x.hours.map((h: any) => `${lang === 'vi' ? h.name : h.nameEn} (${h.range})`).join(', ')}</div>
-          </div>`).join('')}</div>` : `<p>${L.none}</p>`}`;
+          </div>`).join('')}</div>` : `<p>${goodDays.length ? L.allPast : L.none}</p>`}`;
 
       const firstWd = days[0].weekday;
       const cnt = { good: 0, normal: 0, bad: 0 } as Record<string, number>;
