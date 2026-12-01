@@ -5,7 +5,7 @@ import { compareLoans } from './loan.js';
 import { simulateFire } from './fire.js';
 import { numerologyProfile } from './numerology.js';
 import { solarToLunar, napAm, monthDays, evaluateDay } from './lunar.js';
-import { electricBill, ELECTRIC_TIERS } from './electric.js';
+import { electricBill, ELECTRIC_TIERS, TOP_TIER, compareTariffs } from './electric.js';
 import { maternity, paternity, lumpSum, BASE_SALARY } from './bhxh.js';
 import { moneyToWords } from './numwords.js';
 import { fmtMoney, fmtNum, fmtPct, escapeHtml } from './format.js';
@@ -226,17 +226,21 @@ export function buildRecordContent(record) {
       const r8 = electricBill(k, 0.08), r10 = electricBill(k, 0.1);
       const used = r8.rows.filter((x) => x.kwh > 0);
       const prev = electricBill(Math.max(0, k - 50), 0.08).total;
+      // Biểu 5 bậc: QĐ 2892/QĐ-BCT ngày 31/10/2026, Phụ lục mục 4, áp dụng từ 01/11/2026 (src/lib/electric.js).
+      const cmp = compareTariffs(k, 0.08);
+      const cmpPct = fmtNum(Math.abs(cmp.pct * 100), 'vi', 1);
+      const tierText = ELECTRIC_TIERS.map((t, i) => (t.to === Infinity ? `từ ${fmtNum(t.from)} kWh: ${fmtNum(t.price)} đ` : `${i === 0 ? `${fmtNum(t.to)} kWh đầu` : `${fmtNum(t.from)}–${fmtNum(t.to)}`}: ${fmtNum(t.price)} đ`)).join(', ');
       out = {
         h1: `${k} kWh điện bao nhiêu tiền?`,
         intro: [
           `Dùng <b>${k} kWh</b> điện sinh hoạt trong tháng, tiền điện là <b>${m(r8.total)}</b> (thuế GTGT 8%) hoặc <b>${m(r10.total)}</b> (thuế 10%). Chưa thuế: ${m(r8.subtotal)}, bình quân ${fmtNum(Math.round(r8.total / k))} đ/kWh.`,
-          `Lượng điện này rơi vào <b>bậc ${used.length}</b> trong biểu giá 6 bậc (Quyết định 1279/QĐ-BCT, từ 10/5/2025). ${k > 50 ? `Nếu bớt 50 kWh, hóa đơn giảm khoảng ${m(r8.total - prev)}.` : ''}`,
-          k > 400 ? `Phần vượt 400 kWh bị tính giá cao nhất ${fmtNum(ELECTRIC_TIERS[5].price)} đ/kWh, gần gấp 1,75 lần bậc 1 – máy lạnh, bình nóng lạnh là nguyên nhân thường gặp.` : `Một máy lạnh 1 HP chạy 8 giờ/ngày thường tiêu thụ khoảng 150–250 kWh/tháng tùy loại; dùng máy Inverter và để 26–27°C giúp giảm đáng kể.`
+          `Lượng điện này lên tới <b>bậc ${used.length}</b> trong biểu giá 5 bậc (Quyết định 2892/QĐ-BCT, áp dụng từ 1/11/2026). So với biểu 6 bậc cũ, hóa đơn ${Math.round(cmp.diff) === 0 ? 'không đổi' : `${cmp.diff < 0 ? 'giảm' : 'tăng'} ${m(Math.abs(cmp.diff))} (${cmpPct}%)`}. ${k > 50 ? `Nếu bớt 50 kWh, hóa đơn giảm khoảng ${m(r8.total - prev)}.` : ''}`,
+          k > TOP_TIER.from - 1 ? `Phần từ ${fmtNum(TOP_TIER.from)} kWh trở lên bị tính giá cao nhất ${fmtNum(TOP_TIER.price)} đ/kWh, khoảng gấp đôi bậc 1 – máy lạnh, bình nóng lạnh là nguyên nhân thường gặp.` : `Một máy lạnh 1 HP chạy 8 giờ/ngày thường tiêu thụ khoảng 150–250 kWh/tháng tùy loại; dùng máy Inverter và để 26–27°C giúp giảm đáng kể.`
         ],
         table: used.map((x) => [`Bậc ${x.tier}: ${fmtNum(x.kwh)} kWh × ${fmtNum(x.price)} đ`, m(x.amount)]).concat([['Thuế GTGT 8%', m(r8.tax)], ['Tổng cộng', m(r8.total)]]),
         faq: [
           { q: `${k} số điện hết bao nhiêu tiền?`, a: `Khoảng ${m(r8.total)} gồm thuế 8%, theo giá điện sinh hoạt bậc thang hiện hành.` },
-          { q: 'Giá điện tính theo bậc như thế nào?', a: '50 kWh đầu giá 1.984 đ, 51–100: 2.050 đ, 101–200: 2.380 đ, 201–300: 2.998 đ, 301–400: 3.350 đ, từ 401: 3.460 đ (chưa thuế).' }
+          { q: 'Giá điện tính theo bậc như thế nào?', a: `Theo Quyết định 2892/QĐ-BCT (từ 1/11/2026): ${tierText} (chưa thuế).` }
         ]
       };
       break;

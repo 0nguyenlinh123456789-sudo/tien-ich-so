@@ -17,22 +17,22 @@ const vat0 = Math.round(currentVat() * 100); // theo ngày build; script client 
     <div><label class="label">{vi ? 'Thuế GTGT trên hóa đơn' : 'VAT on your bill'}</label>
       <select class="input" name="vat"><option value="8" selected={vat0 === 8}>8%</option><option value="10" selected={vat0 === 10}>10%</option></select>
       <p class="mt-1 text-xs text-slate-500" data-vatnote></p></div>
-    <p class="text-xs text-slate-500">{vi ? 'Giá điện sinh hoạt 6 bậc theo Quyết định 1279/QĐ-BCT, hiệu lực 10/5/2025 (chưa gồm thuế). Biểu 5 bậc tại QĐ 14/2025/QĐ-TTg chưa áp dụng.' : 'Residential 6-tier tariff, MoIT Decision 1279/QĐ-BCT effective 10 May 2025 (before VAT).'}</p>
+    <p class="text-xs text-slate-500">{vi ? 'Giá điện sinh hoạt 5 bậc theo Quyết định 2892/QĐ-BCT ngày 31/10/2026, áp dụng từ 1/11/2026 (chưa gồm thuế). Công cụ tính toàn bộ số kWh theo biểu giá này.' : 'Residential 5-tier tariff, MoIT Decision 2892/QĐ-BCT of 31 Oct 2026, applied from 1 Nov 2026 (before VAT). All kWh are priced on this tariff.'}</p>
   </form>
   <div class="card" data-out></div>
   <div class="card lg:col-span-2">
     <h2 class="mb-2 font-bold">{vi ? 'Bảng giá điện sinh hoạt' : 'Residential tariff'}</h2>
     <div class="table-wrap"><table class="data-table"><tbody>
-      {ELECTRIC_TIERS.map((t, i) => <tr><td>{vi ? 'Bậc' : 'Tier'} {i + 1}</td><td>{t.from}–{t.to === Infinity ? '' : t.to} kWh{t.to === Infinity ? (vi ? ' trở lên' : '+') : ''}</td><td class="num">{t.price.toLocaleString('vi-VN')} đ</td></tr>)}
+      {ELECTRIC_TIERS.map((t, i) => <tr><td>{vi ? 'Bậc' : 'Tier'} {i + 1}</td><td>{t.to === Infinity ? (vi ? `Từ ${t.from} kWh trở lên` : `${t.from} kWh and above`) : `${t.from}–${t.to} kWh`}</td><td class="num">{t.price.toLocaleString('vi-VN')} đ</td></tr>)}
     </tbody></table></div>
   </div>
 </div>
 
 <script>
-  import { ELECTRIC_TIERS, electricBill, kwhFromBill } from '../../lib/electric.js';
+  import { TOP_TIER, electricBill, kwhFromBill, compareTariffs } from '../../lib/electric.js';
   import { barStack, statCards } from '../../lib/viz.js';
   import { currentVat, vatCutActive } from '../../lib/vat.js';
-  // Màu bậc 1→6 tăng dần độ "nóng": xanh dương, xanh ngọc, lam, tím, cam, đỏ
+  // Màu bậc 1→5 tăng dần độ "nóng": xanh dương, xanh ngọc, lam, tím, cam
   const TIER_C = [1, 2, 6, 5, 3, 4];
 
   document.querySelectorAll<HTMLElement>('[data-tool="electric"]').forEach((root) => {
@@ -67,7 +67,13 @@ const vat0 = Math.round(currentVat() * 100); // theo ngày build; script client 
         <div class="table-wrap mt-4"><table class="data-table"><tbody>
           ${r.rows.filter((x) => x.kwh > 0).map((x) => `<tr><td>${vi ? 'Bậc' : 'Tier'} ${x.tier}</td><td class="num">${x.kwh.toFixed(0)} kWh × ${n(x.price)}</td><td class="num font-semibold">${n(x.amount)} đ</td></tr>`).join('')}
         </tbody></table></div>
-        ${kwh > 400 ? `<p class="mt-3 text-sm text-amber-700">${vi ? `Phần trên 400 kWh bị tính giá cao nhất ${n(ELECTRIC_TIERS[5].price)} đ/kWh.` : 'Usage above 400 kWh is charged at the top tier.'}</p>` : ''}`;
+        ${kwh > TOP_TIER.from - 1 ? `<p class="mt-3 text-sm text-amber-700">${vi ? `Phần từ ${TOP_TIER.from} kWh trở lên bị tính giá cao nhất ${n(TOP_TIER.price)} đ/kWh.` : `Usage from ${TOP_TIER.from} kWh is charged at the top tier (${n(TOP_TIER.price)} VND/kWh).`}</p>` : ''}
+        ${kwh > 0 ? (() => {
+          const c = compareTariffs(kwh, vat);
+          const d = Math.round(c.diff), pct = Math.abs(c.pct * 100).toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 });
+          const what = d === 0 ? (vi ? 'bằng nhau' : 'the same') : d < 0 ? (vi ? `ít hơn ${n(-d)} đ (−${pct}%)` : `${n(-d)} VND less (−${pct}%)`) : (vi ? `nhiều hơn ${n(d)} đ (+${pct}%)` : `${n(d)} VND more (+${pct}%)`);
+          return `<p class="mt-3 text-sm text-slate-600">${vi ? `So với biểu giá 6 bậc cũ (trước 1/11/2026, cùng ${kwh.toFixed(0)} kWh và thuế ${Math.round(vat * 100)}%): ${what}.` : `Versus the old 6-tier tariff (before 1 Nov 2026, same kWh and VAT): ${what}.`}</p>`;
+        })() : ''}`;
     };
     form.addEventListener('input', calc);
     calc();

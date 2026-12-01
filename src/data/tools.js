@@ -111,14 +111,14 @@ export const TOOLS = [
     id: 'electric', section: 'life', icon: '⚡',
     slug: { vi: 'tinh-tien-dien', en: 'electricity-bill-calculator' },
     title: { vi: 'Tính tiền điện', en: 'Electricity Bill' },
-    seo: { vi: 'Tính tiền điện online – giá điện sinh hoạt 6 bậc mới nhất', en: 'Vietnam Electricity Bill Calculator – residential tiers' },
-    desc: { vi: '6 bậc giá EVN, tính ngược từ hóa đơn.', en: 'EVN 6 tiers, reverse from bill.' },
-    // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Nhập số kWh để ra tiền điện theo biểu giá bán lẻ sinh hoạt 6 bậc (QĐ 1279/QĐ-BCT), cộng VAT; hoặc nhập số tiền trên hóa đơn để tính ngược số kWh.', en: 'Enter kWh to get a Vietnam household power bill on the 6-tier EVN tariff (Decision 1279/QĐ-BCT) plus VAT, or enter the bill amount to find the kWh used.' },
+    seo: { vi: 'Tính tiền điện online – giá điện sinh hoạt 5 bậc mới nhất', en: 'Vietnam Electricity Bill Calculator – residential tiers' },
+    desc: { vi: '5 bậc giá EVN, tính ngược từ hóa đơn.', en: 'EVN 5 tiers, reverse from bill.' },
+    // Meta description (120–155 ký tự); số liệu khớp src/lib/electric.js (QĐ 2892/QĐ-BCT, Phụ lục mục 4, áp dụng từ 01/11/2026).
+    meta: { vi: 'Nhập số kWh để ra tiền điện theo biểu giá sinh hoạt 5 bậc áp dụng từ 1/11/2026 (QĐ 2892/QĐ-BCT), cộng VAT; hoặc nhập số tiền hóa đơn để tính ngược số kWh.', en: 'Get a Vietnam household power bill from kWh on the 5-tier EVN tariff from 1 Nov 2026 (Decision 2892/QĐ-BCT) plus VAT, or enter the bill to find the kWh.' },
     faq: [
-      { q: { vi: 'Giá điện sinh hoạt hiện nay bao nhiêu?', en: 'What is the current residential price?' }, a: { vi: 'Từ 10/5/2025 theo Quyết định 1279/QĐ-BCT: 1.984 đ/kWh (0–50 kWh) đến 3.460 đ/kWh (từ 401 kWh), chưa gồm thuế GTGT.', en: 'Since 10 May 2025 (Decision 1279/QĐ-BCT): 1,984 to 3,460 VND/kWh before VAT.' } },
-      { q: { vi: 'Đã áp dụng giá điện 5 bậc chưa?', en: 'Is the 5-tier tariff in effect?' }, a: { vi: 'Quyết định 14/2025/QĐ-TTg quy định cơ cấu 5 bậc nhưng chưa đưa vào hóa đơn; hiện vẫn tính 6 bậc. Trang sẽ cập nhật khi có quyết định giá mới.', en: 'Decision 14/2025/QĐ-TTg defines 5 tiers but bills still use 6 tiers for now.' } },
-      { q: { vi: 'Vì sao tiền điện mùa hè tăng vọt?', en: 'Why do summer bills jump?' }, a: { vi: 'Giá tăng theo bậc: mỗi kWh vượt 400 kWh đắt gần gấp 1,75 lần bậc 1. Dùng thêm 100 kWh ở bậc cao tốn hơn nhiều so với ở bậc thấp.', en: 'Higher tiers cost up to ~1.75× tier 1, so extra usage is expensive.' } }
+      { q: { vi: 'Giá điện sinh hoạt hiện nay bao nhiêu?', en: 'What is the current residential price?' }, a: { vi: 'Từ 1/11/2026 theo Quyết định 2892/QĐ-BCT: 1.901 đ/kWh (0–100 kWh), 2.289 đ (101–200), 2.894 đ (201–400), 3.456 đ (401–700) và 3.844 đ/kWh từ 701 kWh, chưa gồm thuế GTGT.', en: 'Since 1 Nov 2026 (Decision 2892/QĐ-BCT): 1,901 VND/kWh for 0–100 kWh up to 3,844 VND/kWh from 701 kWh, before VAT.' } },
+      { q: { vi: 'Đã áp dụng giá điện 5 bậc chưa?', en: 'Is the 5-tier tariff in effect?' }, a: { vi: 'Rồi. Biểu 5 bậc theo cơ cấu của Quyết định 14/2025/QĐ-TTg áp dụng từ 1/11/2026 (Quyết định 2892/QĐ-BCT). Cùng lượng điện, hộ dùng đến 902 kWh/tháng trả ít hơn biểu 6 bậc cũ, giảm nhiều nhất 77.900 đ (chưa thuế) ở mức 700 kWh; từ 903 kWh trở lên trả nhiều hơn.', en: 'Yes, from 1 Nov 2026 (Decision 2892/QĐ-BCT). For the same usage, homes using up to 902 kWh a month pay less than on the old 6 tiers; from 903 kWh they pay more.' } },
+      { q: { vi: 'Vì sao tiền điện mùa hè tăng vọt?', en: 'Why do summer bills jump?' }, a: { vi: 'Giá tăng theo bậc: kWh từ 401 đến 700 giá 3.456 đ, từ 701 kWh giá 3.844 đ, khoảng gấp đôi bậc 1 (1.901 đ). Dùng thêm 100 kWh ở bậc cao tốn hơn nhiều so với ở bậc thấp.', en: 'Higher tiers cost up to about twice tier 1 (3,844 vs 1,901 VND/kWh), so extra usage is expensive.' } }
     ]
   },
   {
