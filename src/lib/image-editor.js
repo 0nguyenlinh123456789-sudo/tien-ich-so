@@ -1,15 +1,30 @@
-// In-browser photo & ID portrait studio:
-// - Smart background replacement (White, Passport Blue, Sky Blue, Studio Gray, Custom color) with edge feathering
-// - Standard ID photo sizes (2×3 cm, 3×4 cm, 4×6 cm, 3.5×4.5 cm Passport, 1:1 Avatar) & custom pixel dimensions
-// - Real-time file size (KB) indicator & automatic target-KB compression (≤50KB, ≤100KB, ≤200KB, ≤500KB)
+// In-browser photo & ID portrait studio (chạy hoàn toàn trên máy, không dùng AI):
+// - Colour-based background replacement (White, ID Blue, Sky Blue, Studio Gray, Custom) with edge feathering + touch-up brush
+// - Standard ID photo sizes (2×3, 3×4, 4×6 cm – Vietnamese passport 4×6, Schengen visa 3.5×4.5, 1:1) & custom pixel dimensions
+// - File size (KB) indicator & target-KB compression (≤50KB, ≤100KB, ≤200KB, ≤500KB) that reports when a target is missed
 // - Crop, zoom/pan, rotate/flip, light/color adjustments, filter presets, and text layers.
 import { escapeHtml as e, downloadBlob } from './format.js';
+
+// Cỡ ảnh thẻ ở 300 dpi (1 cm ≈ 118,11 px). bg = màu nền chọn sẵn khi bấm cỡ đó.
+export const ID_PHOTO_PRESETS = [
+  { id: 'id3x4', w: 354, h: 472, ratio: '3/4', vi: '3×4 cm (354×472)', en: '3×4 cm (354×472)' },
+  { id: 'id4x6', w: 472, h: 709, ratio: '2/3', vi: '4×6 cm (472×709)', en: '4×6 cm (472×709)' },
+  { id: 'id2x3', w: 236, h: 354, ratio: '2/3', vi: '2×3 cm (236×354)', en: '2×3 cm (236×354)' },
+  // Hộ chiếu phổ thông Việt Nam: "cỡ 4cm x 6cm, ... phông ảnh nền trắng" – Mẫu TK01, chú thích (1), Thông tư
+  // 31/2023/TT-BCA (hiệu lực 15/8/2023, Điều 6 khoản 1), mẫu thay bằng Thông tư 69/2026/TT-BCA (ký 22/5/2026,
+  // áp dụng từ 01/7/2026); thành phần hồ sơ TTHC 1.001471 theo Quyết định 4245/QĐ-BCA-QLXNC ngày 01/7/2026.
+  { id: 'passport', w: 472, h: 709, ratio: '2/3', bg: '#ffffff', vi: 'Hộ chiếu VN 4×6 (nền trắng)', en: 'Vietnam passport 4×6 (white)' },
+  // Visa Schengen: 35 × 45 mm (Bộ Ngoại giao Séc, mzv.gov.cz – Photo requirements).
+  { id: 'schengen', w: 413, h: 531, ratio: '7/9', vi: 'Visa Schengen 3.5×4.5', en: 'Schengen visa 3.5×4.5' },
+  // Ảnh số visa Mỹ: vuông, tối thiểu 600 × 600 px; ảnh in 2 × 2 inch (51 × 51 mm) – travel.state.gov.
+  { id: 'avatar', w: 600, h: 600, ratio: '1', vi: 'Vuông 600×600 (avatar, visa Mỹ)', en: 'Square 600×600 (avatar, US visa)' }
+];
 
 const RATIOS = [
   ['orig', 'Gốc', 'Original', 0],
   ['3/4', '3×4 cm (Ảnh thẻ)', '3×4 ID Photo', 472],
-  ['2/3', '4×6 cm (Ảnh thẻ)', '4×6 ID Photo', 600],
-  ['7/9', '3.5×4.5 (Hộ chiếu)', '3.5×4.5 Passport', 500],
+  ['2/3', '4×6 cm (Ảnh thẻ, hộ chiếu VN)', '4×6 (VN passport)', 600],
+  ['7/9', '3.5×4.5 cm (Visa Schengen)', '3.5×4.5 Schengen visa', 413],
   ['1', '1:1 (Avatar)', '1:1 Square', 600],
   ['4/3', '4:3', '4:3', 1200],
   ['16/9', '16:9', '16:9', 1400]
@@ -88,159 +103,54 @@ const hexToRgb = (hex) => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-// --- AI Neural Portrait Segmentation (@mediapipe/tasks-vision ImageSegmenter) ---
-let aiSegmenter = null;
-let aiLoadingPromise = null;
-const aiReadyListeners = new Set();
+// Tách nền theo MÀU (không dùng AI, không tải mô hình hay thư viện ngoài): lấy màu ở mép trên và hai bên ảnh
+// làm màu tường rồi loang dần vào trong, dừng ở chỗ đổi màu đột ngột (viền tóc, vai áo). Áo hoặc tóc trùng màu
+// tường sẽ bị loang theo, nên trình sửa có cọ "Giữ người" và cảnh báo bên dưới.
 
-export function isAiSegmenterReady() {
-  return !!aiSegmenter;
-}
+// Vùng mà trong ảnh thẻ gần như luôn là người: giữa-dưới (ngực, áo) và mép đáy ở giữa (vai bị khung cắt).
+const SUBJECT_BOXES = [
+  { x0: 0.3, x1: 0.7, y0: 0.74, y1: 0.98 },
+  { x0: 0.25, x1: 0.75, y0: 0.88, y1: 1 }
+];
 
-export function onAiSegmenterReady(cb) {
-  if (aiSegmenter) { cb(true); return () => {}; }
-  aiReadyListeners.add(cb);
-  ensureAiSegmenter();
-  return () => aiReadyListeners.delete(cb);
-}
-
-export async function ensureAiSegmenter() {
-  if (aiSegmenter) return aiSegmenter;
-  if (aiLoadingPromise) return aiLoadingPromise;
-  aiLoadingPromise = (async () => {
-    try {
-      const visionUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-      const vision = await import(/* @vite-ignore */ visionUrl);
-      const fileset = await vision.FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-      );
-      const modelUrls = [
-        'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
-        'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1/selfie_segmentation_general.tflite'
-      ];
-      for (const modelAssetPath of modelUrls) {
-        for (const delegate of ['GPU', 'CPU']) {
-          try {
-            aiSegmenter = await vision.ImageSegmenter.createFromOptions(fileset, {
-              baseOptions: { modelAssetPath, delegate },
-              runningMode: 'IMAGE',
-              outputCategoryMask: false,
-              outputConfidenceMasks: true
-            });
-            break;
-          } catch { /* try next delegate/url */ }
-        }
-        if (aiSegmenter) break;
-      }
-    } catch { /* offline fallback */ }
-    aiReadyListeners.forEach((fn) => { try { fn(!!aiSegmenter); } catch {} });
-    aiReadyListeners.clear();
-    return aiSegmenter;
-  })();
-  return aiLoadingPromise;
-}
-
-// Compute foreground (person) probability 0..1 using MediaPipe AI + Joint Bilateral Edge Matting
-function computeAiForegroundMask(sourceCanvas, d, w, h) {
-  if (!aiSegmenter) return null;
-  try {
-    // Cache raw AI probability on canvas if geometry matches
-    let mw = w, mh = h;
-    const maxDim = 512;
-    if (Math.max(w, h) > maxDim) {
-      const sc = maxDim / Math.max(w, h);
-      mw = Math.max(64, Math.round(w * sc));
-      mh = Math.max(64, Math.round(h * sc));
-    }
-    const workCv = document.createElement('canvas');
-    workCv.width = mw;
-    workCv.height = mh;
-    workCv.getContext('2d').drawImage(sourceCanvas, 0, 0, mw, mh);
-
-    const segResult = aiSegmenter.segment(workCv);
-    const masks = segResult?.confidenceMasks;
-    if (!masks || !masks.length) {
-      segResult?.close?.();
-      return null;
-    }
-    const chosenMask = masks.length >= 2 ? masks[1] : masks[0];
-    const rawArr = new Float32Array(chosenMask.getAsFloat32Array());
-    segResult.close?.();
-
-    // Auto-check polarity (ensure 1.0 = person in center, 0.0 = outer corners)
-    const cornerAvg = (
-      rawArr[0] +
-      rawArr[mw - 1] +
-      rawArr[Math.floor(mh * 0.15) * mw] +
-      rawArr[Math.floor(mh * 0.15) * mw + mw - 1]
-    ) / 4;
-    const centerAvg = (
-      rawArr[Math.floor(mh * 0.45) * mw + Math.floor(mw * 0.5)] +
-      rawArr[Math.floor(mh * 0.65) * mw + Math.floor(mw * 0.5)] +
-      rawArr[Math.floor(mh * 0.35) * mw + Math.floor(mw * 0.5)]
-    ) / 3;
-    const invert = cornerAvg > centerAvg + 0.15;
-
-    // Bilinear upsample from (mw x mh) to (w x h)
-    const fg = new Float32Array(w * h);
-    const xRatio = (mw - 1) / Math.max(1, w - 1);
-    const yRatio = (mh - 1) / Math.max(1, h - 1);
-    for (let y = 0; y < h; y++) {
-      const gy = y * yRatio;
-      const y0 = gy | 0;
-      const y1 = Math.min(mh - 1, y0 + 1);
-      const wy = gy - y0;
-      const row0 = y0 * mw, row1 = y1 * mw;
-      const dstRow = y * w;
-      for (let x = 0; x < w; x++) {
-        const gx = x * xRatio;
-        const x0 = gx | 0;
-        const x1 = Math.min(mw - 1, x0 + 1);
-        const wx = gx - x0;
-        const v00 = rawArr[row0 + x0], v10 = rawArr[row0 + x1];
-        const v01 = rawArr[row1 + x0], v11 = rawArr[row1 + x1];
-        const val = (v00 * (1 - wx) + v10 * wx) * (1 - wy) + (v01 * (1 - wx) + v11 * wx) * wy;
-        fg[dstRow + x] = invert ? 1 - val : val;
+/**
+ * Tỉ lệ điểm ảnh ở vùng áo đã bị đổi màu sau khi thay nền (lấy vùng tệ nhất): so sánh ảnh trước và sau.
+ * Trên BLEED_WARN nghĩa là áo/người có thể đã bị nhuộm màu nền (áo trùng màu tường).
+ * @param {Uint8ClampedArray} before RGBA trước khi thay nền
+ * @param {Uint8ClampedArray} after RGBA sau khi thay nền
+ */
+export function subjectBleed(before, after, w, h) {
+  if (!w || !h || !before || !after || before.length !== after.length) return 0;
+  const step = Math.max(1, Math.round(Math.min(w, h) / 120));
+  let worst = 0;
+  for (const { x0, x1, y0, y1 } of SUBJECT_BOXES) {
+    let changed = 0, total = 0;
+    for (let y = Math.floor(h * y0); y < Math.min(h, Math.ceil(h * y1)); y += step) {
+      for (let x = Math.floor(w * x0); x < Math.min(w, Math.ceil(w * x1)); x += step) {
+        const i = (y * w + x) * 4;
+        total++;
+        const diff = (Math.abs(before[i] - after[i]) + Math.abs(before[i + 1] - after[i + 1]) + Math.abs(before[i + 2] - after[i + 2])) / 3;
+        if (diff > 24 || Math.abs(before[i + 3] - after[i + 3]) > 60) changed++;
       }
     }
-
-    // Joint Bilateral Edge Filter: snaps coarse neural boundary to full-res hair strands & clothes edges
-    const refined = new Float32Array(fg);
-    const radius = 3;
-    const invColorSigmaSq = 1 / (2 * 26 * 26);
-    for (let y = radius; y < h - radius; y++) {
-      const row = y * w;
-      for (let x = radius; x < w - radius; x++) {
-        const p = row + x;
-        const cProb = fg[p];
-        // Only refine pixels near the transition boundary
-        if (cProb <= 0.03 || cProb >= 0.97) continue;
-        const idx = p * 4;
-        const cr = d[idx], cg = d[idx + 1], cb = d[idx + 2];
-        let wSum = 0, pSum = 0;
-        for (let dy = -radius; dy <= radius; dy += 1) {
-          const nRow = (y + dy) * w;
-          for (let dx = -radius; dx <= radius; dx += 1) {
-            const np = nRow + x + dx;
-            const nIdx = np * 4;
-            const dr = cr - d[nIdx], dg = cg - d[nIdx + 1], db = cb - d[nIdx + 2];
-            const cDistSq = (dr * dr + dg * dg + db * db) * 0.333;
-            const weight = Math.exp(-cDistSq * invColorSigmaSq);
-            wSum += weight;
-            pSum += fg[np] * weight;
-          }
-        }
-        if (wSum > 0) refined[p] = pSum / wSum;
-      }
-    }
-    return refined;
-  } catch {
-    return null;
+    if (total) worst = Math.max(worst, changed / total);
   }
+  return worst;
 }
 
-// Smart AI + Edge-Matting Portrait Background Replacement
-export function replaceBackgroundCanvas(sourceCanvas, bgHex, tolerance = 38, feather = 2, brushStrokes = null, cachedAiFg = null) {
+/** Thay nền trên canvas và trả về tỉ lệ vùng áo bị đổi màu (xem subjectBleed). */
+export function replaceBackgroundWithCheck(canvas, bgHex, tolerance = 38, feather = 2, brushStrokes = null) {
+  const w = canvas.width, h = canvas.height;
+  if (!w || !h || !bgHex) return 0;
+  const before = canvas.getContext('2d').getImageData(0, 0, w, h).data.slice();
+  replaceBackgroundCanvas(canvas, bgHex, tolerance, feather, brushStrokes);
+  return subjectBleed(before, canvas.getContext('2d').getImageData(0, 0, w, h).data, w, h);
+}
+
+export const BLEED_WARN = 0.1;
+
+// Thay nền theo màu: loang từ mép ảnh + cọ chỉnh tay + làm mềm viền.
+export function replaceBackgroundCanvas(sourceCanvas, bgHex, tolerance = 38, feather = 2, brushStrokes = null) {
   const w = sourceCanvas.width, h = sourceCanvas.height;
   if (!w || !h || !bgHex) return null;
   const ctx = sourceCanvas.getContext('2d');
@@ -275,34 +185,9 @@ export function replaceBackgroundCanvas(sourceCanvas, bgHex, tolerance = 38, fea
     return null;
   }
 
-  // 2. Primary Engine: MediaPipe AI Portrait Segmentation + Joint Bilateral Edge Matting
-  const aiFg = (cachedAiFg && cachedAiFg.length === w * h) ? cachedAiFg : computeAiForegroundMask(sourceCanvas, d, w, h);
+  // 2. Loang từ mép ảnh (theo màu) có bảo vệ vùng mặt và thân người ở giữa khung
   let bgMask = null; // 1 = background, 0 = foreground person
-
-  if (aiFg) {
-    bgMask = new Float32Array(w * h);
-    // Map tolerance (10..85, default 38) to foreground probability cutoff (0.28..0.75)
-    const cutoff = 0.22 + (tolerance / 100) * 0.56;
-    const halfBand = Math.max(0.04, 0.04 + feather * 0.055);
-    const lo = Math.max(0.02, cutoff - halfBand);
-    const hi = Math.min(0.98, cutoff + halfBand);
-    const span = Math.max(0.01, hi - lo);
-
-    for (let p = 0; p < w * h; p++) {
-      const fp = aiFg[p];
-      if (fp <= lo) {
-        bgMask[p] = 1;
-      } else if (fp >= hi) {
-        bgMask[p] = 0;
-      } else {
-        // Smooth Hermite S-curve transition for natural hair & shoulder edges
-        const t = (fp - lo) / span;
-        const fgAlpha = t * t * (3 - 2 * t);
-        bgMask[p] = 1 - fgAlpha;
-      }
-    }
-  } else {
-    // 3. Fallback Engine (when AI model is still downloading or offline): Multi-seed border flood-fill with portrait protection
+  {
     const rawSamples = [];
     for (let k = 0; k <= 12; k++) {
       const sx = Math.min(w - 2, Math.max(1, Math.round((w - 3) * (k / 12))));
@@ -385,7 +270,9 @@ export function replaceBackgroundCanvas(sourceCanvas, bgHex, tolerance = 38, fea
         }
       };
       for (let x = 0; x < w; x++) tryPush(x, 0, -1);
-      for (let y = 1; y < Math.floor(h * 0.86); y++) { tryPush(0, y, -1); tryPush(w - 1, y, -1); }
+      // Chỉ gieo ở hai mép bên phần trên ảnh: dưới ~55% chiều cao, mép ảnh thường là vai/áo chạm khung.
+      // Nền ở phía dưới vẫn được loang tới từ phía trên nếu liền mạch.
+      for (let y = 1; y < Math.floor(h * 0.55); y++) { tryPush(0, y, -1); tryPush(w - 1, y, -1); }
       while (qHead < qTail) {
         const pos = queue[qHead++];
         const idx = pos * 4;
@@ -490,7 +377,7 @@ export function replaceBackgroundCanvas(sourceCanvas, bgHex, tolerance = 38, fea
     }
   }
   ctx.putImageData(imgData, 0, 0);
-  return aiFg;
+  return null;
 }
 
 // Draws the edited image into a canvas of width W.
@@ -518,21 +405,10 @@ export function paint(cv, img, s, W) {
   ctx.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
   ctx.restore();
 
+  cv._bleed = 0;
   if (s.bgMode && s.bgMode !== 'none' && s.bgColor) {
-    const geomKey = `${targetW}x${targetH}:${s.zoom.toFixed(3)}:${s.panX.toFixed(4)}:${s.panY.toFixed(4)}:${s.rot}:${s.flip ? 1 : 0}`;
-    const cachedFg = cv._aiCacheKey === geomKey ? cv._aiCacheFg : null;
-    const computedFg = replaceBackgroundCanvas(
-      cv,
-      s.bgColor,
-      Number(s.bgTolerance) || 38,
-      Number(s.bgFeather) ?? 2,
-      s.brushStrokes,
-      cachedFg
-    );
-    if (computedFg) {
-      cv._aiCacheKey = geomKey;
-      cv._aiCacheFg = computedFg;
-    }
+    // _bleed: tỉ lệ vùng áo bị đổi màu, để trình sửa cảnh báo khi áo trùng màu tường.
+    cv._bleed = replaceBackgroundWithCheck(cv, s.bgColor, Number(s.bgTolerance) || 38, Number(s.bgFeather) ?? 2, s.brushStrokes);
   }
 
   if (s.adj.vignette) {
@@ -574,51 +450,101 @@ export function loadImage(src) {
   });
 }
 
+// Số byte thật của file mà data URL base64 mã hoá (trừ ký tự đệm '=').
 export const dataUrlBytes = (dataUrl) => {
   const base64 = String(dataUrl || '').split(',')[1] || '';
-  return Math.round((base64.length * 3) / 4);
+  const pad = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - pad);
 };
+
+// Định dạng thật của data URL (Safari trả PNG khi không mã hoá được WebP).
+export const dataUrlMime = (dataUrl) => (/^data:([^;,]+)/.exec(String(dataUrl || '')) || [])[1] || 'image/png';
+export const extOfMime = (mime) => (mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg');
 
 export const formatKb = (bytes) => (bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(2)} MB`);
 
-// Encodes canvas to fit within targetKb (if > 0) by binary-searching quality, or uses state.quality
-export function encodeCanvasToTarget(cv, s) {
-  const fmt = (s.radius || s.bgColor === 'transparent' || s.bgMode === 'transparent') ? 'image/png' : (s.format || 'image/jpeg');
-  const baseQ = Math.min(0.98, Math.max(0.1, (Number(s.quality) || 88) / 100));
-  const maxBytes = (Number(s.targetKb) || 0) * 1024;
-  if (!maxBytes || fmt === 'image/png') {
-    const url = cv.toDataURL(fmt, baseQ);
-    return { dataUrl: url, bytes: dataUrlBytes(url), width: cv.width, height: cv.height };
-  }
-  let lo = 0.12, hi = baseQ, best = cv.toDataURL(fmt, baseQ);
-  if (dataUrlBytes(best) <= maxBytes) {
-    return { dataUrl: best, bytes: dataUrlBytes(best), width: cv.width, height: cv.height };
-  }
-  for (let step = 0; step < 6; step++) {
+// "≤ 100 KB" được hiểu chặt nhất: ≤ 100 × 1000 byte, nên file đạt cả khi cổng nộp tính 1 KB = 1000 hay 1024 byte.
+export const targetBytesOf = (targetKb) => Math.max(0, Number(targetKb) || 0) * 1000;
+
+const newCanvas = (w, h) => {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+};
+
+// Chất lượng cao nhất trong [lo, hi] mà file vẫn ≤ maxBytes (tìm nhị phân). fits=false nếu ngay cả lo cũng vượt.
+function fitQuality(c, fmt, lo, hi, maxBytes) {
+  const atLo = c.toDataURL(fmt, lo);
+  if (dataUrlBytes(atLo) > maxBytes) return { fits: false, url: atLo };
+  let best = atLo;
+  for (let step = 0; step < 7; step++) {
     const mid = (lo + hi) / 2;
-    const candidate = cv.toDataURL(fmt, mid);
-    if (dataUrlBytes(candidate) <= maxBytes) {
-      best = candidate;
-      lo = mid;
-    } else {
-      hi = mid;
+    const cand = c.toDataURL(fmt, mid);
+    if (dataUrlBytes(cand) <= maxBytes) { best = cand; lo = mid; } else hi = mid;
+  }
+  return { fits: true, url: best };
+}
+
+/**
+ * Mã hoá canvas, ép dưới s.targetKb nếu có.
+ * - Hạ chất lượng trước (tìm nhị phân). keepSize (ảnh thẻ đúng cỡ px) thì KHÔNG bao giờ đổi kích thước điểm ảnh.
+ * - PNG không nén theo chất lượng được: tự chuyển sang JPEG (nền trắng) trừ khi cần nền trong suốt.
+ * - Không ép được thì trả overTarget: true để giao diện báo "Chưa đạt".
+ * @param {{ createCanvas?: (w:number,h:number)=>any }} [opts] chỉ để kiểm thử
+ * @returns {{ dataUrl:string, bytes:number, width:number, height:number, format:string, targetBytes:number, overTarget:boolean, resized:boolean, formatChanged:boolean }}
+ */
+export function encodeCanvasToTarget(cv, s, opts = {}) {
+  const mk = opts.createCanvas || newCanvas;
+  const needsAlpha = s.bgColor === 'transparent' || s.bgMode === 'transparent';
+  let fmt = (s.radius || needsAlpha) ? 'image/png' : (s.format || 'image/jpeg');
+  const baseQ = Math.min(0.98, Math.max(0.1, (Number(s.quality) || 88) / 100));
+  const maxBytes = targetBytesOf(s.targetKb);
+  const keepSize = s.keepSize ?? (!!s.ratio && s.ratio !== 'orig');
+  let src = cv, formatChanged = false;
+  const out = (url, c, resized = false) => {
+    const bytes = dataUrlBytes(url);
+    return { dataUrl: url, bytes, width: c.width, height: c.height, format: dataUrlMime(url), targetBytes: maxBytes, overTarget: maxBytes > 0 && bytes > maxBytes, resized, formatChanged };
+  };
+
+  const first = cv.toDataURL(fmt, baseQ);
+  if (!maxBytes || dataUrlBytes(first) <= maxBytes) return out(first, cv);
+
+  if (dataUrlMime(first) === 'image/png') {
+    if (!needsAlpha) {
+      // Bo góc/PNG: phủ nền trắng rồi nén JPEG để ép được dung lượng.
+      const flat = mk(cv.width, cv.height);
+      const fctx = flat.getContext('2d');
+      fctx.fillStyle = '#ffffff';
+      fctx.fillRect(0, 0, flat.width, flat.height);
+      fctx.drawImage(cv, 0, 0);
+      src = flat;
+      fmt = 'image/jpeg';
+      formatChanged = true;
+    } else if (keepSize) {
+      return out(first, cv);
     }
   }
-  // If still slightly above maxBytes at lowest quality, scale down canvas slightly to guarantee target KB
-  if (dataUrlBytes(best) > maxBytes) {
-    const shrinkFactor = Math.max(0.45, Math.sqrt(maxBytes / dataUrlBytes(best)) * 0.92);
-    const small = document.createElement('canvas');
-    small.width = Math.max(120, Math.round(cv.width * shrinkFactor));
-    small.height = Math.max(120, Math.round(cv.height * shrinkFactor));
-    small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height);
-    best = small.toDataURL(fmt, 0.72);
-    return { dataUrl: best, bytes: dataUrlBytes(best), width: small.width, height: small.height };
+
+  let r = fitQuality(src, fmt, keepSize ? 0.05 : 0.4, baseQ, maxBytes);
+  if (r.fits || keepSize) return out(r.url, src);
+
+  // Ảnh không cố định cỡ: thu nhỏ dần (giữ tỉ lệ) tới khi đạt, chất lượng không dưới 0,4.
+  let c = src, scale = 1;
+  for (let i = 0; i < 30; i++) {
+    const k = Math.sqrt(maxBytes / Math.max(1, dataUrlBytes(r.url))) * 0.95;
+    scale *= Math.min(0.9, Math.max(0.5, k));
+    const w = Math.max(16, Math.round(src.width * scale));
+    const h = Math.max(16, Math.round(src.height * scale));
+    c = mk(w, h);
+    c.getContext('2d').drawImage(src, 0, 0, w, h);
+    r = fitQuality(c, fmt, 0.4, baseQ, maxBytes);
+    if (r.fits || (w <= 16 && h <= 16)) break;
   }
-  return { dataUrl: best, bytes: dataUrlBytes(best), width: cv.width, height: cv.height };
+  return out(r.url, c, true);
 }
 
 export async function renderEdited(src, state, W = 1200) {
-  await ensureAiSegmenter();
   const img = await loadImage(src);
   const s = { ...defaultState(), ...state };
   const cv = document.createElement('canvas');
@@ -661,7 +587,6 @@ export function openImageEditor(src, prev, lang = 'vi') {
     st.textContent = css;
     document.head.appendChild(st);
   }
-  ensureAiSegmenter();
   return loadImage(src).then((img) => new Promise((resolve) => {
     if (!s.outWidth) s.outWidth = Math.min(1200, Math.max(img.width, img.height));
     const bg = document.createElement('div');
@@ -671,7 +596,6 @@ export function openImageEditor(src, prev, lang = 'vi') {
 <div class="ie-stage">
   <div class="ie-meta">
     <span class="ie-pill" data-meta-info>📏 -- × -- px · 💾 -- KB</span>
-    <span class="ie-pill" data-ai-badge style="background:#312e81">✨ ${isAiSegmenterReady() ? L('AI Tách Nền Chân Dung', 'AI Portrait Segmenter') : L('⏳ Đang khởi tạo AI tách nền...', '⏳ Loading AI Segmenter...')}</span>
     <button type="button" class="ie-pill" data-act="dl-direct" style="cursor:pointer;background:#059669">⬇ ${L('Tải ảnh này', 'Download image')}</button>
   </div>
   <canvas data-cv></canvas>
@@ -679,7 +603,8 @@ export function openImageEditor(src, prev, lang = 'vi') {
 </div>
 <div class="ie-side">
   <div class="ie-box" style="background:#eff6ff;border-color:#bfdbfe">
-    <h4 style="color:#1e40af">🪪 ${L('1. Phông nền Ảnh thẻ (AI Tách Nền)', '1. ID Photo Background (AI Cutout)')}</h4>
+    <h4 style="color:#1e40af">🪪 ${L('1. Phông nền Ảnh thẻ (tách theo màu tường)', '1. ID Photo Background (colour-based)')}</h4>
+    <p style="margin:0 0 6px;font-size:11.5px;line-height:1.45;color:#334155">${L('Công cụ lấy màu ở mép trên và hai bên ảnh làm màu tường rồi thay bằng màu bạn chọn. Chụp trên tường trơn, khác màu áo sẽ đẹp nhất; áo hoặc tóc trùng màu tường thì dùng cọ "Giữ người" để tô lại.', 'The tool takes the colour at the top and side edges as the wall and replaces it. A plain wall that differs from your clothes works best; if clothes or hair match the wall, paint them back with the "Keep body" brush.')}</p>
     <div class="ie-row">
       ${BG_PRESETS.map((b) => `<button type="button" class="ie-b" data-bgmode="${b.key}" data-bgcolor="${b.color}" style="display:inline-flex;align-items:center;gap:5px">${b.color && b.color !== 'transparent' ? `<span style="width:12px;height:12px;border-radius:50%;background:${b.color};border:1px solid #94a3b8;display:inline-block"></span>` : ''}${vi ? b.vi : b.en}</button>`).join('')}
       <label class="ie-b" style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px" title="${L('Màu nền tùy chọn', 'Custom background color')}">🎨 <input type="color" data-bgcustom value="${s.bgColor && s.bgColor !== 'transparent' ? s.bgColor : '#1d70b8'}" style="width:20px;height:20px;border:0;padding:0;background:none;cursor:pointer"></label>
@@ -695,6 +620,7 @@ export function openImageEditor(src, prev, lang = 'vi') {
           <button type="button" class="ie-b" data-brush="keep">🖌 ${L('Giữ người', 'Keep body')}</button>
           <button type="button" class="ie-b" data-act="clearbrush" title="${L('Xóa các nét cọ vẽ tay', 'Clear brush strokes')}">↺</button>
         </div>
+        <div data-bleed-warn style="display:none;margin-top:6px;padding:6px 8px;border-radius:8px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-size:11.5px;line-height:1.45">⚠ ${L('Phần áo ở giữa-dưới ảnh cũng bị đổi màu, có thể vì áo gần trùng màu tường. Đã bật cọ "Giữ người": tô lên vùng áo để lấy lại màu gốc, hoặc giảm "Độ nhạy viền".', 'The clothing area also changed colour, probably because it is close to the wall colour. The "Keep body" brush is on: paint over the clothes to restore them, or lower "Edge trim".')}</div>
       </div>
     </div>
   </div>
@@ -747,21 +673,22 @@ export function openImageEditor(src, prev, lang = 'vi') {
     document.body.appendChild(bg);
     const cv = bg.querySelector('[data-cv]');
     const metaInfo = bg.querySelector('[data-meta-info]');
-    const aiBadge = bg.querySelector('[data-ai-badge]');
+    const bleedWarn = bg.querySelector('[data-bleed-warn]');
     const stageHint = bg.querySelector('[data-stage-hint]');
     const outWInput = bg.querySelector('[data-outw]');
     const outHInput = bg.querySelector('[data-outh]');
     let active = -1;
+    let autoKeepDone = false;
+    let exactTimer = 0;
 
-    const unsubAi = onAiSegmenterReady((ok) => {
-      if (aiBadge) {
-        aiBadge.textContent = ok
-          ? `✨ ${L('AI Tách Nền Chân Dung', 'AI Portrait Segmenter')}`
-          : `⚡ ${L('Tách Nền Thông Minh', 'Smart Segmenter')}`;
-      }
-      cv._aiCacheKey = '';
-      preview();
-    });
+    const sizeNote = (res) => {
+      const kbLabel = Math.round(res.targetBytes / 1000);
+      const target = res.targetBytes
+        ? (res.overTarget ? ` · ⚠ ${L(`chưa đạt ≤ ${kbLabel} KB`, `over ${kbLabel} KB`)}` : ` · ✓ ≤ ${kbLabel} KB`)
+        : '';
+      const fmtNote = res.formatChanged ? ` · ${L('đã chuyển JPEG', 'saved as JPEG')}` : '';
+      return `📐 ${res.width} × ${res.height} px · 💾 ${formatKb(res.bytes)}${target}${fmtNote}`;
+    };
 
     const buildFinalResult = () => {
       const out = document.createElement('canvas');
@@ -779,10 +706,17 @@ export function openImageEditor(src, prev, lang = 'vi') {
       const exportW = Math.min(4000, Math.max(100, Number(s.outWidth) || 800));
       const exportH = Math.round(exportW / r);
       outHInput.value = String(exportH);
-      const est = encodeCanvasToTarget(cv, s);
-      const scaleArea = (exportW * exportH) / Math.max(1, cv.width * cv.height);
-      const estBytes = s.targetKb ? Math.min(s.targetKb * 1024, Math.round(est.bytes * Math.min(2.2, Math.max(0.7, scaleArea * 0.85)))) : Math.round(est.bytes * Math.min(2.4, Math.max(0.75, scaleArea * 0.85)));
-      metaInfo.textContent = `📐 ${exportW} × ${exportH} px · 💾 ~${formatKb(estBytes)}`;
+      metaInfo.textContent = `📐 ${exportW} × ${exportH} px · 💾 ${L('đang tính…', 'measuring…')}`;
+      // Dung lượng thật: mã hoá bản xuất cỡ đầy đủ khi người dùng dừng chỉnh.
+      clearTimeout(exactTimer);
+      exactTimer = setTimeout(() => { try { metaInfo.textContent = sizeNote(buildFinalResult()); } catch { /* canvas lỗi */ } }, 450);
+      const bleed = s.bgMode !== 'none' && cv._bleed > BLEED_WARN;
+      if (bleedWarn) bleedWarn.style.display = bleed ? '' : 'none';
+      if (bleed && !autoKeepDone && (s.brushMode || 'pan') === 'pan') {
+        autoKeepDone = true;
+        s.brushMode = 'keep';
+        sync();
+      }
     };
 
     const sync = () => {
@@ -834,7 +768,7 @@ export function openImageEditor(src, prev, lang = 'vi') {
     });
 
     const close = (val) => {
-      unsubAi();
+      clearTimeout(exactTimer);
       removeEventListener('resize', preview);
       removeEventListener('keydown', onKey);
       bg.remove();
@@ -858,6 +792,7 @@ export function openImageEditor(src, prev, lang = 'vi') {
         s.bgMode = t.dataset.bgmode;
         if (t.dataset.bgcolor) s.bgColor = t.dataset.bgcolor;
         if (s.bgMode === 'none') s.brushMode = 'pan';
+        autoKeepDone = false;
         return sync();
       }
       if (t.dataset.brush) {
@@ -892,14 +827,15 @@ export function openImageEditor(src, prev, lang = 'vi') {
         case 'addtext': s.texts.push({ text: L('Chú thích', 'Caption'), x: 0.5, y: 0.88, size: 7, color: '#ffffff', font: 'Be Vietnam Pro', bold: true, shadow: true, bg: '' }); active = s.texts.length - 1; drawTexts(); break;
         case 'dl-direct': {
           const res = buildFinalResult();
-          const ext = s.radius || s.bgColor === 'transparent' || s.format === 'image/png' ? 'png' : s.format === 'image/webp' ? 'webp' : 'jpg';
+          const ext = extOfMime(res.format);
+          metaInfo.textContent = sizeNote(res);
           fetch(res.dataUrl).then((r) => r.blob()).then((blob) => downloadBlob(`anh-the-${res.width}x${res.height}.${ext}`, blob));
           return;
         }
         case 'cancel': return close(null);
         case 'ok': {
           const res = buildFinalResult();
-          return close({ dataUrl: res.dataUrl, bytes: res.bytes, width: res.width, height: res.height, state: s });
+          return close({ dataUrl: res.dataUrl, bytes: res.bytes, width: res.width, height: res.height, format: res.format, targetBytes: res.targetBytes, overTarget: res.overTarget, formatChanged: res.formatChanged, state: s });
         }
         default: return;
       }

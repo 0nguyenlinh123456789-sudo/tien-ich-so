@@ -154,7 +154,9 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         <button type="button" class="btn-ghost py-2 text-sm" data-action="html">⬇ Word (.doc)</button>
         <button type="button" class="btn-ghost py-2 text-sm" data-action="reset">↺ {vi ? 'Dữ liệu mẫu' : 'Reset sample'}</button>
       </div>
-      <div data-cv-studio-bar class="mb-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-blue-400/60 bg-slate-900 px-3 py-2 text-[11px] font-bold text-slate-100 shadow-lg">
+      <details data-cv-studio-wrap class="mb-2.5 rounded-xl border border-slate-200 bg-white">
+      <summary class="cursor-pointer select-none px-3 py-2 text-xs font-bold text-slate-700">🛠 {vi ? 'Chỉnh tay trên bản xem trước (nâng cao)' : 'Edit directly on the preview (advanced)'}</summary>
+      <div data-cv-studio-bar class="flex flex-wrap items-center gap-1.5 rounded-b-xl border-t border-blue-400/60 bg-slate-900 px-3 py-2 text-[11px] font-bold text-slate-100">
         <span data-cvs-tag class="rounded bg-blue-600 px-2 py-1 text-[10.5px] font-extrabold text-white">✎ {vi ? 'Chạm vào Vector / Khung vuông / Chữ trên CV để sửa' : 'Click any Vector / Box / Text on CV to edit'}</span>
         <button type="button" data-cvs-parent class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600" title={vi ? 'Chọn khung cha bao ngoài' : 'Select parent box'}>↑ {vi ? 'Khung cha' : 'Parent'}</button>
         <button type="button" data-cvs-vec class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600" title={vi ? 'Chọn Vector SVG' : 'Select SVG Vector'}>✦ Vector</button>
@@ -181,21 +183,27 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
           <option value="hex">⬡ {vi ? 'Vector Lục Giác' : 'Hexagon Vector'}</option>
           <option value="seal">🉐 {vi ? 'Vector Ấn Triện' : 'Seal Vector'}</option>
         </select>
-        <input type="search" data-cvs-oss-q placeholder={vi ? '🔍 Tìm 200k+ Vector mở...' : '🔍 Search 200k+ OSS Vectors...'} class="w-36 rounded border border-slate-700 bg-slate-800 px-2 py-1 text-[11px] text-white placeholder-slate-400" />
-        <button type="button" data-cvs-oss-btn class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600">🌐 {vi ? 'Tìm Vector' : 'Find Vector'}</button>
         <button type="button" data-cvs-qr class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600">🔳 {vi ? 'Chèn QR' : 'Add QR'}</button>
         <button type="button" data-cvs-add-box class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600">＋ {vi ? 'Khung vuông' : 'Add Box'}</button>
         <button type="button" data-cvs-dup class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600">⧉ {vi ? 'Nhân bản' : 'Duplicate'}</button>
         <button type="button" data-cvs-del class="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-rose-300 hover:bg-rose-600 hover:text-white">🗑 {vi ? 'Xóa' : 'Delete'}</button>
         <button type="button" data-cvs-undo class="rounded border border-slate-700 bg-slate-800 px-2 py-1 hover:bg-blue-600">↩ {vi ? 'Hoàn tác' : 'Undo'}</button>
-        <div data-cvs-oss-tray class="hidden w-full flex-wrap items-center gap-1.5 border-t border-slate-700 pt-1.5"></div>
+        <p class="w-full text-[10.5px] font-medium text-slate-300">{vi ? 'Chỉnh tay chỉ nằm trên bản xem trước: khi đã chỉnh tay, sửa ô nhập liệu bên trái sẽ chưa áp vào cho tới khi bạn bấm "Áp dụng".' : 'Direct edits live only on the preview: once you edit here, form changes wait until you press "Apply".'}</p>
+      </div>
+      </details>
+      <div data-cv-edit-banner class="mb-2.5 hidden rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+        <p class="font-semibold">✎ {vi ? 'Bản xem trước đang giữ các chỉnh tay của bạn, nên nội dung mới trong ô nhập liệu chưa được áp vào.' : 'The preview keeps your direct edits, so new form content has not been applied yet.'}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button type="button" data-cv-apply-form class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700">{vi ? 'Áp dụng ô nhập liệu (bỏ chỉnh tay)' : 'Apply form (drop direct edits)'}</button>
+          <button type="button" data-cv-keep-edits class="rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100">{vi ? 'Giữ chỉnh tay' : 'Keep direct edits'}</button>
+        </div>
       </div>
       <div data-doc-frame class="overflow-hidden rounded-xl bg-slate-200/60 p-3 ring-1 ring-slate-200">
         <div data-doc-scaler style="transform-origin:top left">
           <div class="print-area bg-white shadow-xl" style="width:794px;min-height:1123px;box-sizing:border-box" data-doc-preview></div>
         </div>
       </div>
-      <p class="mt-2 text-xs text-slate-500">{vi ? 'Mẹo in PDF đẹp: chọn khổ A4, lề "Không có" (None) và bật "Đồ họa nền" (Background graphics).' : 'PDF tip: select A4 size, margins "None", and enable "Background graphics".'}</p>
+      <p class="mt-2 text-xs text-slate-500"><b data-doc-pages class="text-slate-700"></b> {vi ? 'Mẹo in PDF đẹp: chọn khổ A4, lề "Không có" (None) và bật "Đồ họa nền" (Background graphics).' : 'PDF tip: select A4 size, margins "None", and enable "Background graphics".'}</p>
     </div>
   </div>
 
@@ -207,10 +215,19 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
 <style is:global>
   @media print {
     @page { size: A4; margin: 0; }
-    [data-doc-scaler] { transform: none !important; height: auto !important; }
-    [data-doc-preview] { box-shadow: none !important; }
+    /* Chỉ in bản CV/hợp đồng: phần tử ẩn bằng visibility vẫn chiếm chỗ và đẻ ra trang trắng, nên bỏ hẳn
+       (display:none) mọi thứ không chứa và không nằm trong [data-doc-preview]. */
+    body:has([data-doc-preview]) *:not([data-doc-preview]):not([data-doc-preview] *):not(:has([data-doc-preview])) { display: none !important; }
+    body:has([data-doc-preview]) *:has([data-doc-preview]) {
+      display: block !important; position: static !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+      box-shadow: none !important; transform: none !important; overflow: visible !important; background: none !important;
+      width: auto !important; max-width: none !important; min-height: 0 !important; height: auto !important;
+    }
+    body:has([data-doc-preview]) { margin: 0 !important; padding: 0 !important; min-height: 0 !important; background: #fff !important; }
+    [data-doc-preview].print-area { position: static !important; width: 210mm !important; min-height: 0 !important; box-shadow: none !important; }
+    /* Mẫu CV đặt min-height:1123px (> 297mm ≈ 1122,5px) → tràn sang trang 2 trắng. */
+    [data-doc-preview] > [style*="min-height:1123px"] { min-height: 296.5mm !important; }
     [data-doc-preview], [data-doc-preview] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    [data-cv-studio-bar] { display: none !important; }
     [data-cv-sel], [data-cv-hover] { outline: 0 !important; box-shadow: none !important; }
   }
   [data-cv-sel="1"] { outline: 2px solid #2563eb !important; outline-offset: 2px !important; }
@@ -222,7 +239,8 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
   import { resolveCvId } from '../../lib/cv-templates.js';
   import { downloadBlob, escapeHtml } from '../../lib/format.js';
   import { safeImageSrc } from '../../lib/safe-url.js';
-  import { openImageEditor, loadImage, replaceBackgroundCanvas, ensureAiSegmenter, dataUrlBytes, formatKb } from '../../lib/image-editor.js';
+  import { openImageEditor, loadImage, replaceBackgroundWithCheck, BLEED_WARN, dataUrlBytes, formatKb } from '../../lib/image-editor.js';
+  import qrcode from 'qrcode-generator';
   import { gate } from '../../scripts/download-gate.js';
 
   const A4 = 794;
@@ -350,10 +368,14 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       else { b.classList.toggle('!border-brand-600', on); b.classList.toggle('ring-2', on); b.classList.toggle('ring-brand-100', on); }
     });
 
+    const pagesEl = root.querySelector<HTMLElement>('[data-doc-pages]');
     const fit = () => {
       const s = Math.min(1, (frame.clientWidth - 24) / A4);
       scaler.style.transform = `scale(${s})`;
       scaler.style.height = preview.offsetHeight * s + 'px';
+      // Số trang A4 khi in (1 trang A4 ≈ 1122,5 px ở 96 dpi).
+      const pages = Math.max(1, Math.ceil((preview.offsetHeight - 2) / 1122.5));
+      if (pagesEl) pagesEl.textContent = vi ? `Bản in: ${pages} trang A4.` : `Print: ${pages} A4 page${pages > 1 ? 's' : ''}.`;
     };
 
     const values = (): Record<string, string> => {
@@ -373,13 +395,35 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       return v;
     };
 
+    // Chỉnh tay trên bản xem trước (thanh công cụ, gõ trực tiếp) chỉ nằm trong DOM. Khi đã có chỉnh tay, sửa ô
+    // nhập liệu không tự vẽ lại (sẽ xoá chỉnh tay) mà hiện thông báo để người dùng tự chọn.
+    let manualEdits = false;
+    let pendingForm = false;
+    let onRendered = () => {};
+    const editBanner = q('[data-cv-edit-banner]');
+    const persistValues = () => { try { localStorage.setItem(storeKey(current()), JSON.stringify(values())); } catch { /* quota */ } };
+    const markManual = () => { manualEdits = true; };
+    const okToDiscard = () => !manualEdits || window.confirm(vi
+      ? 'Thao tác này vẽ lại bản xem trước và bỏ các chỉnh tay (màu, khung, vector, chữ gõ trực tiếp). Tiếp tục?'
+      : 'This redraws the preview and drops your direct edits (colours, boxes, vectors, typed text). Continue?');
+
     const render = () => {
       const tp = current();
       const v = values();
       preview.innerHTML = tp.render(v);
       preview.style.padding = tp.fullBleed ? '0' : '56px 64px';
+      manualEdits = false;
+      pendingForm = false;
+      editBanner.classList.add('hidden');
+      onRendered();
       fit();
       try { localStorage.setItem(storeKey(tp), JSON.stringify(v)); } catch { /* quota */ }
+    };
+    const requestRender = () => {
+      if (!manualEdits) return render();
+      pendingForm = true;
+      persistValues();
+      editBanner.classList.remove('hidden');
     };
 
     async function refreshPhotoMeta(srcUrl: string) {
@@ -481,6 +525,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     };
 
     const pick = (id: string, scroll = false) => {
+      if (id !== currentId && !okToDiscard()) return;
       const prev = current();
       currentId = id;
       history.replaceState(null, '', location.pathname + '?template=' + id);
@@ -519,18 +564,17 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       }
       if (target.closest('[data-color-auto]')) {
         const input = fieldsEl.querySelector<HTMLInputElement>('input[type="color"]')!;
-        input.dataset.touched = ''; input.value = current().accent; return render();
+        input.dataset.touched = ''; input.value = current().accent; return requestRender();
       }
       const shapeBtn = target.closest<HTMLElement>('[data-photoshape]');
       if (shapeBtn) {
         photoShape = shapeBtn.dataset.photoshape!;
         updatePhotoPreview();
-        return render();
+        return requestRender();
       }
       const qbg = target.closest<HTMLElement>('[data-quickbg]');
       if (qbg && (photoOrig || photo)) {
         try {
-          await ensureAiSegmenter();
           const im = await loadImage(photoOrig || photo);
           const cv = document.createElement('canvas');
           const ratio = photoShape === '3x4' ? 3 / 4 : 1;
@@ -539,11 +583,12 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
           const ctx = cv.getContext('2d')!;
           const scale = Math.max(cv.width / im.width, cv.height / im.height);
           ctx.drawImage(im, (cv.width - im.width * scale) / 2, (cv.height - im.height * scale) / 2, im.width * scale, im.height * scale);
-          replaceBackgroundCanvas(cv, qbg.dataset.quickbg!, 38, 2);
+          const bleed = replaceBackgroundWithCheck(cv, qbg.dataset.quickbg!, 38, 2);
           photo = cv.toDataURL('image/jpeg', 0.88);
           await refreshPhotoMeta(photo);
+          if (bleed > BLEED_WARN) photoMeta += vi ? ' · ⚠ Áo cũng bị đổi màu (gần trùng màu tường): bấm "Đổi nền… & KB" để tô lại bằng cọ "Giữ người"' : ' · ⚠ Clothes changed colour too: open the editor and use the "Keep body" brush';
           updatePhotoPreview();
-          render();
+          requestRender();
         } catch { /* cross-origin or invalid */ }
         return;
       }
@@ -555,26 +600,30 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         photoEditState = res.state;
         if (res.state?.ratio === '3/4' || res.state?.ratio === '2/3' || res.state?.ratio === '7/9') photoShape = '3x4';
         photoMeta = `${res.width}×${res.height} px · ${formatKb(res.bytes)}`;
+        if (res.targetBytes && res.overTarget) photoMeta += vi ? ` · ⚠ chưa đạt ≤ ${Math.round(res.targetBytes / 1000)} KB` : ` · ⚠ over ${Math.round(res.targetBytes / 1000)} KB`;
         updatePhotoPreview();
-        render();
+        requestRender();
         return;
       }
       if (target.closest('[data-photo-remove]')) {
         photo = ''; photoOrig = ''; photoMeta = ''; photoEditState = null;
-        updatePhotoPreview(); render();
+        updatePhotoPreview(); requestRender();
       }
+      if (target.closest('[data-cv-apply-form]')) return render();
+      if (target.closest('[data-cv-keep-edits]')) editBanner.classList.add('hidden');
     });
+    root.querySelectorAll<HTMLSelectElement>('[data-cv-tune]').forEach((sel) => sel.addEventListener('change', () => requestRender()));
     root.querySelectorAll<HTMLSelectElement>('[data-f]').forEach((s) => s.addEventListener('change', () => {
       (f as any)[s.dataset.f!] = s.value; shown = PAGE; drawGallery();
     }));
     fieldsEl.addEventListener('input', (ev) => {
       const el = ev.target as HTMLInputElement;
       if (el.type === 'color') el.dataset.touched = '1';
-      if (el.type !== 'file') render();
+      if (el.type !== 'file') requestRender();
     });
     fieldsEl.addEventListener('change', async (ev) => {
       const el = ev.target as HTMLInputElement;
-      if (el.tagName === 'SELECT') return render();
+      if (el.tagName === 'SELECT') return requestRender();
       if (!el.matches('[data-photo-input]') || !el.files?.[0]) return;
       try {
         photoOrig = await readPhoto(el.files[0]);
@@ -582,15 +631,23 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         photoEditState = null;
         await refreshPhotoMeta(photo);
         updatePhotoPreview();
-        render();
+        requestRender();
       } catch { /* unreadable image */ }
       el.value = '';
     });
 
+    // Bản xuất không mang thuộc tính chỉnh sửa (contenteditable, khung chọn) của thanh công cụ.
+    const cleanPreviewHtml = () => {
+      const c = preview.cloneNode(true) as HTMLElement;
+      c.querySelectorAll('[contenteditable],[data-cv-sel],[data-cv-hover]').forEach((el) => {
+        el.removeAttribute('contenteditable'); el.removeAttribute('data-cv-sel'); el.removeAttribute('data-cv-hover');
+      });
+      return c.innerHTML;
+    };
     q('[data-action="print"]').addEventListener('click', () => gate(() => window.print()));
-    q('[data-action="reset"]').addEventListener('click', () => buildFields(true));
+    q('[data-action="reset"]').addEventListener('click', () => { if (okToDiscard()) buildFields(true); });
     q('[data-action="html"]').addEventListener('click', () => {
-      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(current().name)}</title></head><body>${preview.innerHTML}</body></html>`;
+      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(current().name)}</title></head><body>${cleanPreviewHtml()}</body></html>`;
       gate(() => downloadBlob(`${current().id}.doc`, new Blob(['﻿' + html], { type: 'application/msword' })));
     });
 
@@ -639,7 +696,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         }
         setVal('certificates', `${totalStars.toLocaleString()}★ Total GitHub Stars across ${user.public_repos || topRepos.length} Repositories\n${(user.followers || 0).toLocaleString()} GitHub Followers (${user.html_url})`);
         if (user.avatar_url) { photo = user.avatar_url; updatePhotoPreview(); }
-        render();
+        requestRender();
         if (cvGhStatus) cvGhStatus.textContent = `✓ @${user.login} (${topRepos.length} repos, ★${totalStars.toLocaleString()})`;
       } catch {
         if (cvGhStatus) cvGhStatus.textContent = vi ? '⚠ Không tìm thấy hoặc vượt giới hạn GitHub API.' : '⚠ GitHub user not found or rate limited.';
@@ -658,7 +715,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       const st = cvDiceStyles[cvDice % cvDiceStyles.length];
       cvDice++;
       photo = `https://api.dicebear.com/9.x/${st}/svg?seed=${encodeURIComponent(nameVal + '-' + cvDice)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
-      updatePhotoPreview(); render();
+      updatePhotoPreview(); requestRender();
     });
     root.querySelectorAll<HTMLElement>('[data-cv-quick]').forEach((b) => b.addEventListener('click', () => {
       const [ly, pal] = (b.dataset.cvQuick || '').split(':');
@@ -678,7 +735,9 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     let cvDragging: any = null;
     const cvUndoStack: string[] = [];
     const cvTagEl = root.querySelector<HTMLElement>('[data-cvs-tag]');
-    const saveCvUndo = () => {
+    // mark=false: chỉ chụp trạng thái để hoàn tác (vd. khi bấm chọn chữ), chưa phải là chỉnh sửa.
+    const saveCvUndo = (mark = true) => {
+      if (mark) markManual();
       if (cvSel) cvSel.removeAttribute('data-cv-sel');
       if (cvHover) cvHover.removeAttribute('data-cv-hover');
       const snap = preview.innerHTML;
@@ -742,9 +801,11 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       const t = getCvTarget(ev.target);
       if (!t) return;
       ev.stopPropagation();
-      saveCvUndo();
+      saveCvUndo(false);
       selectCvEl(t, true);
     });
+    // Gõ chữ trực tiếp vào bản xem trước (contenteditable) là chỉnh tay.
+    preview.addEventListener('input', markManual);
     preview.addEventListener('pointerdown', (ev) => {
       if (!cvDragMode && !ev.altKey) return;
       const t = getCvTarget(ev.target);
@@ -752,12 +813,13 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       ev.preventDefault();
       ev.stopPropagation();
       selectCvEl(t, false);
-      saveCvUndo();
+      saveCvUndo(false);
       const st = getCvTf(cvSel!);
-      cvDragging = { el: cvSel, startX: ev.clientX, startY: ev.clientY, origX: st.tx, origY: st.ty, st };
+      cvDragging = { el: cvSel, startX: ev.clientX, startY: ev.clientY, origX: st.tx, origY: st.ty, st, moved: false };
     });
     window.addEventListener('pointermove', (ev) => {
       if (!cvDragging) return;
+      if (!cvDragging.moved) { cvDragging.moved = true; markManual(); }
       cvDragging.st.tx = Math.round(cvDragging.origX + (ev.clientX - cvDragging.startX));
       cvDragging.st.ty = Math.round(cvDragging.origY + (ev.clientY - cvDragging.startY));
       applyCvTf(cvDragging.el, cvDragging.st);
@@ -860,64 +922,34 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       selectCvEl(svg, false);
       selEl.value = '';
     });
-    const insertCvSvg = (svgMarkup: string) => {
+    const insertCvSvg = (svgMarkup: string, size = 36) => {
       saveCvUndo();
       const wrap = document.createElement('div'); wrap.innerHTML = svgMarkup;
       const svg = (wrap.querySelector('svg') || wrap.firstElementChild) as SVGElement | null;
       if (!svg) return;
       svg.setAttribute('data-cv-vec', '1');
-      if (!svg.getAttribute('width')) svg.setAttribute('width', '36');
-      if (!svg.getAttribute('height')) svg.setAttribute('height', '36');
+      if (!svg.getAttribute('width')) svg.setAttribute('width', String(size));
+      if (!svg.getAttribute('height')) svg.setAttribute('height', String(size));
       (svg as unknown as HTMLElement).style.cssText = 'display:inline-block;vertical-align:middle;cursor:pointer;color:#1d4ed8';
       if (cvSel && isSvgNode(cvSel)) cvSel.replaceWith(svg);
       else if (cvSel) cvSel.insertAdjacentElement('afterbegin', svg);
       else preview.firstElementChild?.insertAdjacentElement('afterbegin', svg);
       selectCvEl(svg, false);
     };
-    const cvOssTray = root.querySelector<HTMLElement>('[data-cvs-oss-tray]');
-    const cvOssQ = root.querySelector<HTMLInputElement>('[data-cvs-oss-q]');
-    const searchCvIconify = async () => {
-      const q = (cvOssQ?.value || '').trim() || 'award';
-      if (!cvOssTray) return;
-      cvOssTray.classList.remove('hidden');
-      cvOssTray.classList.add('flex');
-      cvOssTray.innerHTML = `<span class="text-[10.5px] text-blue-300">⏳ ${vi ? 'Đang tải Vector mã nguồn mở (Iconify)...' : 'Loading open-source vectors...'}</span>`;
+    // Mã QR vẽ ngay trên máy (qrcode-generator, mã hoá UTF-8 như công cụ QR), không gọi dịch vụ ngoài.
+    (qrcode as any).stringToBytes = (s: string) => Array.from(new TextEncoder().encode(s));
+    root.querySelector('[data-cvs-qr]')?.addEventListener('click', () => {
+      const val = window.prompt(vi ? 'Nhập link portfolio, LinkedIn, Zalo… để tạo mã QR chèn vào CV:' : 'Enter a portfolio, LinkedIn or contact link for the QR code:', 'https://linkedin.com/in/');
+      const text = (val || '').trim();
+      if (!text) return;
       try {
-        const res = await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(q)}&limit=16`);
-        const d = await res.json();
-        const icons: string[] = d?.icons || [];
-        if (!icons.length) {
-          cvOssTray.innerHTML = `<span class="text-[10.5px] text-rose-300">${vi ? 'Không tìm thấy vector. Thử từ khóa tiếng Anh (vd: star, code, award, briefcase)' : 'No vectors found.'}</span>`;
-          return;
-        }
-        cvOssTray.innerHTML = `<span class="text-[10px] font-bold text-blue-300">${vi ? 'Chạm để chèn:' : 'Click to insert:'}</span>`;
-        icons.forEach((ic) => {
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.title = ic;
-          b.className = 'inline-flex items-center justify-center rounded border border-slate-600 bg-slate-800 p-1 hover:bg-blue-600';
-          b.innerHTML = `<img src="https://api.iconify.design/${ic}.svg?color=%23ffffff&height=18" width="18" height="18" alt="${ic}" />`;
-          b.addEventListener('click', async () => {
-            const r = await fetch(`https://api.iconify.design/${ic}.svg?height=38`);
-            const txt = await r.text();
-            if (txt.includes('<svg')) insertCvSvg(txt);
-          });
-          cvOssTray.appendChild(b);
-        });
+        const qr = qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+        insertCvSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }), 90);
       } catch {
-        cvOssTray.innerHTML = `<span class="text-[10.5px] text-rose-300">Error</span>`;
+        window.alert(vi ? 'Nội dung quá dài để tạo mã QR. Hãy rút gọn link.' : 'Too long for a QR code. Please shorten the link.');
       }
-    };
-    root.querySelector('[data-cvs-oss-btn]')?.addEventListener('click', searchCvIconify);
-    cvOssQ?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchCvIconify(); } });
-    root.querySelector('[data-cvs-qr]')?.addEventListener('click', async () => {
-      const val = window.prompt(vi ? 'Nhập Link Portfolio, LinkedIn, Zalo để tạo Mã QR Vector chèn vào CV:' : 'Enter Portfolio, LinkedIn or contact URL for QR Vector:', 'https://linkedin.com/in/');
-      if (!val) return;
-      try {
-        const r = await fetch(`https://api.qrserver.com/v1/create-qr-code/?size=110x110&format=svg&margin=2&data=${encodeURIComponent(val.trim())}`);
-        const svgTxt = await r.text();
-        if (svgTxt.includes('<svg')) insertCvSvg(svgTxt);
-      } catch {}
     });
     root.querySelector('[data-cvs-add-box]')?.addEventListener('click', () => {
       saveCvUndo();
@@ -943,8 +975,20 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       if (!cvUndoStack.length) return;
       preview.innerHTML = cvUndoStack.pop()!;
       cvSel = null;
+      cvHover = null;
+      // Hoàn tác hết = bản xem trước đã về đúng lần vẽ gần nhất: áp nội dung ô nhập liệu đang chờ (nếu có).
+      if (!cvUndoStack.length) {
+        manualEdits = false;
+        if (pendingForm) return render();
+        editBanner.classList.add('hidden');
+      }
       fit();
     });
+    // Mỗi lần vẽ lại từ ô nhập liệu, lịch sử hoàn tác của lần trước không còn khớp nên xoá đi.
+    onRendered = () => { cvUndoStack.length = 0; cvSel = null; cvHover = null; };
+    // Điện thoại/máy tính bảng: thu gọn thanh chỉnh tay để thấy form và nút xuất trước.
+    const studioWrap = root.querySelector<HTMLDetailsElement>('[data-cv-studio-wrap]');
+    if (studioWrap && window.matchMedia('(min-width: 1024px)').matches) studioWrap.open = true;
 
     showKind(kind);
     drawPalettes();

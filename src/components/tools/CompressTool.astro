@@ -1,5 +1,6 @@
 ---
 import MonetizedResult from '../MonetizedResult.astro';
+import { ID_PHOTO_PRESETS } from '../../lib/image-editor.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
@@ -10,7 +11,7 @@ const vi = lang === 'vi';
       <label class="flex cursor-pointer flex-col items-center justify-center gap-1.5">
         <span class="text-4xl">🪪</span>
         <span class="text-base font-bold text-slate-900">{vi ? 'Kéo thả hoặc bấm để chọn ảnh gốc từ máy của bạn' : 'Drag & drop or click to select your original photo'}</span>
-        <span class="text-xs text-slate-500">{vi ? 'Hỗ trợ đổi phông nền Trắng/Xanh giữ nguyên nhân vật, cắt chuẩn 2×3, 3×4, 4×6 cm và ép đúng dung lượng KB.' : 'Change background to White/Blue preserving the subject, crop to 3×4 / 4×6 ID sizes, and compress to exact KB limits.'}</span>
+        <span class="text-xs text-slate-500">{vi ? 'Đổi phông nền trắng/xanh theo màu tường, cắt đúng cỡ 2×3, 3×4, 4×6 cm và nén xuống dung lượng KB. Ảnh xử lý ngay trên máy, không tải lên.' : 'Swap a plain wall for a white/blue background, crop to 2×3, 3×4 or 4×6 cm and compress to a KB limit. Runs on your device; nothing is uploaded.'}</span>
         <input type="file" name="files" accept="image/*" multiple class="sr-only" />
         <span data-out="count" class="mt-1 rounded-full bg-brand-600 px-3 py-0.5 text-xs font-semibold text-white empty:hidden"></span>
       </label>
@@ -48,8 +49,9 @@ const vi = lang === 'vi';
           <img data-live-orig src="" alt="Original" class="max-h-56 rounded-lg object-contain shadow" />
         </div>
         <div class="flex flex-col items-center rounded-xl bg-slate-800/70 p-3">
-          <span class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-400">{vi ? 'Ảnh sau khi sửa (Giữ nguyên nhân vật)' : 'Processed Result (Subject Preserved)'}</span>
+          <span class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-400">{vi ? 'Ảnh sau khi sửa' : 'Processed result'}</span>
           <img data-live-after src="" alt="Processed" class="max-h-56 rounded-lg object-contain shadow ring-2 ring-emerald-500/40" />
+          <span data-live-warn class="mt-2 hidden max-w-xs text-center text-[11px] font-semibold text-amber-300"></span>
         </div>
       </div>
     </div>
@@ -58,6 +60,7 @@ const vi = lang === 'vi';
       <!-- 1. Phông nền ảnh thẻ -->
       <div class="rounded-xl border border-blue-200 bg-blue-50/50 p-3.5">
         <div class="mb-2 text-xs font-extrabold tracking-wide text-blue-950 uppercase">1. {vi ? 'Phông nền Ảnh thẻ' : 'ID Photo Background'}</div>
+        <p class="mb-2 text-[11px] leading-snug text-slate-600">{vi ? 'Tách theo màu tường ở mép ảnh. Đẹp nhất khi chụp trên tường trơn, khác màu áo; áo trùng màu tường thì mở "✎ Cắt & Đổi nền" và dùng cọ "Giữ người".' : 'Uses the wall colour at the photo edges. Works best on a plain wall that differs from your clothes; if they match, open "✎ Fine-tune" and use the "Keep body" brush.'}</p>
         <div class="flex flex-wrap gap-1.5" data-bg-group>
           {[
             ['', vi ? 'Giữ gốc' : 'Original', ''],
@@ -86,15 +89,11 @@ const vi = lang === 'vi';
         <div class="mb-2 text-xs font-extrabold tracking-wide text-slate-700 uppercase">2. {vi ? 'Kích thước Ảnh thẻ & Khung (cm / px)' : 'Standard Size & Dimensions'}</div>
         <div class="mb-2.5 flex flex-wrap gap-1.5" data-size-group>
           {[
-            ['orig', '1920', '1920', vi ? 'Giữ tỷ lệ gốc' : 'Original ratio'],
-            ['id3x4', '354', '472', '3×4 cm (354×472)'],
-            ['id4x6', '472', '709', '4×6 cm (472×709)'],
-            ['id2x3', '236', '354', '2×3 cm (236×354)'],
-            ['passport', '413', '531', vi ? 'Hộ chiếu 3.5×4.5' : 'Passport 3.5×4.5'],
-            ['avatar', '600', '600', 'Avatar 1:1 (600×600)']
-          ].map(([mode, w, h, label], idx) => (
-            <button type="button" data-size-preset={mode} data-w={w} data-h={h} class={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${idx === 0 ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-brand-500'}`}>
-              {label}
+            { id: 'orig', w: 1920, h: 1920, bg: '', label: vi ? 'Giữ tỷ lệ gốc' : 'Original ratio' },
+            ...ID_PHOTO_PRESETS.map((p) => ({ id: p.id, w: p.w, h: p.h, bg: p.bg || '', label: vi ? p.vi : p.en }))
+          ].map((p, idx) => (
+            <button type="button" data-size-preset={p.id} data-w={String(p.w)} data-h={String(p.h)} data-bg={p.bg} class={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${idx === 0 ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:border-brand-500'}`}>
+              {p.label}
             </button>
           ))}
         </div>
@@ -163,11 +162,11 @@ const vi = lang === 'vi';
 <script>
   import { zipSync } from 'fflate';
   import { downloadBlob, escapeHtml } from '../../lib/format.js';
-  import { openImageEditor, replaceBackgroundCanvas, encodeCanvasToTarget, ensureAiSegmenter } from '../../lib/image-editor.js';
+  import { openImageEditor, replaceBackgroundWithCheck, encodeCanvasToTarget, extOfMime, BLEED_WARN, ID_PHOTO_PRESETS } from '../../lib/image-editor.js';
   import { showResult } from '../../scripts/form-state.js';
 
   const kb = (n: number) => (n / 1024 < 1024 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB');
-  const ext = (t: string) => (t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : 'jpg');
+  const ext = extOfMime;
 
   function fileToDataUrl(file: File): Promise<string> {
     return new Promise((res, rej) => {
@@ -423,10 +422,10 @@ const vi = lang === 'vi';
     bmp.close();
 
     const isBlankInput = checkIsSolidBlank(canvas);
+    let bleed = 0;
 
     if (o.bgColor && !isBlankInput) {
-      await ensureAiSegmenter();
-      replaceBackgroundCanvas(canvas, o.bgColor, o.tolerance, 2);
+      bleed = replaceBackgroundWithCheck(canvas, o.bgColor, o.tolerance, 2);
     } else if (o.format === 'image/jpeg') {
       // Ensure transparent PNGs get a clean white backdrop when exported as JPEG without bg replacement
       const tmp = document.createElement('canvas');
@@ -444,21 +443,34 @@ const vi = lang === 'vi';
       format: o.format,
       quality: Math.round(o.quality * 100),
       targetKb: o.targetKb,
-      radius: 0
+      radius: 0,
+      // Cỡ ảnh thẻ (px) phải giữ nguyên: chỉ hạ chất lượng, không thu nhỏ.
+      keepSize: o.cropMode !== 'orig'
     });
     const resBlob = await (await fetch(encoded.dataUrl)).blob();
-    const noChange = !o.bgColor && o.cropMode === 'orig' && !o.targetKb && resBlob.size >= file.size && w === origW && file.type === o.format;
+    const noChange = !o.bgColor && o.cropMode === 'orig' && !o.targetKb && resBlob.size >= file.size && w === origW && file.type === encoded.format;
     return {
       blob: noChange ? file : resBlob,
       dataUrl: encoded.dataUrl,
+      format: noChange ? file.type : encoded.format,
       w: encoded.width,
       h: encoded.height,
       origW,
       origH,
       isBlankInput,
-      keptOriginal: noChange
+      keptOriginal: noChange,
+      targetBytes: encoded.targetBytes,
+      overTarget: encoded.overTarget,
+      resized: encoded.resized,
+      formatChanged: encoded.formatChanged,
+      bleed
     };
   }
+
+  type Item = {
+    name: string; blob: Blob; origSrc: string; w: number; h: number; origW?: number; origH?: number; isBlankInput?: boolean;
+    targetBytes?: number; overTarget?: boolean; resized?: boolean; formatChanged?: boolean; bleed?: number;
+  };
 
   document.querySelectorAll<HTMLElement>('[data-tool="compress"]').forEach((root) => {
     const lang = (root.dataset.lang === 'en' ? 'en' : 'vi') as 'vi' | 'en';
@@ -483,9 +495,10 @@ const vi = lang === 'vi';
     const liveCropBtn = form.querySelector<HTMLButtonElement>('[data-live-crop]')!;
     const liveDlLink = form.querySelector<HTMLAnchorElement>('[data-live-dl]')!;
     const blankWarn = form.querySelector<HTMLElement>('[data-blank-warn]')!;
+    const liveWarn = form.querySelector<HTMLElement>('[data-live-warn]');
 
     let files: File[] = [];
-    let results: { name: string; blob: Blob; origSrc: string; w: number; h: number; origW?: number; origH?: number; isBlankInput?: boolean }[] = [];
+    let results: Item[] = [];
     let previewUrls: string[] = [];
     let debounceTimer: any = null;
     let runToken = 0;
@@ -526,6 +539,14 @@ const vi = lang === 'vi';
       wInp.value = b.dataset.w || '1920';
       hInp.value = b.dataset.h || '1920';
       markGroup(b.parentElement!, b);
+      // Cỡ có màu nền bắt buộc (hộ chiếu VN: nền trắng) thì chọn sẵn màu đó.
+      const presetBg = (b.dataset.bg || '').toLowerCase();
+      const bgBtn = presetBg ? form.querySelector<HTMLElement>(`[data-bg-group] button[data-bg-val="${presetBg}"]`) : null;
+      if (bgBtn) {
+        bgInp.value = presetBg;
+        tolWrap.classList.remove('hidden');
+        markGroup(bgBtn.parentElement!, bgBtn);
+      }
       scheduleProcess(0);
     });
 
@@ -571,7 +592,7 @@ const vi = lang === 'vi';
     const openEditorFor = async (idx: number) => {
       const item = results[idx];
       if (!item) return;
-      const ratioMap: Record<string, string> = { id3x4: '3/4', id4x6: '2/3', id2x3: '2/3', passport: '7/9', avatar: '1', orig: 'orig' };
+      const ratioMap: Record<string, string> = { orig: 'orig', ...Object.fromEntries(ID_PHOTO_PRESETS.map((p) => [p.id, p.ratio])) };
       const bgModeMap: Record<string, string> = { '#ffffff': 'white', '#1d70b8': 'blue', '#38bdf8': 'sky', '#e2e8f0': 'gray' };
       const edited: any = await openImageEditor(item.origSrc, {
         ratio: ratioMap[cropInp.value] || '3/4',
@@ -579,15 +600,34 @@ const vi = lang === 'vi';
         bgColor: bgInp.value || '#1d70b8',
         bgTolerance: Number(tolInp.value) || 32,
         outWidth: item.w,
-        targetKb: Number(kbInp.value) || 0
+        targetKb: Number(kbInp.value) || 0,
+        format: fmtSel.value
       }, lang);
       if (!edited) return;
       const newBlob = await (await fetch(edited.dataUrl)).blob();
-      results[idx] = { ...item, blob: newBlob, w: edited.width, h: edited.height };
+      const name = item.name.replace(/\.[^.]+$/, '') + '.' + ext(edited.format || newBlob.type);
+      results[idx] = { ...item, name, blob: newBlob, w: edited.width, h: edited.height, targetBytes: edited.targetBytes, overTarget: edited.overTarget, formatChanged: edited.formatChanged, resized: false, bleed: 0 };
       renderCards();
     };
 
     liveCropBtn?.addEventListener('click', () => openEditorFor(0));
+
+    // Ghi chú trung thực cho từng ảnh: không đạt KB, đã đổi định dạng / thu nhỏ, áo bị đổi màu.
+    const notesOf = (r: Item) => {
+      const notes: { cls: string; text: string }[] = [];
+      const kbLabel = Math.round((r.targetBytes || 0) / 1000);
+      if (r.targetBytes && r.overTarget) {
+        notes.push({ cls: 'text-rose-700', text: vi
+          ? `⚠ Chưa đạt ≤ ${kbLabel} KB (file ${r.blob.size.toLocaleString('vi-VN')} byte). Giảm kích thước px hoặc chọn mức KB lớn hơn.`
+          : `⚠ Not under ${kbLabel} KB (${r.blob.size.toLocaleString('en-US')} bytes). Reduce the pixel size or pick a larger limit.` });
+      } else if (r.targetBytes) {
+        notes.push({ cls: 'text-emerald-700', text: vi ? `✓ Đạt ≤ ${kbLabel} KB (${r.blob.size.toLocaleString('vi-VN')} byte)` : `✓ Under ${kbLabel} KB (${r.blob.size.toLocaleString('en-US')} bytes)` });
+      }
+      if (r.formatChanged) notes.push({ cls: 'text-amber-700', text: vi ? 'Đã lưu JPEG vì PNG không nén theo KB được.' : 'Saved as JPEG: PNG cannot be compressed to a KB limit.' });
+      if (r.resized) notes.push({ cls: 'text-amber-700', text: vi ? `Đã thu nhỏ còn ${r.w}×${r.h} px để đạt dung lượng.` : `Scaled down to ${r.w}×${r.h} px to meet the limit.` });
+      if ((r.bleed || 0) > BLEED_WARN) notes.push({ cls: 'text-amber-700', text: vi ? '⚠ Phần áo cũng bị đổi màu (áo gần trùng màu tường). Bấm "✎ Cắt & Đổi nền" rồi dùng cọ "Giữ người" để tô lại.' : '⚠ The clothes changed colour too (close to the wall colour). Open "✎ Fine-tune" and paint them back with "Keep body".' });
+      return notes;
+    };
 
     const renderCards = () => {
       previewUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -612,6 +652,11 @@ const vi = lang === 'vi';
           liveMeta.textContent = `${vi ? 'Sau xử lý' : 'Result'}: ${r.w} × ${r.h} px · ${kb(r.blob.size)}`;
           liveDlLink.href = url;
           liveDlLink.download = r.name;
+          if (liveWarn) {
+            const warn = notesOf(r).filter((n) => n.text.startsWith('⚠')).map((n) => n.text).join(' ');
+            liveWarn.textContent = warn;
+            liveWarn.classList.toggle('hidden', !warn);
+          }
         }
         const saved = Math.max(0, 1 - r.blob.size / origSize);
         const card = document.createElement('div');
@@ -624,6 +669,7 @@ const vi = lang === 'vi';
           </div>
           <div class="mt-2.5 truncate text-sm font-bold text-slate-800" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div>
           <div class="mt-0.5 text-xs text-slate-500">${vi ? 'Gốc' : 'Orig'}: ${kb(origSize)} → <b class="text-emerald-700">${kb(r.blob.size)}</b> ${saved > 0.01 ? `(-${(saved * 100).toFixed(0)}%)` : ''}</div>
+          ${notesOf(r).map((n) => `<div class="mt-1 text-xs font-semibold ${n.cls}">${escapeHtml(n.text)}</div>`).join('')}
           <div class="mt-3 grid grid-cols-2 gap-2">
             <button type="button" data-fine-edit="${idx}" class="btn-ghost py-1.5 px-2 text-xs font-bold">✎ ${vi ? 'Cắt & Đổi nền' : 'Fine-tune'}</button>
             <a href="${url}" download="${escapeHtml(r.name)}" class="btn-primary py-1.5 px-2 text-xs font-bold text-center">⬇ ${vi ? 'Tải ảnh' : 'Download'}</a>
@@ -658,7 +704,7 @@ const vi = lang === 'vi';
       };
       const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
       btn.disabled = true;
-      const nextResults: { name: string; blob: Blob; origSrc: string; w: number; h: number; origW?: number; origH?: number; isBlankInput?: boolean }[] = [];
+      const nextResults: Item[] = [];
       showResult(root);
       for (let i = 0; i < files.length; i++) {
         if (myToken !== runToken) return;
@@ -668,8 +714,9 @@ const vi = lang === 'vi';
           const origSrc = await fileToDataUrl(f);
           const r = await processOne(f, o);
           const suffix = o.cropMode !== 'orig' ? `-${o.cropMode}` : '-edited';
-          const name = f.name.replace(/\.[^.]+$/, '') + suffix + '.' + ext(o.format);
-          nextResults.push({ name, blob: r.blob, origSrc, w: r.w, h: r.h, origW: r.origW, origH: r.origH, isBlankInput: r.isBlankInput });
+          const name = f.name.replace(/\.[^.]+$/, '') + suffix + '.' + ext(r.format);
+          nextResults.push({ name, blob: r.blob, origSrc, w: r.w, h: r.h, origW: r.origW, origH: r.origH, isBlankInput: r.isBlankInput,
+            targetBytes: r.targetBytes, overTarget: r.overTarget, resized: r.resized, formatChanged: r.formatChanged, bleed: r.bleed });
         } catch (err: any) {
           const card = document.createElement('div');
           card.className = 'rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700';
