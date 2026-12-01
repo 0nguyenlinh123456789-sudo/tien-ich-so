@@ -1,9 +1,12 @@
 ---
 // Tính lương làm thêm giờ. Logic: src/lib/overtime.js
 // Điều 98, 106, 107 BLLĐ 45/2019/QH14; Điều 55–57 NĐ 145/2020/NĐ-CP
+// Thuế TNCN: khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15; Điều 26 NĐ 253/2026/NĐ-CP.
+import { toolUrl } from '../../data/tools.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
+const pitUrl = toolUrl('pitannual', lang);
 const fields = [
   ['weekday', vi ? 'Ngày thường (150%)' : 'Weekday (150%)'],
   ['weekdayNight', vi ? 'Ngày thường, ban đêm 22h–6h' : 'Weekday night 22:00–06:00'],
@@ -14,7 +17,7 @@ const fields = [
   ['night', vi ? 'Làm ca đêm trong giờ chuẩn (+30%)' : 'Regular night shift (+30%)']
 ];
 ---
-<div data-tool="overtime" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
+<div data-tool="overtime" data-lang={lang} data-pit-url={pitUrl} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><circle cx="30" cy="28" r="22" fill="#fff" stroke="#2f6bff" stroke-width="4"/><path d="M30 14v14l9 6" stroke="#1a45b8" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="70" y="34" width="30" height="18" rx="3" fill="#93b8ff"/><rect x="108" y="26" width="30" height="26" rx="3" fill="#2f6bff"/><rect x="146" y="16" width="30" height="36" rx="3" fill="#0d9488"/><rect x="184" y="4" width="30" height="48" rx="3" fill="#d97706"/><path d="M66 53h152" stroke="#cbd5e1" stroke-width="2"/></svg>
     <div class="min-w-0"><label class="label" for="ot-salary">{vi ? 'Lương tháng tính làm thêm (đồng)' : 'Monthly wage (VND)'}</label><input id="ot-salary" class="input w-full min-w-0" name="salary" inputmode="numeric" value="10.000.000" /></div>
@@ -27,13 +30,16 @@ const fields = [
       <div class="flex min-w-0 items-center gap-2 text-sm"><label class="min-w-0 flex-1 break-words" for={`ot-${k}`}>{l}</label><input id={`ot-${k}`} class="input w-24 shrink-0" name={k} inputmode="decimal" value={i === 0 ? '10' : '0'} /></div>
     ))}
     <label class="flex min-w-0 cursor-pointer items-start gap-2 text-sm"><input type="checkbox" name="dayot" class="mt-1" /><span class="min-w-0 break-words">{vi ? 'Ngày thường: đã làm thêm ban ngày trước khi làm thêm ban đêm (210% thay vì 200%)' : 'Weekday: worked daytime overtime before the night overtime (210% instead of 200%)'}</span></label>
+    <div class="flex min-w-0 items-center gap-2 text-sm"><label class="min-w-0 flex-1 break-words" for="ot-prior">{vi ? 'Giờ làm thêm từ đầu năm, chưa gồm tháng này' : 'Overtime hours earlier this year (excluding this month)'}</label><input id="ot-prior" class="input w-24 shrink-0" name="prior" inputmode="decimal" value="0" /></div>
+    <label class="flex min-w-0 cursor-pointer items-start gap-2 text-sm"><input type="checkbox" name="ext300" class="mt-1" /><span class="min-w-0 break-words">{vi ? 'Ngành, nghề được làm thêm tới 300 giờ/năm (dệt may, da giày, điện tử, chế biến nông, thủy sản, điện, viễn thông…)' : 'Sector allowed up to 300 OT hours/year (textiles, footwear, electronics, food processing, power, telecoms…)'}</span></label>
     <p class="text-xs text-slate-500">{vi ? 'Lương tính làm thêm là lương theo hợp đồng (gồm phụ cấp cố định nếu công ty tính vào), không gồm thưởng, tiền ăn ca. Ngày công chuẩn theo nội quy công ty, thường 22–26 ngày.' : 'Use the contract wage (incl. fixed allowances if your company counts them), excluding bonuses and meal allowances. Standard workdays follow company rules, usually 22–26.'}</p>
   </form>
   <div class="card min-w-0" data-out></div>
 </div>
 
 <script>
-  import { overtimePay, OT_LIMIT_MONTH } from '../../lib/overtime.js';
+  import { overtimePay, overtimeLimits, OT_LIMIT_MONTH } from '../../lib/overtime.js';
+  import { escapeHtml } from '../../lib/format.js';
   import { barStack, statCards } from '../../lib/viz.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="overtime"]').forEach((root) => {
@@ -62,15 +68,29 @@ const fields = [
         if (!Number.isFinite(v) || v < 0 || v > 400) { out.innerHTML = warn(vi ? 'Số giờ phải từ 0 đến 400.' : 'Hours must be 0 to 400.'); return; }
         hours[k] = v;
       }
+      const prior = parseH(get('prior'));
+      if (!Number.isFinite(prior) || prior < 0 || prior > 3000) { out.innerHTML = warn(vi ? 'Giờ làm thêm từ đầu năm phải từ 0 đến 3.000.' : 'Hours earlier this year must be 0 to 3,000.'); return; }
       const r = overtimePay({ salary, days, hoursPerDay: hpd, hours, dayOtBeforeNight: get('dayot') === 'on' });
+      const lim = overtimeLimits(r.otHours, prior, get('ext300') === 'on');
       const used = r.rows.filter((x) => x.hours > 0);
       let h = `<div class="text-sm text-slate-500">${vi ? 'Tiền làm thêm giờ' : 'Overtime pay'}</div><div class="text-4xl font-extrabold text-brand-700 break-words">${money(r.total)}</div>`;
       h += `<div class="mt-3">${statCards([
         { label: vi ? 'Lương 1 giờ' : 'Hourly wage', value: money(r.hourly), tone: 'sky' },
-        { label: vi ? 'Giờ làm thêm' : 'OT hours', value: n2(r.otHours) + ' h', tone: r.overLimit ? 'amber' : 'green' },
+        { label: vi ? 'Giờ làm thêm' : 'OT hours', value: n2(r.otHours) + ' h', tone: lim.over ? 'amber' : 'green' },
         { label: vi ? 'Lương + làm thêm' : 'Wage + OT', value: money(salary + r.total), tone: 'brand' }
       ])}</div>`;
-      if (r.overLimit) h += `<div class="mt-3">${warn(vi ? `Vượt ${OT_LIMIT_MONTH} giờ/tháng – mức tối đa theo Điều 107 BLLĐ 2019.` : `Exceeds ${OT_LIMIT_MONTH} hours/month – the legal cap (Labour Code Art. 107).`)}</div>`;
+      if (lim.overMonth > 0) h += `<div class="mt-3">${warn(vi ? `Vượt ${OT_LIMIT_MONTH} giờ/tháng – mức tối đa theo Điều 107 BLLĐ 2019.` : `Exceeds ${OT_LIMIT_MONTH} hours/month – the legal cap (Labour Code Art. 107).`)}</div>`;
+      if (lim.overYear > 0) h += `<div class="mt-3">${warn(vi ? `Cả năm đã làm thêm ${n2(lim.yearTotal)} giờ, vượt ${lim.yearCap} giờ/năm theo Điều 107 BLLĐ 2019.` : `${n2(lim.yearTotal)} OT hours this year, over the ${lim.yearCap}-hour annual cap (Labour Code Art. 107).`)}</div>`;
+      // Thuế TNCN: k8 Đ4 Luật 109/2025/QH15, k1 Đ26 NĐ 253/2026/NĐ-CP (miễn trong giới hạn); k3 Đ26 (phần vượt chịu thuế).
+      // Không chia tiền của giờ vượt theo từng hệ số: luật không nói giờ nào là giờ vượt, nên chỉ báo số giờ.
+      const pitLink = `<a href="${escapeHtml(root.dataset.pitUrl || '')}" class="font-semibold underline">${vi ? 'Tính quyết toán thuế TNCN' : 'PIT finalization calculator'}</a>`;
+      h += `<div class="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">${lim.over
+        ? (vi
+          ? `Thuế TNCN: tiền làm thêm của ${n2(lim.overHours)} giờ vượt giới hạn không được miễn, phải cộng vào thu nhập chịu thuế (khoản 3 Điều 26 NĐ 253/2026/NĐ-CP). Phần trong giới hạn (${n2(lim.withinHours)} giờ) và tiền làm việc ban đêm vẫn được miễn thuế.`
+          : `PIT: pay for the ${n2(lim.overHours)} hours over the limit is not exempt and counts as taxable income (Decree 253/2026/ND-CP Art. 26(3)). Pay for the ${n2(lim.withinHours)} hours within the limit and night-work pay stay exempt.`)
+        : (vi
+          ? `Thuế TNCN trên khoản này: <b>0 đ</b>. Tiền làm thêm giờ, làm việc ban đêm đúng điều kiện và giới hạn của pháp luật lao động được miễn thuế toàn bộ (khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15; Điều 26 NĐ 253/2026/NĐ-CP).`
+          : `PIT on this amount: <b>0 VND</b>. Overtime and night-work pay within the Labour Code conditions and limits is fully exempt (PIT Law 109/2025/QH15 Art. 4(8); Decree 253/2026/ND-CP Art. 26).`)} ${pitLink}</div>`;
       if (used.length) {
         h += barStack(used.map((x) => ({ label: names[x.key], value: x.amount })), { title: vi ? 'Tiền theo loại giờ' : 'Pay by hour type', format: money });
         h += `<div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="text-slate-500"><tr><th>${vi ? 'Loại' : 'Type'}</th><th>${vi ? 'Giờ' : 'Hours'}</th><th class="text-right">${vi ? 'Hệ số' : 'Rate'}</th><th class="text-right">${vi ? 'Thành tiền' : 'Amount'}</th></tr></thead><tbody>`;

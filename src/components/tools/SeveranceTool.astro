@@ -1,8 +1,11 @@
 ---
 // Trợ cấp thôi việc / mất việc làm / thất nghiệp. Logic: src/lib/severance.js
+import { MIN_WAGE_PERIODS, periodRange } from '../../lib/salary.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
+// Kỳ lương tối thiểu vùng, mới nhất trước; script chọn sẵn kỳ của tháng hiện tại theo đồng hồ trình duyệt.
+const periodsDesc = [...MIN_WAGE_PERIODS].reverse();
 const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
 ---
 <div data-tool="severance" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
@@ -21,12 +24,15 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
     <div><label class="label">{vi ? 'Số tháng đã đóng BHTN' : 'Months of UI contributions'}</label><input class="input" name="insured" type="number" inputmode="numeric" min="0" value="0" /></div>
     <div data-labor class="sm:col-span-2"><label class="label">{vi ? 'Đã được chi trả trợ cấp trước đây (tháng)' : 'Months already compensated'}</label><input class="input" name="paid" type="number" inputmode="numeric" min="0" value="0" /></div>
     <div data-ui hidden><label class="label">{vi ? 'Vùng lương tối thiểu' : 'Wage region'}</label><select class="input" name="region"><option value="1">{vi ? 'Vùng I' : 'Region I'}</option><option value="2">{vi ? 'Vùng II' : 'Region II'}</option><option value="3">{vi ? 'Vùng III' : 'Region III'}</option><option value="4">{vi ? 'Vùng IV' : 'Region IV'}</option></select></div>
+    <div data-ui hidden><label class="label" for="sev-last">{vi ? 'Tháng cuối cùng đóng BHTN' : 'Last month of UI contributions'}</label><select id="sev-last" class="input" name="last">{periodsDesc.map((q) => <option value={q.from}>{periodRange(q, lang)} ({q.source})</option>)}</select></div>
   </form>
   <div class="card" data-out></div>
 </div>
 
 <script>
   import { severance, jobLoss, unemployment, countedMonths } from '../../lib/severance.js';
+  import { minWagePeriod } from '../../lib/salary.js';
+  import { escapeHtml } from '../../lib/format.js';
   import { flow, statCards } from '../../lib/viz.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="severance"]').forEach((root) => {
@@ -36,6 +42,9 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
     const n = (x: number) => (Number.isFinite(x) ? Math.round(x) : 0).toLocaleString('vi-VN');
     const yr = (x: number) => x.toLocaleString(vi ? 'vi-VN' : 'en-US');
     const d = vi ? ' đ' : ' VND';
+    // Khoản 1 Điều 39 Luật Việc làm 74/2025/QH15: trần theo lương tối thiểu vùng của tháng cuối cùng đóng BHTN.
+    // Mặc định: kỳ đang áp dụng theo ngày trên máy người dùng (tự chuyển sang NĐ 399/2026 từ 01/01/2027).
+    (form.elements.namedItem('last') as HTMLSelectElement).value = minWagePeriod(new Date()).from;
     const avgIn = form.elements.namedItem('avg') as HTMLInputElement;
     avgIn.addEventListener('input', () => { const v = avgIn.value.replace(/\D/g, '').slice(0, 15); avgIn.value = v ? Number(v).toLocaleString('vi-VN') : ''; });
     const big = (label: string, v: string, sub = '') => `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold text-brand-700">${v}</div>${sub ? `<div class="mt-1 text-sm text-slate-600">${sub}</div>` : ''}`;
@@ -55,13 +64,15 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
         : (vi ? 'Lương bình quân 6 tháng liền kề (đồng)' : 'Average salary, last 6 months (VND)');
 
       if (ui) {
-        const r = unemployment(avg, g('insured'), String(f.get('region')));
+        const r = unemployment(avg, g('insured'), String(f.get('region')), String(f.get('last') ?? ''));
+        const src = escapeHtml(r.period.source);
         out.innerHTML = !r.eligible
           ? big(vi ? 'Tổng trợ cấp thất nghiệp' : 'Total unemployment benefit', `0${d}`, vi ? 'Chưa đủ 12 tháng đóng BHTN' : 'Less than 12 months of UI contributions')
           : big(vi ? 'Tổng trợ cấp thất nghiệp' : 'Total unemployment benefit', `${n(r.total)}${d}`, vi ? `${n(r.monthly)} đ/tháng × ${r.duration} tháng` : `${n(r.monthly)} VND/month × ${r.duration} months`)
             + note(vi ? `Mức tháng = 60% × ${n(avg)}${r.capped ? `, vượt trần nên lấy 5 × lương tối thiểu vùng = ${n(r.cap)} đ` : ''}; 12–36 tháng đóng được 3 tháng, mỗi 12 tháng thêm +1, tối đa 12.` : `Monthly = 60% of average${r.capped ? `, capped at 5 × regional minimum wage = ${n(r.cap)} VND` : ''}; 12–36 months → 3 months, +1 per extra 12, max 12.`);
-        out.innerHTML += note(vi ? 'Điều kiện: đóng BHTN đủ 12 tháng trong 24 tháng trước khi nghỉ việc.' : 'Requires 12 months of contributions in the 24 months before leaving.')
-          + basis(vi ? 'Điều 38, 39 Luật Việc làm 74/2025/QH15 (từ 01/01/2026); lương tối thiểu vùng theo NĐ 293/2025/NĐ-CP.' : 'Employment Law 74/2025/QH15, Art. 38–39 (from 01/01/2026); regional minimum wage per Decree 293/2025/ND-CP.');
+        out.innerHTML += (r.eligible ? note(vi ? `Trần ${n(r.cap)} đ = 5 × ${n(r.minWage)} đ (lương tối thiểu vùng theo ${src}, áp dụng cho tháng cuối cùng đóng BHTN).` : `Cap ${n(r.cap)} VND = 5 × ${n(r.minWage)} VND (regional minimum wage per ${src}, for the last month of contributions).`) : '')
+          + note(vi ? 'Điều kiện: đóng BHTN đủ 12 tháng trong 24 tháng trước khi nghỉ việc.' : 'Requires 12 months of contributions in the 24 months before leaving.')
+          + basis(vi ? `Điều 38, 39 Luật Việc làm 74/2025/QH15 (từ 01/01/2026); trần theo lương tối thiểu vùng tại tháng cuối cùng đóng BHTN (khoản 1 Điều 39): ${src}.` : `Employment Law 74/2025/QH15, Art. 38–39 (from 01/01/2026); cap uses the regional minimum wage of the last contribution month (Art. 39(1)): ${src}.`);
         return;
       }
       const total = g('total');

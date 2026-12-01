@@ -1,17 +1,18 @@
 ---
 import MonetizedResult from '../MonetizedResult.astro';
-import { TAX_CONFIG } from '../../lib/salary.js';
+import { TAX_CONFIG, MIN_WAGE_PERIODS, periodRange } from '../../lib/salary.js';
 import { fmtNum } from '../../lib/format.js';
-import legal from '../../data/legal-updates.json';
 
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
 const p = { mode: 'gross', amount: 20000000, dependents: 0, region: '1', insuranceSalary: '', nonTaxable: '', ...preset };
 const vi = lang === 'vi';
 const money = (v: any) => (v ? fmtNum(Number(v), 'vi') : '');
-// Documents found by scripts/legal-watch.mjs after the tax figures were last verified (tax-vn.json -> verifiedAt).
-const isoDate = (d: string) => d.split('/').reverse().join('-');
-const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.date) > ((TAX_CONFIG as any).verifiedAt || ''));
+// Minimum-wage periods, newest first. The build cannot know the visitor's date: the client script
+// selects the period in force today and relabels the region options (switch on 01/01/2027 needs no deploy).
+const periodsDesc = [...MIN_WAGE_PERIODS].reverse();
+const latest = periodsDesc[0];
+const dmy = (iso: string) => iso.split('-').reverse().join('/');
 ---
 <div data-tool="salary" data-lang={lang}>
   <form class="card grid gap-4 md:grid-cols-2" data-tool-form data-autorun={String(autorun)}>
@@ -37,12 +38,18 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
       <select id="sal-region" name="region" class="input">
         {[1, 2, 3, 4].map((r) => (
           <option value={String(r)} selected={String(p.region) === String(r)}>
-            {vi ? `Vùng ${r}` : `Region ${r}`} – {fmtNum((TAX_CONFIG.regionalMinWage as any)[String(r)], 'vi')} ₫
+            {vi ? `Vùng ${r}` : `Region ${r}`} – {fmtNum((latest.values as any)[String(r)], 'vi')} ₫
           </option>
         ))}
       </select>
     </div>
     <div>
+      <label class="label" for="sal-date">{vi ? 'Tháng tính lương' : 'Salary month'}</label>
+      <select id="sal-date" name="date" class="input">
+        {periodsDesc.map((q) => <option value={q.from}>{periodRange(q, lang)} ({q.source})</option>)}
+      </select>
+    </div>
+    <div class="md:col-span-2">
       <label class="label" for="sal-ins">{vi ? 'Lương đóng bảo hiểm (để trống = lương chính thức)' : 'Insurance salary (blank = full salary)'}</label>
       <input id="sal-ins" name="insuranceSalary" class="input" inputmode="numeric" data-money value={money(p.insuranceSalary)} />
     </div>
@@ -50,11 +57,11 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
       <label class="label" for="sal-nt">{vi ? 'Phụ cấp không chịu thuế đã gồm trong lương (ăn trưa, điện thoại…)' : 'Tax-exempt allowances included (meal, phone…)'}</label>
       <input id="sal-nt" name="nonTaxable" class="input" inputmode="numeric" data-money value={money(p.nonTaxable)} />
     </div>
-    {vi && pending.length > 0 && (
-      <div class="md:col-span-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
-        ⚠️ Có văn bản mới có thể liên quan đến cách tính ({pending.map((p: any) => p.code).join(', ')}); số liệu đang được rà soát. <a href="/van-ban-moi" class="font-semibold underline">Xem văn bản</a>
-      </div>
-    )}
+    <p class="md:col-span-2 text-xs text-slate-500">
+      {vi
+        ? `Lương tối thiểu vùng theo ${latest.source} áp dụng từ ${dmy(latest.from)} (vùng I ${fmtNum(latest.values['1'])} ₫). Công cụ chọn sẵn mức của tháng hiện tại; chọn tháng khác nếu tính lương cho kỳ trước. Mức này chỉ ảnh hưởng trần đóng BHTN (20 × lương tối thiểu vùng).`
+        : `Regional minimum wages under ${latest.source} apply from ${dmy(latest.from)} (region I ${fmtNum(latest.values['1'], 'en')} VND). The current month is pre-selected; pick another period for earlier payslips. It only affects the unemployment-insurance cap (20 × regional minimum wage).`}
+    </p>
     <div class="md:col-span-2 flex flex-wrap items-center gap-3">
       <button class="btn-primary" type="submit">{vi ? 'Xem kết quả chi tiết' : 'View detailed result'}</button>
       <span class="text-xs text-slate-500">
@@ -77,8 +84,8 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
 </div>
 
 <script>
-  import { calcSalary } from '../../lib/salary.js';
-  import { fmtMoney, fmtPct } from '../../lib/format.js';
+  import { calcSalary, minWagePeriod } from '../../lib/salary.js';
+  import { fmtMoney, fmtPct, fmtNum, escapeHtml } from '../../lib/format.js';
   import { donut, flow, statCards } from '../../lib/viz.js';
   import { bindToolForm, showResult } from '../../scripts/form-state.js';
 
@@ -91,7 +98,7 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
       range: 'Phần thu nhập tính thuế', rate: 'Thuế suất', taxAmt: 'Tiền thuế', employerTitle: 'Chi phí doanh nghiệp phải trả',
       erBhxh: 'BHXH (17%)', erTnld: 'Quỹ TNLĐ-BNN (0,5%)', erBhyt: 'BHYT (3%)', erBhtn: 'BHTN (1%)', erTotal: 'Tổng chi phí NSDLĐ',
       breakdown: 'Diễn giải chi tiết', effective: 'Thuế suất thực tế', takeHome: 'Tỷ lệ thực nhận', over: 'Trên', upTo: 'Đến',
-      insBase: 'Lương đóng bảo hiểm', yearly: 'Thu nhập Net cả năm (12 tháng)',
+      insBase: 'Lương đóng bảo hiểm', yearly: 'Thu nhập Net cả năm (12 tháng)', bhtnCap: 'Lương đóng BHTN (trần 20 × lương tối thiểu vùng', region: 'Vùng',
       structure: 'Cơ cấu lương Gross', howTitle: 'Cách tính Gross → Net', deductions: 'Giảm trừ gia cảnh', progressive: 'Biểu lũy tiến 5 bậc'
     },
     en: {
@@ -102,7 +109,7 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
       range: 'Assessable income band', rate: 'Rate', taxAmt: 'Tax', employerTitle: 'Total employer cost',
       erBhxh: 'Social insurance (17%)', erTnld: 'Occupational accident fund (0.5%)', erBhyt: 'Health insurance (3%)', erBhtn: 'Unemployment insurance (1%)', erTotal: 'Total employer cost',
       breakdown: 'Detailed breakdown', effective: 'Effective tax rate', takeHome: 'Take-home ratio', over: 'Over', upTo: 'Up to',
-      insBase: 'Insurance salary', yearly: 'Annual net income (12 months)',
+      insBase: 'Insurance salary', yearly: 'Annual net income (12 months)', bhtnCap: 'Unemployment-insurance salary (cap 20 × regional minimum wage', region: 'Region',
       structure: 'Gross salary breakdown', howTitle: 'How Gross → Net works', deductions: 'Family deductions', progressive: '5-bracket progressive rate'
     }
   };
@@ -113,8 +120,19 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
     const m = (v: number) => fmtMoney(v, lang);
     const out = (k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
     const form = root.querySelector<HTMLFormElement>('[data-tool-form]')!;
+    const dateSel = form.querySelector<HTMLSelectElement>('select[name="date"]')!;
+    const regionSel = form.querySelector<HTMLSelectElement>('select[name="region"]')!;
+    // Default to the period in force on the visitor's clock; a shared URL (?date=) overrides it in bindToolForm.
+    dateSel.value = minWagePeriod(new Date()).from;
+    const relabel = () => {
+      const pv = minWagePeriod(dateSel.value || new Date()).values as Record<string, number>;
+      regionSel.querySelectorAll('option').forEach((o) => { o.textContent = `${L.region} ${o.value} – ${fmtNum(pv[o.value], 'vi')} ₫`; });
+    };
+    relabel();
+    dateSel.addEventListener('change', relabel);
 
     bindToolForm(form, (d: any) => {
+      relabel();
       const r = calcSalary(d);
       out('summary').innerHTML = statCards([
           { label: L.gross, value: m(r.gross), tone: 'brand' },
@@ -156,6 +174,8 @@ const pending = (legal.items || []).filter((i: any) => i.impact && isoDate(i.dat
         ['– ' + L.tax, -r.pit],
         [L.net, r.net, 'font-bold text-emerald-700']
       ];
+      // Show the BHTN cap only when it binds (Luật Việc làm 74/2025/QH15, khoản 2 Điều 34).
+      if (r.bhtnBase < r.insBase) rows.splice(5, 0, [`${L.bhtnCap} ${m(r.minWage)}, ${escapeHtml(r.minWagePeriod.source)})`, r.bhtnBase]);
       out('breakdown').innerHTML = `<h3 class="mb-2 font-semibold">${L.breakdown}</h3>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>${L.item}</th><th class="num">${L.amount}</th></tr></thead><tbody>
         ${rows.map(([k, v, c]) => `<tr class="${c || ''}"><td>${k}</td><td class="num">${m(v)}</td></tr>`).join('')}

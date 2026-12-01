@@ -1,6 +1,7 @@
 ---
 // Quyết toán thuế TNCN năm & thuế thưởng Tết. Logic: src/lib/pit-annual.js
-// Căn cứ: Luật Thuế TNCN 109/2025/QH15 (biểu 5 bậc), NQ 110/2025/UBTVQH15 (giảm trừ gia cảnh).
+// Căn cứ: Luật Thuế TNCN 109/2025/QH15 (biểu 5 bậc; k8 Đ4 miễn thuế tiền làm đêm, làm thêm giờ, tiền phép chưa nghỉ),
+// NĐ 253/2026/NĐ-CP Điều 26 (điều kiện miễn; phần vượt giới hạn chịu thuế), NQ 110/2025/UBTVQH15 (giảm trừ gia cảnh).
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
@@ -14,14 +15,18 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
       <label class={opt}><input type="radio" name="mode" value="bonus" class="mr-2" />{vi ? 'Thuế thưởng Tết' : 'Tết bonus tax'}</label>
     </div>
     <div data-m="annual" class="grid gap-3">
-      <div><label class="label">{vi ? 'Tổng lương, thưởng cả năm (trước thuế, đồng)' : 'Total salary and bonuses for the year (pre-tax, VND)'}</label><input class="input text-lg" name="income" data-money inputmode="numeric" value="240.000.000" /></div>
+      <div><label class="label">{vi ? 'Tổng lương, thưởng cả năm, gồm cả tiền tăng ca (trước thuế, đồng)' : 'Total salary and bonuses for the year, overtime included (pre-tax, VND)'}</label><input class="input text-lg" name="income" data-money inputmode="numeric" value="240.000.000" /></div>
+      <div><label class="label">{vi ? 'Trong đó: tiền làm thêm giờ, làm việc ban đêm trong giới hạn luật (đồng)' : 'Of which: overtime and night-work pay within legal limits (VND)'}</label><input class="input" name="ot" data-money inputmode="numeric" value="" placeholder="0" /></div>
+      <div><label class="label">{vi ? 'Trong đó: tiền phép năm chưa nghỉ được trả khi thôi việc, mất việc (đồng)' : 'Of which: pay for unused annual leave on leaving the job (VND)'}</label><input class="input" name="leave" data-money inputmode="numeric" value="" placeholder="0" /></div>
+      <p class="text-xs text-slate-500">{vi
+        ? 'Hai khoản trên được miễn thuế toàn bộ, không chỉ phần trả cao hơn ngày thường: tiền làm thêm giờ, làm ban đêm đúng điều kiện và thời gian của pháp luật lao động (làm thêm tối đa 40 giờ/tháng, 200 giờ/năm, một số ngành 300 giờ/năm); tiền phép năm chưa nghỉ khi thôi việc, mất việc (khoản 3 Điều 113 BLLĐ 2019). Phần vượt giới hạn vẫn chịu thuế, cứ để trong tổng thu nhập. Căn cứ: khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15, Điều 26 NĐ 253/2026/NĐ-CP. Số liệu xem trên bảng lương hoặc bảng kê làm đêm, làm thêm giờ của công ty.'
+        : 'Both amounts are fully exempt, not just the premium: overtime and night-work pay that meets the Labour Code conditions and limits (max 40 OT hours/month, 200/year, 300 in some sectors), and unused-leave pay on leaving the job (Labour Code Art. 113(3)). Any part over the limits stays taxable, so leave it in the total. Basis: PIT Law 109/2025/QH15 Art. 4(8); Decree 253/2026/ND-CP Art. 26.'}</p>
       <div><label class="label">{vi ? 'Bảo hiểm bắt buộc đã đóng cả năm (đồng)' : 'Compulsory insurance paid in the year (VND)'}</label><input class="input" name="ins" data-money inputmode="numeric" value="25.200.000" /></div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="label">{vi ? 'Số người phụ thuộc' : 'Dependents'}</label><input class="input" name="deps" type="number" inputmode="numeric" min="0" max="20" value="0" /></div>
         <div><label class="label">{vi ? 'Số tháng/người' : 'Months each'}</label><input class="input" name="depm" type="number" inputmode="numeric" min="0" max="12" value="12" /></div>
       </div>
       <div><label class="label">{vi ? 'Thuế đã bị khấu trừ trong năm (đồng)' : 'Tax already withheld (VND)'}</label><input class="input" name="withheld" data-money inputmode="numeric" value="2.000.000" /></div>
-      <p class="text-xs text-slate-500">{vi ? 'Phần lương làm thêm giờ trả cao hơn ngày thường được miễn thuế — không nhập phần này.' : 'Overtime pay above the normal rate is tax-exempt — do not include it.'}</p>
     </div>
     <div data-m="bonus" class="grid gap-3" hidden>
       <div><label class="label">{vi ? 'Lương gross tháng nhận thưởng (đồng)' : 'Gross salary of the bonus month (VND)'}</label><input class="input text-lg" name="gross" data-money inputmode="numeric" value="20.000.000" /></div>
@@ -52,8 +57,8 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
     const row = (l: string, v: string, b = false) => `<div class="flex justify-between gap-3 py-1 text-sm ${b ? 'font-semibold' : ''}"><span class="min-w-0 break-words">${l}</span><span class="shrink-0 whitespace-nowrap">${v}</span></div>`;
     const d = vi ? ' đ' : ' VND';
     const basis = `<details class="mt-3 text-xs text-slate-500"><summary class="cursor-pointer">${vi ? 'Căn cứ pháp lý' : 'Legal basis'}</summary><p class="mt-1">${vi
-      ? `Luật Thuế TNCN 109/2025/QH15 (biểu lũy tiến 5 bậc, áp dụng kỳ tính thuế 2026); NQ 110/2025/UBTVQH15 (giảm trừ ${n(TAX_CONFIG.personalDeduction)} đ/tháng bản thân, ${n(TAX_CONFIG.dependentDeduction)} đ/tháng mỗi người phụ thuộc).`
-      : `PIT Law 109/2025/QH15 (5-bracket schedule, tax period 2026); Resolution 110/2025/UBTVQH15 (deductions ${n(TAX_CONFIG.personalDeduction)} VND/month self, ${n(TAX_CONFIG.dependentDeduction)} VND/month per dependent).`}</p></details>`;
+      ? `Luật Thuế TNCN 109/2025/QH15 (biểu lũy tiến 5 bậc; khoản 8 Điều 4 miễn thuế tiền làm đêm, làm thêm giờ, tiền phép chưa nghỉ; quy định về tiền lương áp dụng từ kỳ tính thuế 2026 theo khoản 2 Điều 29); Điều 26 NĐ 253/2026/NĐ-CP; NQ 110/2025/UBTVQH15 (giảm trừ ${n(TAX_CONFIG.personalDeduction)} đ/tháng bản thân, ${n(TAX_CONFIG.dependentDeduction)} đ/tháng mỗi người phụ thuộc).`
+      : `PIT Law 109/2025/QH15 (5-bracket schedule; Art. 4(8) exempts night-work, overtime and unused-leave pay; salary rules apply from tax period 2026 per Art. 29(2)); Decree 253/2026/ND-CP Art. 26; Resolution 110/2025/UBTVQH15 (deductions ${n(TAX_CONFIG.personalDeduction)} VND/month self, ${n(TAX_CONFIG.dependentDeduction)} VND/month per dependent).`}</p></details>`;
 
     const bracketRows = (detail: { from: number; to: number | null; rate: number; taxable: number; tax: number }[]) =>
       detail.filter((x) => x.taxable > 0).map((x) => row(`${pct(x.rate)} × ${n(x.taxable)}`, `${n(x.tax)}${d}`)).join('');
@@ -78,7 +83,9 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
           + `</div>`;
         h += note(vi ? 'Thưởng được cộng vào thu nhập tháng chi trả để tạm khấu trừ; quyết toán cuối năm mới ra số thuế chính xác.' : 'The bonus is added to the month paid for provisional withholding; the annual finalization determines the exact tax.');
       } else {
-        const r = annualSettlement({ totalTaxableIncome: money('income'), insurance: money('ins'), dependentMonths: int('deps', 20) * int('depm', 12), withheld: money('withheld') });
+        const r = annualSettlement({ totalTaxableIncome: money('income'), insurance: money('ins'), dependentMonths: int('deps', 20) * int('depm', 12), withheld: money('withheld'), exemptOvertime: money('ot'), exemptLeave: money('leave') });
+        const exOt = vi ? '− Tiền làm thêm giờ, làm đêm (miễn thuế)' : '− Overtime and night-work pay (exempt)';
+        const exLeave = vi ? '− Tiền phép năm chưa nghỉ (miễn thuế)' : '− Unused-leave pay (exempt)';
         const label = r.status === 'pay' ? (vi ? 'Phải nộp thêm' : 'Additional tax due') : r.status === 'refund' ? (vi ? 'Được hoàn' : 'Refund') : (vi ? 'Không chênh lệch' : 'No difference');
         const color = r.status === 'refund' ? 'text-green-700' : 'text-brand-700';
         h += `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold ${color}">${n(Math.abs(r.diff))}${d}</div><div class="mt-1 text-sm text-slate-600">${vi ? 'Thuế TNCN phải nộp cả năm' : 'Annual PIT'}: <b>${n(r.tax)}${d}</b></div>`;
@@ -89,6 +96,7 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
         ])}</div>`;
         h += flow([
           { title: vi ? 'Tổng thu nhập năm' : 'Annual income', text: `${n(r.income)}${d}` },
+          ...(r.exempt > 0 ? [{ title: vi ? '− Thu nhập được miễn thuế' : '− Exempt income', text: `${n(r.exempt)}${d} → ${vi ? 'còn' : 'leaves'} ${n(r.taxableIncome)}${d}` }] : []),
           { title: vi ? '− Bảo hiểm bắt buộc' : '− Compulsory insurance', text: `${n(r.insurance)}${d}` },
           { title: vi ? '− Giảm trừ gia cảnh' : '− Family deductions', text: `${n(r.personal + r.dependent)}${d} → ${vi ? 'TNTT' : 'assessable'} ${n(r.assessable)}${d}` },
           { title: vi ? '= Thuế năm (biểu 5 bậc)' : '= Annual tax (5 brackets)', text: `${n(r.tax)}${d}` },
@@ -97,6 +105,9 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
         ], { title: vi ? 'Các bước quyết toán' : 'Finalization steps' });
         h += `<div class="mt-4 border-t pt-2">`
           + row(vi ? 'Tổng lương, thưởng cả năm' : 'Total salary and bonuses', `${n(r.income)}${d}`)
+          + (r.exemptOvertime > 0 ? row(exOt, `${n(r.exemptOvertime)}${d}`) : '')
+          + (r.exemptLeave > 0 ? row(exLeave, `${n(r.exemptLeave)}${d}`) : '')
+          + (r.exempt > 0 ? row(vi ? '= Thu nhập chịu thuế' : '= Taxable income', `${n(r.taxableIncome)}${d}`, true) : '')
           + row(vi ? '− Bảo hiểm bắt buộc' : '− Compulsory insurance', `${n(r.insurance)}${d}`)
           + row(vi ? `− Giảm trừ bản thân (${n(TAX_CONFIG.personalDeduction)} × 12)` : `− Personal deduction (${n(TAX_CONFIG.personalDeduction)} × 12)`, `${n(r.personal)}${d}`)
           + row(vi ? `− Người phụ thuộc (${n(TAX_CONFIG.dependentDeduction)} × ${r.dependentMonths} tháng-người)` : `− Dependents (${n(TAX_CONFIG.dependentDeduction)} × ${r.dependentMonths} person-months)`, `${n(r.dependent)}${d}`)
@@ -106,6 +117,7 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
           + row(vi ? '− Đã khấu trừ' : '− Withheld', `${n(r.withheld)}${d}`)
           + `</div>`;
         h += note(vi ? 'Biểu lũy tiến năm = ngưỡng bậc tháng × 12; người phụ thuộc × số tháng giảm trừ (tối đa 12).' : 'Annual brackets = monthly thresholds × 12; dependents × months claimed (max 12).');
+        h += note(vi ? 'Tiền tăng ca, làm đêm năm 2026 đã bị khấu trừ thuế theo cách cũ (trước 01/7/2026) được điều chỉnh khi quyết toán năm 2026 (khoản 2 Điều 70 NĐ 253/2026/NĐ-CP).' : 'Tax withheld on 2026 overtime or night pay under the old rules (before 1 July 2026) is corrected in the 2026 finalization (Decree 253/2026/ND-CP Art. 70(2)).');
         h += note(vi ? 'Hạn nộp hồ sơ quyết toán theo thông báo của cơ quan thuế (trước đây: cuối tháng thứ 4 năm sau).' : 'Filing deadline per the tax authority\'s notice (previously: end of the 4th month of the following year).');
       }
       h += basis;

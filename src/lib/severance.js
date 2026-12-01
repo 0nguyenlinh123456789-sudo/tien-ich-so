@@ -1,8 +1,8 @@
 // Trợ cấp thôi việc / mất việc làm (Bộ luật Lao động 2019, Điều 46–47; NĐ 145/2020/NĐ-CP Điều 8)
 // và trợ cấp thất nghiệp (Luật Việc làm 74/2025/QH15, hiệu lực 01/01/2026, Điều 38–39).
-// Lương tối thiểu vùng: NĐ 293/2025/NĐ-CP, đọc từ src/config/tax-vn.json.
-import TAX from '../config/tax-vn.json';
-export const MIN_WAGE = TAX.regionalMinWage;
+// Lương tối thiểu vùng theo kỳ (src/config/tax-vn.json → regionalMinWagePeriods, chọn qua salary.js):
+// NĐ 293/2025/NĐ-CP đến 31/12/2026; NĐ 399/2026/NĐ-CP (khoản 1 Điều 3) từ 01/01/2027.
+import { minWagePeriod } from './salary.js';
 
 const safe = (x) => (Number.isFinite(x) && x > 0 ? x : 0);
 
@@ -43,12 +43,15 @@ export function jobLoss(avgSalary, months, totalMonths = months) {
 
 // Điều 39 Luật Việc làm 2025: 60% lương bình quân, tối đa 5 × lương tối thiểu vùng;
 // 12–36 tháng đóng: 3 tháng; mỗi 12 tháng thêm: +1 tháng, tối đa 12 tháng.
-export function unemployment(avgInsuredSalary, insuredMonths, region = 1) {
+// Khoản 1 Điều 39: trần là 5 lần lương tối thiểu tháng theo vùng "được áp dụng tại tháng cuối cùng
+// đóng bảo hiểm thất nghiệp" → lastMonth (Date hoặc 'YYYY-MM'), mặc định tháng hiện tại.
+export function unemployment(avgInsuredSalary, insuredMonths, region = 1, lastMonth) {
   const s = safe(avgInsuredSalary);
   const m = Math.floor(safe(insuredMonths));
-  const minWage = MIN_WAGE[String(region)] ?? MIN_WAGE['1'];
+  const p = minWagePeriod(lastMonth);
+  const minWage = p.values[String(region)] ?? p.values['1'];
   const cap = 5 * minWage;
   const monthly = Math.min(0.6 * s, cap);
   const duration = m < 12 ? 0 : m <= 36 ? 3 : Math.min(12, 3 + Math.floor((m - 36) / 12));
-  return { monthly, capped: 0.6 * s > cap, cap, duration, total: monthly * duration, eligible: m >= 12 };
+  return { monthly, capped: 0.6 * s > cap, cap, minWage, period: { from: p.from, until: p.until, source: p.source }, duration, total: monthly * duration, eligible: m >= 12 };
 }

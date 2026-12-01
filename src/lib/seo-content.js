@@ -1,6 +1,6 @@
 // Build-time content generator for programmatic SEO pages.
 // Every page gets real pre-computed numbers rendered as static HTML (not just an empty tool).
-import { calcSalary, TAX_CONFIG } from './salary.js';
+import { calcSalary, TAX_CONFIG, MIN_WAGE_PERIODS, periodRange } from './salary.js';
 import { compareLoans } from './loan.js';
 import { simulateFire } from './fire.js';
 import { numerologyProfile } from './numerology.js';
@@ -48,7 +48,10 @@ export function buildRecordContent(record) {
 
   switch (record.tool) {
     case 'salary': {
-      const r = calcSalary(p);
+      // Trang tĩnh: trần BHTN (20 × lương tối thiểu vùng, khoản 2 Điều 34 Luật Việc làm 74/2025/QH15) tính theo kỳ
+      // mới nhất trong tax-vn.json (NĐ 399/2026/NĐ-CP từ 01/01/2027) và ghi rõ kỳ đó trong bài.
+      const MW = MIN_WAGE_PERIODS[MIN_WAGE_PERIODS.length - 1];
+      const r = calcSalary({ ...p, date: MW.from });
       const isNet = p.mode === 'net';
       const amountTxt = m(p.amount);
       const dep = Number(p.dependents) || 0;
@@ -60,7 +63,7 @@ export function buildRecordContent(record) {
                 ? `Để thực nhận <b>${m(r.net)}</b> mỗi tháng${dep ? ` với ${dep} người phụ thuộc` : ''} tại vùng ${p.region || 1}, mức lương Gross cần thỏa thuận là <b>${m(r.gross)}</b>.`
                 : `Với mức lương Gross <b>${m(r.gross)}</b>/tháng${dep ? `, ${dep} người phụ thuộc` : ', không có người phụ thuộc'}, vùng ${p.region || 1}, bạn thực nhận <b>${m(r.net)}</b>/tháng.`,
               `Người lao động đóng bảo hiểm bắt buộc ${m(r.insurance)} (BHXH ${m(r.bhxh)}, BHYT ${m(r.bhyt)}, BHTN ${m(r.bhtn)}) và thuế TNCN ${m(r.pit)}. Thuế suất thực tế ${fmtPct(r.effectiveTaxRate, 'vi', 2)}, tỷ lệ thực nhận ${fmtPct(r.takeHomeRate, 'vi', 1)}.`,
-              `Doanh nghiệp phải chi tổng cộng ${m(r.employerCost)} cho vị trí này (gồm ${m(r.employer.total)} bảo hiểm phần công ty đóng). Cách tính áp dụng giảm trừ gia cảnh ${fmtNum(TAX_CONFIG.personalDeduction)} đ/tháng cho bản thân, ${fmtNum(TAX_CONFIG.dependentDeduction)} đ/người phụ thuộc và biểu thuế lũy tiến 5 bậc.`
+              `Doanh nghiệp phải chi tổng cộng ${m(r.employerCost)} cho vị trí này (gồm ${m(r.employer.total)} bảo hiểm phần công ty đóng). Cách tính áp dụng giảm trừ gia cảnh ${fmtNum(TAX_CONFIG.personalDeduction)} đ/tháng cho bản thân, ${fmtNum(TAX_CONFIG.dependentDeduction)} đ/người phụ thuộc và biểu thuế lũy tiến 5 bậc; trần đóng BHTN theo lương tối thiểu vùng ${periodRange(MW, 'vi')} (${MW.source}).`
             ],
             table: [
               ['Lương Gross', m(r.gross)], ['BHXH 8%', m(r.bhxh)], ['BHYT 1,5%', m(r.bhyt)], ['BHTN 1%', m(r.bhtn)],
@@ -645,27 +648,38 @@ export function buildRecordContent(record) {
     }
     case 'severance': {
       // Căn cứ: BLLĐ 45/2019/QH14 Điều 46, 47; NĐ 145/2020/NĐ-CP Điều 8;
-      // Luật Việc làm 74/2025/QH15 Điều 38, 39 (từ 01/01/2026); lương tối thiểu vùng NĐ 293/2025/NĐ-CP.
+      // Luật Việc làm 74/2025/QH15 Điều 38, 39 (từ 01/01/2026). Khoản 1 Điều 39: trần = 5 × lương tối thiểu vùng
+      // "được áp dụng tại tháng cuối cùng đóng bảo hiểm thất nghiệp". Trang tĩnh không tự đổi theo ngày nên ghi rõ kỳ:
+      // số chính theo kỳ mới nhất trong tax-vn.json (NĐ 399/2026/NĐ-CP, khoản 1 Điều 3, từ 01/01/2027),
+      // kèm số của kỳ trước (NĐ 293/2025/NĐ-CP, 01/2026 – 12/2026) khi khác.
       const tr = (v) => `${String(+(v / 1e6).toFixed(2)).replace('.', ',')} triệu`;
-      const basis = 'Căn cứ: Điều 46, 47 Bộ luật Lao động 2019; Điều 8 NĐ 145/2020/NĐ-CP; Điều 38, 39 Luật Việc làm 74/2025/QH15; lương tối thiểu vùng theo NĐ 293/2025/NĐ-CP.';
+      const P = MIN_WAGE_PERIODS[MIN_WAGE_PERIODS.length - 1];
+      const PREV = MIN_WAGE_PERIODS.length > 1 ? MIN_WAGE_PERIODS[MIN_WAGE_PERIODS.length - 2] : null;
+      const span = (q) => periodRange(q, 'vi');
+      const basis = `Căn cứ: Điều 46, 47 Bộ luật Lao động 2019; Điều 8 NĐ 145/2020/NĐ-CP; Điều 38, 39 Luật Việc làm 74/2025/QH15; lương tối thiểu vùng theo ${P.source} (tháng cuối cùng đóng BHTN ${span(P)})${PREV ? `, ${PREV.source} (${span(PREV)})` : ''}.`;
       if (p.kind === 'ui') {
         const S = Number(p.salary);
         if (!Number.isFinite(S) || S <= 0) { out = { h1: record.title || record.slug, intro: [record.title || ''], table: [], faq: [] }; break; }
-        const reg = [1, 2, 3, 4].map((r) => unemployment(S, 36, r));
-        const rows = Array.from({ length: 12 }, (_, i) => ({ y: i + 1, u: unemployment(S, (i + 1) * 12, 1) }));
+        const RN = ['I', 'II', 'III', 'IV'];
+        const reg = [1, 2, 3, 4].map((r) => unemployment(S, 36, r, P.from));
+        const regPrev = PREV ? [1, 2, 3, 4].map((r) => unemployment(S, 36, r, PREV.from)) : null;
+        const differs = !!regPrev && regPrev.some((x, i) => x.monthly !== reg[i].monthly);
+        const rows = Array.from({ length: 12 }, (_, i) => ({ y: i + 1, u: unemployment(S, (i + 1) * 12, 1, P.from) }));
         const capped = reg[0].capped;
         out = {
           h1: `Trợ cấp thất nghiệp lương ${tr(S)} được bao nhiêu?`,
           intro: [
-            `Lương đóng bảo hiểm thất nghiệp bình quân 6 tháng cuối <b>${tr(S)}</b>: trợ cấp thất nghiệp <b>${m(reg[0].monthly)}/tháng</b> (vùng I)${capped ? `, đã bị giới hạn ở mức trần 5 lần lương tối thiểu vùng (60% lương là ${m(0.6 * S)})` : ` (60% mức lương)`}.`,
+            `Lương đóng bảo hiểm thất nghiệp bình quân 6 tháng cuối <b>${tr(S)}</b>, tháng cuối cùng đóng BHTN ${span(P)}: trợ cấp thất nghiệp <b>${m(reg[0].monthly)}/tháng</b> (vùng I)${capped ? `, đã bị giới hạn ở mức trần 5 lần lương tối thiểu vùng theo ${P.source} (60% lương là ${m(0.6 * S)})` : ` (60% mức lương)`}.`,
             `Đóng đủ 12–36 tháng được hưởng 3 tháng, tổng <b>${m(rows[0].u.total)}</b>; sau đó cứ thêm đủ 12 tháng được thêm 1 tháng, tối đa 12 tháng (đóng từ 144 tháng): tổng tối đa <b>${m(rows[11].u.total)}</b>. ${reg.some((x) => x.capped) ? `Ở vùng có lương tối thiểu thấp, mức trần nhỏ hơn: vùng II ${m(reg[1].monthly)}, vùng III ${m(reg[2].monthly)}, vùng IV ${m(reg[3].monthly)}/tháng.` : ''}`,
+            ...(differs ? [`Nếu tháng cuối cùng đóng BHTN trong khoảng ${span(PREV)}, trần tính theo lương tối thiểu vùng của ${PREV.source} nên mức hưởng/tháng là: vùng I ${m(regPrev[0].monthly)}, vùng II ${m(regPrev[1].monthly)}, vùng III ${m(regPrev[2].monthly)}, vùng IV ${m(regPrev[3].monthly)}.`] : []),
             `Điều kiện: đã đóng BHTN từ đủ 12 tháng trong 24 tháng trước khi nghỉ việc, chấm dứt hợp đồng đúng luật (không tự ý bỏ việc trái luật). ${basis}`
           ],
-          table: [1, 2, 3, 4].map((r, i) => [`Mức hưởng/tháng – vùng ${['I', 'II', 'III', 'IV'][i]} (trần ${m(reg[i].cap)})`, m(reg[i].monthly)]).concat(
+          table: [1, 2, 3, 4].map((r, i) => [`Mức hưởng/tháng – vùng ${RN[i]}, tháng cuối đóng BHTN ${span(P)} (trần ${m(reg[i].cap)})`, m(reg[i].monthly)]).concat(
+            differs ? regPrev.map((u, i) => [`Mức hưởng/tháng – vùng ${RN[i]}, tháng cuối đóng BHTN ${span(PREV)} (trần ${m(u.cap)})`, m(u.monthly)]) : [],
             rows.map(({ y, u }) => [`Đóng ${y} năm (${y * 12} tháng) – vùng I`, `${u.duration} tháng × ${m(u.monthly)} = ${m(u.total)}`])
           ),
           faq: [
-            { q: `Lương ${tr(S)} thất nghiệp được bao nhiêu một tháng?`, a: `${m(reg[0].monthly)}/tháng ở vùng I${capped ? ' (mức trần)' : ''}; vùng IV ${m(reg[3].monthly)}.` },
+            { q: `Lương ${tr(S)} thất nghiệp được bao nhiêu một tháng?`, a: `${m(reg[0].monthly)}/tháng ở vùng I${capped ? ' (mức trần)' : ''}; vùng IV ${m(reg[3].monthly)} (tháng cuối cùng đóng BHTN ${span(P)}).${differs ? ` Nếu tháng cuối cùng đóng BHTN ${span(PREV)}: vùng I ${m(regPrev[0].monthly)}, vùng IV ${m(regPrev[3].monthly)}.` : ''}` },
             { q: 'Đóng bao lâu thì được hưởng 12 tháng trợ cấp thất nghiệp?', a: 'Từ đủ 144 tháng (12 năm) đóng BHTN trở lên; 12–36 tháng được 3 tháng, mỗi 12 tháng thêm được thêm 1 tháng.' }
           ]
         };
@@ -675,16 +689,16 @@ export function buildRecordContent(record) {
       if (!(N >= 1 && N <= 60)) { out = { h1: record.title || record.slug, intro: [record.title || ''], table: [], faq: [] }; break; }
       const mo = N * 12;
       const SAL = [7e6, 10e6, 15e6, 20e6, 30e6];
-      const s10 = severance(10e6, mo), j10 = jobLoss(10e6, mo), u10 = unemployment(10e6, mo, 1);
+      const s10 = severance(10e6, mo), j10 = jobLoss(10e6, mo), u10 = unemployment(10e6, mo, 1, P.from);
       out = {
         h1: `Làm ${N} năm nghỉ việc được bao nhiêu tiền trợ cấp?`,
         intro: [
           `Làm việc ${N} năm (${mo} tháng), lương bình quân 10 triệu, <b>chưa từng đóng bảo hiểm thất nghiệp</b>: trợ cấp thôi việc = 1/2 tháng lương × ${N} năm = <b>${m(s10.amount)}</b>; nếu bị mất việc do tái cơ cấu, thay đổi công nghệ thì trợ cấp mất việc là <b>${m(j10.amount)}</b> (1 tháng lương mỗi năm, ít nhất 2 tháng).`,
           `Lưu ý: thời gian <b>đã đóng BHTN không được tính</b> trợ cấp thôi việc – thay vào đó được hưởng trợ cấp thất nghiệp. Nếu cả ${N} năm đều đã đóng BHTN với lương 10 triệu, trợ cấp thôi việc bằng 0 nhưng được trợ cấp thất nghiệp ${u10.duration} tháng × ${m(u10.monthly)} = <b>${m(u10.total)}</b>.`,
-          `Bảng dưới so sánh hai trường hợp theo các mức lương (trợ cấp thất nghiệp tính ở vùng I, 60% lương, trần 5 lần lương tối thiểu vùng). ${basis}`
+          `Bảng dưới so sánh hai trường hợp theo các mức lương (trợ cấp thất nghiệp tính ở vùng I, 60% lương, trần 5 lần lương tối thiểu vùng${SAL.some((S) => [P, PREV].some((q) => q && unemployment(S, mo, 1, q.from).capped)) ? `; tháng cuối cùng đóng BHTN ${span(P)}` : '; các mức lương này chưa chạm trần nên kết quả không đổi theo kỳ lương tối thiểu vùng'}). ${basis}`
         ],
         table: SAL.map((S) => {
-          const sv = severance(S, mo), u = unemployment(S, mo, 1);
+          const sv = severance(S, mo), u = unemployment(S, mo, 1, P.from);
           return [`Lương ${tr(S)}`, `Chưa đóng BHTN: thôi việc ${m(sv.amount)} | Đã đóng BHTN cả ${N} năm: thất nghiệp ${u.duration} tháng × ${m(u.monthly)} = ${m(u.total)}`];
         }),
         faq: [

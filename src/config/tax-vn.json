@@ -1,15 +1,32 @@
 {
-  "_note": "Kỳ tính thuế 2026. Giảm trừ gia cảnh: NQ 110/2025/UBTVQH15. Biểu thuế 5 bậc: Luật Thuế TNCN 109/2025/QH15 (áp dụng cho tiền lương từ kỳ tính thuế 2026). Lương tối thiểu vùng: NĐ 293/2025/NĐ-CP (từ 01/01/2026). Lương cơ sở 2.530.000đ: NĐ 161/2026/NĐ-CP (từ 01/07/2026). Trần BHXH/BHYT = 20 x lương cơ sở; trần BHTN = 20 x lương tối thiểu vùng.",
+  "_note": "Kỳ tính thuế 2026. Giảm trừ gia cảnh: NQ 110/2025/UBTVQH15. Biểu thuế 5 bậc: Luật Thuế TNCN 109/2025/QH15 (áp dụng cho tiền lương từ kỳ tính thuế 2026). Lương tối thiểu vùng theo kỳ (regionalMinWagePeriods, trình duyệt tự chọn theo ngày): NĐ 293/2025/NĐ-CP (01/01/2026–31/12/2026), NĐ 399/2026/NĐ-CP (từ 01/01/2027). Lương cơ sở 2.530.000đ: NĐ 161/2026/NĐ-CP (từ 01/07/2026). Trần BHXH/BHYT = 20 x lương cơ sở; trần BHTN = 20 x lương tối thiểu vùng tại thời điểm đóng (khoản 2 Điều 34 Luật Việc làm 74/2025/QH15).",
   "effectiveFrom": "2026-01-01",
   "personalDeduction": 15500000,
   "dependentDeduction": 6200000,
   "baseSalary": 2530000,
-  "regionalMinWage": {
-    "1": 5310000,
-    "2": 4730000,
-    "3": 4140000,
-    "4": 3700000
-  },
+  "regionalMinWagePeriods": [
+    {
+      "from": "2026-01-01",
+      "source": "NĐ 293/2025/NĐ-CP",
+      "values": {
+        "1": 5310000,
+        "2": 4730000,
+        "3": 4140000,
+        "4": 3700000
+      }
+    },
+    {
+      "from": "2027-01-01",
+      "source": "NĐ 399/2026/NĐ-CP",
+      "_basis": "Khoản 1 Điều 3 NĐ 399/2026/NĐ-CP ngày 02/11/2026; hiệu lực 01/01/2027 và thay NĐ 293/2025/NĐ-CP (khoản 1, 2 Điều 5). Bản gốc: datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/399_2026_nd-cp_02112026_6-signed.signed.pdf",
+      "values": {
+        "1": 5700000,
+        "2": 5080000,
+        "3": 4450000,
+        "4": 4040000
+      }
+    }
+  ],
   "insuranceCapMultiplier": 20,
   "employee": {
     "bhxh": 0.08,
@@ -47,8 +64,9 @@
   "sources": [
     "https://luatvietnam.vn/tin-van-ban-moi/chinh-thuc-tang-luong-co-so-len-2530000-dong-thang-tu-01-7-2026-186-109005-article.html",
     "https://luatvietnam.vn/tin-van-ban-moi/ap-dung-bieu-thue-luy-tien-5-bac-tu-ky-tinh-thue-2026-186-106263-article.html",
-    "https://baochinhphu.vn/tang-luong-toi-thieu-vung-tu-1-1-2026-102251110175033018.htm"
+    "https://baochinhphu.vn/tang-luong-toi-thieu-vung-tu-1-1-2026-102251110175033018.htm",
+    "https://vanban.chinhphu.vn/?pageid=27160&docid=220166"
   ],
   "baseSalaryEffectiveFrom": "2026-07-01",
-  "verifiedAt": "2026-10-30"
+  "verifiedAt": "2026-12-01"
 }

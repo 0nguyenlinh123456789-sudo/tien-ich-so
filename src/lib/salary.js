@@ -3,6 +3,52 @@ import TAX from '../config/tax-vn.json';
 
 export const TAX_CONFIG = TAX;
 
+// Regional minimum wage by period (tax-vn.json -> regionalMinWagePeriods, sorted by `from`).
+// - from 2026-01-01: ND 293/2025/ND-CP (I 5,310,000 / II 4,730,000 / III 4,140,000 / IV 3,700,000)
+// - from 2027-01-01: ND 399/2026/ND-CP Art. 3(1), in force 01/01/2027 per Art. 5(1)
+//   (I 5,700,000 / II 5,080,000 / III 4,450,000 / IV 4,040,000)
+// The period is picked at call time from the given date (browser: new Date()), so the switch on
+// 01/01/2027 happens in the visitor's browser without a rebuild. Only a push to main deploys.
+// `until` = first day of the next period (exclusive), null for the latest one.
+export const MIN_WAGE_PERIODS = [...TAX.regionalMinWagePeriods]
+  .sort((a, b) => a.from.localeCompare(b.from))
+  .map((p, i, a) => ({ ...p, until: a[i + 1] ? a[i + 1].from : null }));
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const monthYear = (iso) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const monthBefore = (iso) => {
+  let y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)) - 1;
+  if (m === 0) { m = 12; y -= 1; }
+  return `${pad2(m)}/${y}`;
+};
+
+/** "01/2026 – 12/2026" or "từ 01/2027" / "from 01/2027". */
+export function periodRange(p, lang = 'vi') {
+  if (p.until) return `${monthYear(p.from)} – ${monthBefore(p.until)}`;
+  return `${lang === 'en' ? 'from' : 'từ'} ${monthYear(p.from)}`;
+}
+
+/** 'YYYY-MM-DD' for a Date (local calendar, not UTC) or for a 'YYYY-MM' / 'YYYY-MM-DD' string. Anything else: today. */
+export function toIsoDay(at) {
+  if (typeof at === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(at)) return at.length === 7 ? `${at}-01` : at;
+  const d = at instanceof Date && !Number.isNaN(at.getTime()) ? at : new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** Period in force on `at`; dates before the first period fall back to the first one. */
+export function minWagePeriod(at) {
+  const day = toIsoDay(at);
+  let p = MIN_WAGE_PERIODS[0];
+  for (const q of MIN_WAGE_PERIODS) if (q.from <= day) p = q;
+  return p;
+}
+
+/** Monthly regional minimum wage for region 1..4 on `at` (unknown region -> region 1). */
+export function regionalMinWage(region = 1, at) {
+  const v = minWagePeriod(at).values;
+  return v[String(region)] || v['1'];
+}
+
 export function progressiveTax(assessable, brackets = TAX.taxBrackets) {
   let remaining = Math.max(0, assessable);
   let lower = 0;
@@ -28,12 +74,16 @@ export function progressiveTax(assessable, brackets = TAX.taxBrackets) {
  * @param {number} [p.dependents]
  * @param {number|string} [p.region]   1..4
  * @param {number} [p.nonTaxable]      Tax-exempt allowances included in gross (meal, phone...)
+ * @param {Date|string} [p.date]       Salary month (Date or 'YYYY-MM[-DD]'); default today. Picks the
+ *                                     regional minimum wage for the BHTN cap: 20 x the wage "tại thời điểm
+ *                                     đóng" (Luật Việc làm 74/2025/QH15, khoản 2 Điều 34).
  */
-export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1, nonTaxable = 0 }) {
+export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1, nonTaxable = 0, date }) {
   gross = Math.max(0, Number(gross) || 0);
   const insBase = insuranceSalary && Number(insuranceSalary) > 0 ? Number(insuranceSalary) : gross;
   const capSocial = TAX.baseSalary * TAX.insuranceCapMultiplier;
-  const minWage = TAX.regionalMinWage[String(region)] || TAX.regionalMinWage['1'];
+  const mw = minWagePeriod(date);
+  const minWage = mw.values[String(region)] || mw.values['1'];
   const capUnemployment = minWage * TAX.insuranceCapMultiplier;
 
   const bhxhBase = Math.min(insBase, capSocial);
@@ -64,6 +114,9 @@ export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1,
     insBase,
     bhxhBase,
     bhtnBase,
+    minWage,
+    capUnemployment,
+    minWagePeriod: { from: mw.from, until: mw.until, source: mw.source },
     bhxh,
     bhyt,
     bhtn,
