@@ -33,7 +33,7 @@ const actions = [
 </div>
 
 <script>
-  import { textStats, topWords, TRANSFORMS } from '../../lib/text-tools.js';
+  import { textStats, topWords, TRANSFORMS, smsInfo, stripVietnamese } from '../../lib/text-tools.js';
   import { statCards, bars } from '../../lib/viz.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="textcount"]').forEach((root) => {
@@ -59,8 +59,12 @@ const actions = [
         { label: vi ? 'Đoạn' : 'Paragraphs', value: nf(r.paragraphs), tone: 'amber' }
       ])}</div>`;
       h += `<div class="mt-3 grid gap-1 text-sm"><div class="flex justify-between gap-3"><span>${vi ? 'Thời gian đọc (~200 từ/phút)' : 'Reading time (~200 wpm)'}</span><b>${mins(r.readMin)}</b></div><div class="flex justify-between gap-3"><span>${vi ? 'Thời gian nói, thuyết trình (~130 từ/phút)' : 'Speaking time (~130 wpm)'}</span><b>${mins(r.speakMin)}</b></div><div class="flex justify-between gap-3"><span>${vi ? 'Số dòng' : 'Lines'}</span><b>${nf(r.lines)}</b></div></div>`;
-      const limits: [string, number][] = [[vi ? 'Tiêu đề SEO' : 'SEO title', 60], [vi ? 'Mô tả SEO' : 'Meta description', 155], ['SMS', 160], ['X / Twitter', 280]];
-      h += `<div class="mt-4 text-sm font-semibold">${vi ? 'Giới hạn ký tự phổ biến' : 'Common character limits'}</div><div class="mt-1 grid gap-1 text-sm">` + limits.map(([l, n]) => `<div class="flex justify-between gap-3"><span>${l} (${n})</span><b class="${r.chars > n ? 'text-rose-600' : 'text-emerald-700'}">${r.chars > n ? (vi ? 'vượt ' : 'over by ') + nf(r.chars - n) : (vi ? 'còn ' : 'left: ') + nf(n - r.chars)}</b></div>`).join('') + `</div>`;
+      const limits: [string, number][] = [[vi ? 'Tiêu đề SEO' : 'SEO title', 60], [vi ? 'Mô tả SEO' : 'Meta description', 155], ['X / Twitter', 280]];
+      // SMS: có chữ ngoài bảng GSM 7-bit (ă, ê, ơ, đ, dấu thanh…) thì cả tin gửi dạng Unicode, 70 ký tự/tin.
+      const sms = smsInfo(ta.value), smsPlain = sms.unicode ? smsInfo(stripVietnamese(ta.value)) : sms;
+      const smsRow = `<div class="flex justify-between gap-3"><span>SMS (${sms.unicode ? (vi ? 'có dấu/Unicode: 70, nối tin 67 ký tự/tin' : 'Unicode: 70, 67 per part') : (vi ? 'không dấu: 160, nối tin 153 ký tự/tin' : 'GSM: 160, 153 per part')})</span><b class="${sms.parts > 1 ? 'text-amber-700' : 'text-emerald-700'}">${nf(sms.parts)} ${vi ? 'tin' : sms.parts === 1 ? 'message' : 'messages'} · ${vi ? 'còn' : 'left'} ${nf(sms.left)}</b></div>`
+        + (sms.unicode && smsPlain.parts < sms.parts ? `<div class="text-xs text-slate-500">${vi ? `Bấm "Bỏ dấu tiếng Việt" thì còn ${nf(smsPlain.parts)} tin.` : `Removing accents brings it to ${nf(smsPlain.parts)}.`}</div>` : '');
+      h += `<div class="mt-4 text-sm font-semibold">${vi ? 'Giới hạn ký tự phổ biến' : 'Common character limits'}</div><div class="mt-1 grid gap-1 text-sm">` + limits.map(([l, n]) => `<div class="flex justify-between gap-3"><span>${l} (${n})</span><b class="${r.chars > n ? 'text-rose-600' : 'text-emerald-700'}">${r.chars > n ? (vi ? 'vượt ' : 'over by ') + nf(r.chars - n) : (vi ? 'còn ' : 'left: ') + nf(n - r.chars)}</b></div>`).join('') + smsRow + `</div>`;
       const tw = topWords(ta.value);
       if (tw.length) h += bars(tw.map(([w, c]) => ({ label: w, value: c })), { title: vi ? 'Từ xuất hiện nhiều nhất' : 'Most frequent words', format: (x: number) => nf(x) });
       out.innerHTML = h;

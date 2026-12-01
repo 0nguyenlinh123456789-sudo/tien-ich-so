@@ -4,12 +4,50 @@ export function stripVietnamese(s) {
   return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 }
 
+// Short abbreviations whose dot is followed by a space but does not end a sentence ("TP. Hồ Chí Minh", "ThS. Lan").
+const ABBR = new Set(['tp', 'tx', 'tt', 'q', 'p', 'ths', 'ts', 'pgs', 'gs', 'bs', 'mr', 'mrs', 'ms', 'dr', 'tr', 'vd']);
+const HAS_TEXT = /[\p{L}\p{N}]/u;
+
+/** Sentences: a terminator counts only before whitespace or the end, so "15.000.000", "TP.HCM", "abc.vn" stay inside one. */
+export function countSentences(s) {
+  const t = String(s);
+  const re = /[.!?…]+["'”’»)\]]*(?=\s|$)/gu;
+  let n = 0, last = 0, m;
+  while ((m = re.exec(t))) {
+    const word = (t.slice(last, m.index).match(/(\p{L}+)$/u) || [])[1];
+    if (m[0] === '.' && word && ABBR.has(word.toLocaleLowerCase('vi')) && /^\s+\S/u.test(t.slice(m.index + 1))) continue;
+    if (HAS_TEXT.test(t.slice(last, m.index))) n++;
+    last = m.index + m[0].length;
+  }
+  return n + (HAS_TEXT.test(t.slice(last)) ? 1 : 0);
+}
+
+// GSM 03.38 default alphabet (3GPP TS 23.038): 7-bit, 160 chars per SMS, 153 per part of a long SMS;
+// the extension table costs 2. Any other character (ă â ê ô ơ ư đ, most tone marks, emoji) switches the
+// whole message to UCS-2: 70 per SMS, 67 per part, counted in UTF-16 units.
+const GSM = new Set("@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà");
+const GSM_EXT = new Set('\f^{}\\[~]|€');
+
+export function smsInfo(s) {
+  const t = String(s).normalize('NFC');
+  let septets = 0, unicode = false;
+  for (const ch of t) {
+    if (GSM.has(ch)) septets += 1;
+    else if (GSM_EXT.has(ch)) septets += 2;
+    else { unicode = true; break; }
+  }
+  const length = unicode ? t.length : septets;
+  const [single, multi] = unicode ? [70, 67] : [160, 153];
+  const parts = length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi);
+  return { unicode, length, single, multi, parts, left: (parts <= 1 ? single : parts * multi) - length };
+}
+
 export function textStats(s) {
   const t = String(s);
   const words = t.trim() ? t.trim().split(/\s+/u).filter((w) => /[\p{L}\p{N}]/u.test(w)) : [];
   const chars = [...t.normalize('NFC')].length;
   const noSpace = [...t.normalize('NFC').replace(/\s/g, '')].length;
-  const sentences = (t.match(/[^.!?…]+[.!?…]+|[^.!?…]+$/gu) || []).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
+  const sentences = countSentences(t);
   const paragraphs = t.split(/\n\s*\n/).filter((x) => x.trim()).length;
   const lines = t ? t.split('\n').length : 0;
   // Tốc độ đọc trung bình ~200 từ/phút, nói ~130 từ/phút.
