@@ -1,6 +1,7 @@
 ---
 import MonetizedResult from '../MonetizedResult.astro';
 import { ID_PHOTO_PRESETS } from '../../lib/image-editor.js';
+import { SHEET_PAPERS, SHEET_PHOTOS } from '../../lib/photo-sheet.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
@@ -24,10 +25,10 @@ const vi = lang === 'vi';
       </div>
     </div>
 
-    <!-- Cảnh báo khi chọn nhầm file ảnh rỗng 2.1 KB đã tải trước đó -->
+    <!-- Cảnh báo khi ảnh được chọn gần như một màu trơn (không có người trong ảnh) -->
     <div data-blank-warn class="hidden rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 shadow-2xs">
-      <div class="font-bold text-amber-900">⚠️ {vi ? 'Phát hiện file bạn vừa chọn là ảnh màu trơn 2.1 KB (không có hình người bên trong)!' : 'The file you selected is a solid color image (2.1 KB) with no person inside!'}</div>
-      <div class="mt-1 text-amber-800">{vi ? 'Nguyên nhân: Bạn vừa chọn nhầm file "…-id3x4.jpg" (2.1 KB) nằm trong thư mục Tải xuống từ lần xuất lỗi trước đó. Hãy bấm chọn lại file ảnh gốc (~196.9 KB ban đầu) trong máy tính của bạn hoặc bấm các nút "Nhân vật mẫu" ở trên!' : 'You selected the previously downloaded 2.1 KB blank file from your Downloads folder. Please select your original photo (~197 KB) or click a Sample Portrait above!'}</div>
+      <div class="font-bold text-amber-900">⚠️ {vi ? 'Ảnh bạn chọn gần như một màu trơn, không thấy người trong ảnh.' : 'The photo you picked is almost a single flat colour, with no person in it.'}</div>
+      <div class="mt-1 text-amber-800">{vi ? 'Hãy chọn lại ảnh chân dung gốc, hoặc bấm một ảnh mẫu ở trên để thử công cụ.' : 'Pick your original portrait again, or tap a sample portrait above to try the tool.'}</div>
     </div>
 
     <!-- Khung xem trước nhân vật trực tiếp ngay trong cụm sửa ảnh -->
@@ -101,11 +102,11 @@ const vi = lang === 'vi';
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="text-[11px] font-semibold text-slate-600" for="cp-w">{vi ? 'Rộng (px)' : 'Width (px)'}</label>
-            <input id="cp-w" name="maxWidth" type="number" min="80" max="8000" value="1920" class="input py-1.5 text-sm" />
+            <input id="cp-w" name="maxWidth" type="number" inputmode="numeric" min="80" max="8000" value="1920" class="input py-1.5 text-base sm:text-sm" />
           </div>
           <div>
             <label class="text-[11px] font-semibold text-slate-600" for="cp-h">{vi ? 'Cao (px)' : 'Height (px)'}</label>
-            <input id="cp-h" name="maxHeight" type="number" min="80" max="8000" value="1920" class="input py-1.5 text-sm" />
+            <input id="cp-h" name="maxHeight" type="number" inputmode="numeric" min="80" max="8000" value="1920" class="input py-1.5 text-base sm:text-sm" />
           </div>
         </div>
       </div>
@@ -130,7 +131,7 @@ const vi = lang === 'vi';
         <div class="grid grid-cols-2 gap-2 items-end">
           <div>
             <label class="text-[11px] font-semibold text-slate-600" for="cp-f">{vi ? 'Định dạng' : 'Format'}</label>
-            <select id="cp-f" name="format" class="input py-1.5 text-sm">
+            <select id="cp-f" name="format" class="input py-1.5 text-base sm:text-sm">
               <option value="image/jpeg" selected>JPEG (.jpg)</option>
               <option value="image/webp">WebP (.webp)</option>
               <option value="image/png">PNG (.png)</option>
@@ -153,6 +154,44 @@ const vi = lang === 'vi';
   <MonetizedResult context="tools" lang={lang}>
     <div data-out="summary" class="mb-4"></div>
     <div data-out="list" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+
+    {/* Tờ in ảnh thẻ: nhiều ảnh trên giấy 10×15 / 13×18 / A4 ở 300 dpi (bố cục: src/lib/photo-sheet.js) */}
+    <div data-sheet class="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+      <h3 class="text-base font-bold text-slate-900">🖨 {vi ? 'Tờ in ảnh thẻ' : 'Printable photo sheet'}</h3>
+      <p class="mt-1 text-sm text-slate-600">{vi ? 'Xếp nhiều ảnh lên một tờ giấy ảnh ở 300 dpi, có đường cắt mảnh quanh từng ảnh. Tải file JPEG rồi mang ra tiệm in hoặc in tại nhà.' : 'Lays several photos out on one sheet of photo paper at 300 dpi with thin cut lines around each. Download the JPEG and print it at a photo shop or at home.'}</p>
+      <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div data-sheet-src-wrap hidden class="min-w-0">
+          <label class="label" for="sh-src">{vi ? 'Ảnh dùng' : 'Photo to use'}</label>
+          <select id="sh-src" data-sheet-src class="input"></select>
+        </div>
+        <div class="min-w-0">
+          <label class="label" for="sh-photo">{vi ? 'Cỡ ảnh' : 'Photo size'}</label>
+          <select id="sh-photo" data-sheet-photo class="input">
+            {SHEET_PHOTOS.map((p) => <option value={p.id}>{vi ? p.vi : p.en}</option>)}
+          </select>
+        </div>
+        <div class="min-w-0">
+          <label class="label" for="sh-paper">{vi ? 'Khổ giấy' : 'Paper'}</label>
+          <select id="sh-paper" data-sheet-paper class="input">
+            {SHEET_PAPERS.map((p) => <option value={p.id}>{vi ? p.vi : p.en}</option>)}
+          </select>
+        </div>
+        <div class="min-w-0">
+          <label class="label" for="sh-count">{vi ? 'Số ảnh trên tờ' : 'Photos on the sheet'}</label>
+          <input id="sh-count" data-sheet-count type="number" inputmode="numeric" min="1" step="1" class="input" placeholder={vi ? 'Để trống = xếp kín tờ' : 'Blank = fill the sheet'} />
+        </div>
+      </div>
+      <p data-sheet-info class="mt-3 text-sm font-semibold text-slate-800" aria-live="polite"></p>
+      <p data-sheet-warn class="mt-1 hidden text-xs font-semibold text-amber-700"></p>
+      <div class="mt-3 flex justify-center overflow-hidden rounded-xl bg-slate-200/70 p-3">
+        <canvas data-sheet-canvas width="300" height="200" class="h-auto max-h-[60vh] w-auto max-w-full bg-white shadow sm:max-h-[28rem]"></canvas>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <button type="button" class="btn-primary" data-sheet-dl>⬇ {vi ? 'Tải tờ in (JPEG)' : 'Download sheet (JPEG)'}</button>
+      </div>
+      <p class="mt-2 text-xs leading-relaxed text-slate-500">{vi ? 'Khi in: chọn đúng khổ giấy và tỉ lệ 100% (Actual size), không chọn "Vừa trang giấy" (Fit to page); ở tiệm, dặn in tràn khổ và không co giãn ảnh. Cắt theo các đường mảnh. Máy in có thể lệch vài phần mười mm, nên hãy đo thử một ảnh trước khi cắt cả tờ.' : 'When printing: pick the matching paper size and 100% scale (Actual size), not "Fit to page"; at a shop, ask for a borderless print with no resizing. Cut along the thin lines. Printers can be off by a few tenths of a millimetre, so measure one photo before cutting the whole sheet.'}</p>
+    </div>
+
     <div slot="bottom" class="mt-6 flex justify-center">
       <button type="button" class="btn-primary" data-action="zip">⬇ {vi ? 'Tải tất cả (ZIP)' : 'Download all (ZIP)'}</button>
     </div>
@@ -164,6 +203,7 @@ const vi = lang === 'vi';
   import { downloadBlob, escapeHtml } from '../../lib/format.js';
   import { openImageEditor, replaceBackgroundWithCheck, encodeCanvasToTarget, extOfMime, BLEED_WARN, ID_PHOTO_PRESETS } from '../../lib/image-editor.js';
   import { showResult } from '../../scripts/form-state.js';
+  import { layoutPhotoSheet, assignPhotosToCells, coverCrop, setJpegDpi, sheetPhotoForPreset, mmToPx, SHEET_DPI, SHEET_PAPERS, SHEET_PHOTOS } from '../../lib/photo-sheet.js';
 
   const kb = (n: number) => (n / 1024 < 1024 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB');
   const ext = extOfMime;
@@ -175,6 +215,17 @@ const vi = lang === 'vi';
       r.onerror = rej;
       r.readAsDataURL(file);
     });
+  }
+
+  // Ảnh cắt đúng cỡ cm (vd. 354×472 px = 3×4 cm ở 300 dpi) được ghi 300 dpi vào đầu file JPEG, để Word và phần
+  // mềm in hiểu đúng cỡ (canvas không tự ghi dpi). Sửa tại chỗ nên dung lượng không đổi; nếu phải chèn thêm byte
+  // mà vượt mức KB đã chọn thì giữ file gốc.
+  const printSizeOf = (w: number, h: number) => SHEET_PHOTOS.find((p: any) => mmToPx(p.wMm) === w && mmToPx(p.hMm) === h);
+  async function stampDpi(blob: Blob, maxBytes = 0): Promise<Blob> {
+    if (blob.type !== 'image/jpeg') return blob;
+    const out = setJpegDpi(new Uint8Array(await blob.arrayBuffer()), SHEET_DPI);
+    if (maxBytes && out.length > maxBytes) return blob;
+    return new Blob([out], { type: 'image/jpeg' });
   }
 
   function checkIsSolidBlank(canvas: HTMLCanvasElement): boolean {
@@ -447,7 +498,12 @@ const vi = lang === 'vi';
       // Cỡ ảnh thẻ (px) phải giữ nguyên: chỉ hạ chất lượng, không thu nhỏ.
       keepSize: o.cropMode !== 'orig'
     });
-    const resBlob = await (await fetch(encoded.dataUrl)).blob();
+    let resBlob = await (await fetch(encoded.dataUrl)).blob();
+    let dpi = 0;
+    if (o.cropMode !== 'orig' && printSizeOf(encoded.width, encoded.height)) {
+      const stamped = await stampDpi(resBlob, encoded.targetBytes);
+      if (stamped !== resBlob) { resBlob = stamped; dpi = SHEET_DPI; }
+    }
     const noChange = !o.bgColor && o.cropMode === 'orig' && !o.targetKb && resBlob.size >= file.size && w === origW && file.type === encoded.format;
     return {
       blob: noChange ? file : resBlob,
@@ -463,13 +519,14 @@ const vi = lang === 'vi';
       overTarget: encoded.overTarget,
       resized: encoded.resized,
       formatChanged: encoded.formatChanged,
-      bleed
+      bleed,
+      dpi
     };
   }
 
   type Item = {
     name: string; blob: Blob; origSrc: string; w: number; h: number; origW?: number; origH?: number; isBlankInput?: boolean;
-    targetBytes?: number; overTarget?: boolean; resized?: boolean; formatChanged?: boolean; bleed?: number;
+    targetBytes?: number; overTarget?: boolean; resized?: boolean; formatChanged?: boolean; bleed?: number; dpi?: number;
   };
 
   document.querySelectorAll<HTMLElement>('[data-tool="compress"]').forEach((root) => {
@@ -496,6 +553,15 @@ const vi = lang === 'vi';
     const liveDlLink = form.querySelector<HTMLAnchorElement>('[data-live-dl]')!;
     const blankWarn = form.querySelector<HTMLElement>('[data-blank-warn]')!;
     const liveWarn = form.querySelector<HTMLElement>('[data-live-warn]');
+    const sheet = root.querySelector<HTMLElement>('[data-sheet]')!;
+    const shCanvas = sheet.querySelector<HTMLCanvasElement>('[data-sheet-canvas]')!;
+    const shPhoto = sheet.querySelector<HTMLSelectElement>('[data-sheet-photo]')!;
+    const shPaper = sheet.querySelector<HTMLSelectElement>('[data-sheet-paper]')!;
+    const shCount = sheet.querySelector<HTMLInputElement>('[data-sheet-count]')!;
+    const shSrc = sheet.querySelector<HTMLSelectElement>('[data-sheet-src]')!;
+    const shSrcWrap = sheet.querySelector<HTMLElement>('[data-sheet-src-wrap]')!;
+    const shInfo = sheet.querySelector<HTMLElement>('[data-sheet-info]')!;
+    const shWarn = sheet.querySelector<HTMLElement>('[data-sheet-warn]')!;
 
     let files: File[] = [];
     let results: Item[] = [];
@@ -539,6 +605,9 @@ const vi = lang === 'vi';
       wInp.value = b.dataset.w || '1920';
       hInp.value = b.dataset.h || '1920';
       markGroup(b.parentElement!, b);
+      // Tờ in dùng luôn cỡ vừa chọn.
+      const sheetPhoto = sheetPhotoForPreset(cropInp.value);
+      if (sheetPhoto) shPhoto.value = sheetPhoto;
       // Cỡ có màu nền bắt buộc (hộ chiếu VN: nền trắng) thì chọn sẵn màu đó.
       const presetBg = (b.dataset.bg || '').toLowerCase();
       const bgBtn = presetBg ? form.querySelector<HTMLElement>(`[data-bg-group] button[data-bg-val="${presetBg}"]`) : null;
@@ -604,9 +673,14 @@ const vi = lang === 'vi';
         format: fmtSel.value
       }, lang);
       if (!edited) return;
-      const newBlob = await (await fetch(edited.dataUrl)).blob();
+      let newBlob = await (await fetch(edited.dataUrl)).blob();
+      let dpi = 0;
+      if (printSizeOf(edited.width, edited.height)) {
+        const stamped = await stampDpi(newBlob, edited.targetBytes);
+        if (stamped !== newBlob) { newBlob = stamped; dpi = SHEET_DPI; }
+      }
       const name = item.name.replace(/\.[^.]+$/, '') + '.' + ext(edited.format || newBlob.type);
-      results[idx] = { ...item, name, blob: newBlob, w: edited.width, h: edited.height, targetBytes: edited.targetBytes, overTarget: edited.overTarget, formatChanged: edited.formatChanged, resized: false, bleed: 0 };
+      results[idx] = { ...item, name, blob: newBlob, w: edited.width, h: edited.height, targetBytes: edited.targetBytes, overTarget: edited.overTarget, formatChanged: edited.formatChanged, resized: false, bleed: 0, dpi };
       renderCards();
     };
 
@@ -626,8 +700,84 @@ const vi = lang === 'vi';
       if (r.formatChanged) notes.push({ cls: 'text-amber-700', text: vi ? 'Đã lưu JPEG vì PNG không nén theo KB được.' : 'Saved as JPEG: PNG cannot be compressed to a KB limit.' });
       if (r.resized) notes.push({ cls: 'text-amber-700', text: vi ? `Đã thu nhỏ còn ${r.w}×${r.h} px để đạt dung lượng.` : `Scaled down to ${r.w}×${r.h} px to meet the limit.` });
       if ((r.bleed || 0) > BLEED_WARN) notes.push({ cls: 'text-amber-700', text: vi ? '⚠ Phần áo cũng bị đổi màu (áo gần trùng màu tường). Bấm "✎ Cắt & Đổi nền" rồi dùng cọ "Giữ người" để tô lại.' : '⚠ The clothes changed colour too (close to the wall colour). Open "✎ Fine-tune" and paint them back with "Keep body".' });
+      const printSize: any = r.dpi ? printSizeOf(r.w, r.h) : null;
+      if (printSize) notes.push({ cls: 'text-slate-500', text: vi
+        ? `File ghi ${r.dpi} dpi: in ở tỉ lệ 100% ra đúng ${printSize.vi}.`
+        : `Saved at ${r.dpi} dpi: prints at ${printSize.en} at 100% scale.` });
       return notes;
     };
+
+    // ----- Tờ in ảnh thẻ: vẽ lại mỗi khi đổi ảnh, cỡ ảnh, khổ giấy hoặc số ảnh -----
+    let sheetToken = 0;
+    let sheetLayout: any = null;
+    let sheetTimer: any = null;
+    const drawSheet = async () => {
+      const my = ++sheetToken;
+      const picked = shSrc.value === 'all' ? results : [results[Number(shSrc.value) || 0] || results[0]].filter(Boolean);
+      if (!picked.length) { sheetLayout = null; return; }
+      const L = layoutPhotoSheet({ paper: shPaper.value, photo: shPhoto.value, count: Number(shCount.value) || 0 });
+      shCount.max = String(L.capacity);
+      let bitmaps: ImageBitmap[] = [];
+      try { bitmaps = await Promise.all(picked.map((r) => createImageBitmap(r.blob))); } catch { return; }
+      if (my !== sheetToken) { bitmaps.forEach((b) => b.close()); return; }
+      shCanvas.width = L.sheetW;
+      shCanvas.height = L.sheetH;
+      const ctx = shCanvas.getContext('2d')!;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, L.sheetW, L.sheetH);
+      ctx.fillStyle = '#9ca3af';
+      L.lines.forEach((ln: any) => ctx.fillRect(ln.x, ln.y, ln.w, ln.h));
+      ctx.imageSmoothingQuality = 'high';
+      const who = assignPhotosToCells(L.count, bitmaps.length);
+      let cropped = false, upscaled = false;
+      L.cells.forEach((c: any, i: number) => {
+        const bmp = bitmaps[who[i]];
+        const k = coverCrop(bmp.width, bmp.height, c.w, c.h);
+        cropped = cropped || k.cropped;
+        upscaled = upscaled || k.sw < c.w * 0.9;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.drawImage(bmp, k.sx, k.sy, k.sw, k.sh, c.x, c.y, c.w, c.h);
+      });
+      bitmaps.forEach((b) => b.close());
+      sheetLayout = L;
+      const ph: any = SHEET_PHOTOS.find((p: any) => p.id === L.photo);
+      const pp: any = SHEET_PAPERS.find((p: any) => p.id === L.paper);
+      const asked = Math.floor(Number(shCount.value) || 0);
+      shInfo.textContent = (vi
+        ? `${L.count} ảnh ${ph.vi} trên giấy ${pp.vi}${L.landscape ? ', giấy nằm ngang' : ''} · ${L.sheetW}×${L.sheetH} px · ${L.dpi} dpi`
+        : `${L.count} × ${ph.en} on ${pp.en}${L.landscape ? ', landscape' : ''} · ${L.sheetW}×${L.sheetH} px · ${L.dpi} dpi`)
+        + (asked > L.capacity ? (vi ? ` (tờ này xếp tối đa ${L.capacity} ảnh)` : ` (this sheet holds at most ${L.capacity})`) : '');
+      const warns: string[] = [];
+      if (cropped) warns.push(vi
+        ? `Ảnh chưa đúng tỉ lệ ${ph.vi} nên tờ in tự cắt bớt phần thừa. Chọn cỡ này ở mục 2 để công cụ căn khung trước.`
+        : `The photo is not in the ${ph.en} ratio, so the sheet trims the excess. Pick this size in step 2 to frame it first.`);
+      if (upscaled) warns.push(vi
+        ? 'Ảnh nguồn nhỏ hơn cỡ in nên bản in sẽ kém nét. Hãy xử lý lại ảnh ở cỡ lớn hơn.'
+        : 'The source photo is smaller than the print size, so the print will look soft. Process it at a larger size.');
+      shWarn.textContent = warns.join(' ');
+      shWarn.classList.toggle('hidden', !warns.length);
+    };
+    const syncSheet = () => {
+      const prev = shSrc.value;
+      shSrc.innerHTML = results.map((r, i) => `<option value="${i}">${escapeHtml(r.name)}</option>`).join('')
+        + (results.length > 1 ? `<option value="all">${vi ? 'Tất cả ảnh (chia đều các ô)' : 'All photos (shared evenly)'}</option>` : '');
+      if ([...shSrc.options].some((o) => o.value === prev)) shSrc.value = prev;
+      shSrcWrap.hidden = results.length < 2;
+      sheet.hidden = !results.length;
+      drawSheet();
+    };
+    [shPhoto, shPaper, shSrc].forEach((el) => el.addEventListener('change', () => drawSheet()));
+    shCount.addEventListener('input', () => { clearTimeout(sheetTimer); sheetTimer = setTimeout(drawSheet, 150); });
+    sheet.querySelector<HTMLButtonElement>('[data-sheet-dl]')!.addEventListener('click', () => {
+      const L = sheetLayout;
+      if (!L || !results.length) return;
+      shCanvas.toBlob(async (b) => {
+        if (!b) return;
+        const bytes = setJpegDpi(new Uint8Array(await b.arrayBuffer()), SHEET_DPI);
+        downloadBlob(`to-in-anh-the-${L.photo}-${L.paper}.jpg`, new Blob([bytes], { type: 'image/jpeg' }));
+      }, 'image/jpeg', 0.95);
+    });
 
     const renderCards = () => {
       previewUrls.forEach((u) => URL.revokeObjectURL(u));
@@ -679,7 +829,8 @@ const vi = lang === 'vi';
       out('summary').innerHTML = `<div class="grid gap-3 sm:grid-cols-3">
         <div class="stat"><div class="stat-label">${vi ? 'Dung lượng gốc' : 'Original size'}</div><div class="stat-value">${kb(before)}</div></div>
         <div class="stat"><div class="stat-label">${vi ? 'Dung lượng sau xử lý' : 'Output size'}</div><div class="stat-value text-emerald-700">${kb(after)}</div></div>
-        <div class="stat"><div class="stat-label">${vi ? 'Đã giảm' : 'Saved'}</div><div class="stat-value">${before && after < before ? ((1 - after / before) * 100).toFixed(1) + '%' : 'Chuẩn kích thước'}</div></div></div>`;
+        <div class="stat"><div class="stat-label">${vi ? 'Đã giảm' : 'Saved'}</div><div class="stat-value">${before && after < before ? ((1 - after / before) * 100).toFixed(1) + '%' : (vi ? 'Không giảm' : 'None')}</div></div></div>`;
+      syncSheet();
     };
 
     out('list').addEventListener('click', (ev) => {
@@ -716,7 +867,7 @@ const vi = lang === 'vi';
           const suffix = o.cropMode !== 'orig' ? `-${o.cropMode}` : '-edited';
           const name = f.name.replace(/\.[^.]+$/, '') + suffix + '.' + ext(r.format);
           nextResults.push({ name, blob: r.blob, origSrc, w: r.w, h: r.h, origW: r.origW, origH: r.origH, isBlankInput: r.isBlankInput,
-            targetBytes: r.targetBytes, overTarget: r.overTarget, resized: r.resized, formatChanged: r.formatChanged, bleed: r.bleed });
+            targetBytes: r.targetBytes, overTarget: r.overTarget, resized: r.resized, formatChanged: r.formatChanged, bleed: r.bleed, dpi: r.dpi });
         } catch (err: any) {
           const card = document.createElement('div');
           card.className = 'rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700';
