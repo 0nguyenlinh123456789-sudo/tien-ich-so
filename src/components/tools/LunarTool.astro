@@ -1,100 +1,184 @@
 ---
+import { toolUrl, sectionUrl } from '../../data/tools.js';
+import { getAllRecords } from '../../lib/routes.js';
+import { YEAR_MIN, YEAR_MAX, daysInSolarMonth, jdFromDate } from '../../lib/lunar.js';
+
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
 const vi = lang === 'vi';
 // Trang 'Lịch âm ngày d/m/y' truyền { d, m, y }, trang 'Lịch âm tháng m năm y' truyền { m, y }: lịch mở đúng tháng đó;
-// trang ngày còn điền sẵn ô đổi ngày và đổi ngay khi tải (autorun). Ngoài khoảng ô nhập cho phép thì bỏ qua preset.
+// trang ngày còn điền sẵn ô đổi ngày, đổi ngay khi tải (autorun) và chọn sẵn ngày đó trên lịch. Ngoài khoảng ô nhập cho phép thì bỏ qua preset.
 const int = (v: any) => (v == null || v === '' ? NaN : Number(v));
 const pm = int(preset.m), py = int(preset.y), pd = int(preset.d);
-const hasMonth = Number.isInteger(pm) && pm >= 1 && pm <= 12 && Number.isInteger(py) && py >= 1900 && py <= 2199;
-const hasDay = hasMonth && Number.isInteger(pd) && pd >= 1 && pd <= new Date(py, pm, 0).getDate();
+const hasMonth = Number.isInteger(pm) && pm >= 1 && pm <= 12 && Number.isInteger(py) && py >= YEAR_MIN && py <= YEAR_MAX;
+const hasDay = hasMonth && Number.isInteger(pd) && pd >= 1 && pd <= daysInSolarMonth(pm, py);
+
+// Các trang "lịch âm ngày d/m/y" đã xuất bản, gộp thành khoảng ngày liên tiếp theo số ngày Julius ("2461345-2461404"):
+// thẻ chi tiết chỉ nối tới trang ngày khi trang đó có thật. Tính một lần cho cả lượt build.
+const g = globalThis as any;
+const dayRanges: string = vi ? (g.__LUNAR_DAY_RANGES__ ??= (() => {
+  const jds: number[] = [];
+  for (const r of getAllRecords()) {
+    const q = r.params || {};
+    if (r.tool !== 'lunar' || r.lang !== 'vi' || !q.d || r.slug !== `lich-am-ngay-${q.d}-thang-${q.m}-nam-${q.y}`) continue;
+    jds.push(jdFromDate(Number(q.d), Number(q.m), Number(q.y)));
+  }
+  jds.sort((a, b) => a - b);
+  const ranges: number[][] = [];
+  for (const jd of jds) {
+    const last = ranges[ranges.length - 1];
+    if (last && jd <= last[1] + 1) last[1] = jd; else ranges.push([jd, jd]);
+  }
+  return ranges.map(([a, b]) => `${a}-${b}`).join(',');
+})()) : '';
+const dayBase = `${sectionUrl('life', 'vi')}/lich-am-ngay-`;
 ---
-<div data-tool="lunar" data-lang={lang} data-pm={hasMonth ? String(pm) : undefined} data-py={hasMonth ? String(py) : undefined} class="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+<div data-tool="lunar" data-lang={lang} data-pm={hasMonth ? String(pm) : undefined} data-py={hasMonth ? String(py) : undefined}
+  data-days={dayRanges || undefined} data-daybase={dayRanges ? dayBase : undefined} data-goodday={toolUrl('goodday', lang)}
+  class="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
   <div class="grid min-w-0 content-start gap-4">
     <div class="lunar-today card min-w-0" data-today></div>
-    <form class="card grid min-w-0 gap-3" data-conv data-autorun={String(autorun && hasDay)}>
+    <form class="card grid min-w-0 gap-3" data-conv data-autorun={String(autorun && hasDay)} novalidate>
+      <div class="text-base font-bold text-slate-800">{vi ? 'Đổi ngày dương ↔ âm' : 'Convert a date'}</div>
       <div class="flex flex-wrap gap-2 text-sm font-semibold">
-        <label class="cursor-pointer"><input type="radio" name="dir" value="s2l" checked class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-3 py-1.5 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300">{vi ? 'Dương → Âm' : 'Solar → Lunar'}</span></label>
-        <label class="cursor-pointer"><input type="radio" name="dir" value="l2s" class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-3 py-1.5 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300">{vi ? 'Âm → Dương' : 'Lunar → Solar'}</span></label>
+        <label class="cursor-pointer"><input type="radio" name="dir" value="s2l" checked class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-4 py-2.5 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300">{vi ? 'Dương → Âm' : 'Solar → Lunar'}</span></label>
+        <label class="cursor-pointer"><input type="radio" name="dir" value="l2s" class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-4 py-2.5 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300">{vi ? 'Âm → Dương' : 'Lunar → Solar'}</span></label>
       </div>
       <div class="grid grid-cols-3 gap-2">
-        <input class="input min-w-0" name="d" type="number" min="1" max="31" value={hasDay ? String(pd) : undefined} placeholder={vi ? 'Ngày' : 'Day'} aria-label={vi ? 'Ngày' : 'Day'} />
-        <input class="input min-w-0" name="m" type="number" min="1" max="12" value={hasDay ? String(pm) : undefined} placeholder={vi ? 'Tháng' : 'Month'} aria-label={vi ? 'Tháng' : 'Month'} />
-        <input class="input min-w-0" name="y" type="number" min="1900" max="2199" value={hasDay ? String(py) : undefined} placeholder={vi ? 'Năm' : 'Year'} aria-label={vi ? 'Năm' : 'Year'} />
+        <input class="input min-w-0" name="d" type="number" inputmode="numeric" min="1" max="31" value={hasDay ? String(pd) : undefined} placeholder={vi ? 'Ngày' : 'Day'} aria-label={vi ? 'Ngày' : 'Day'} />
+        <input class="input min-w-0" name="m" type="number" inputmode="numeric" min="1" max="12" value={hasDay ? String(pm) : undefined} placeholder={vi ? 'Tháng' : 'Month'} aria-label={vi ? 'Tháng' : 'Month'} />
+        <input class="input min-w-0" name="y" type="number" inputmode="numeric" min={YEAR_MIN} max={YEAR_MAX} value={hasDay ? String(py) : undefined} placeholder={vi ? 'Năm' : 'Year'} aria-label={vi ? 'Năm' : 'Year'} />
       </div>
-      <label class="flex items-center gap-2 text-sm text-slate-600" data-leapwrap hidden><input type="checkbox" name="leap" /> {vi ? 'Tháng nhuận' : 'Leap month'}</label>
+      <label class="flex min-h-10 items-center gap-2 text-sm text-slate-600" data-leapwrap hidden><input type="checkbox" name="leap" class="h-5 w-5" /> {vi ? 'Tháng nhuận' : 'Leap month'}</label>
       <button class="btn-primary" type="submit">{vi ? 'Đổi ngày' : 'Convert'}</button>
-      <div data-convout class="text-lg font-semibold text-brand-700" aria-live="polite"></div>
+      <div data-convout class="min-w-0" aria-live="polite"></div>
     </form>
   </div>
-  <div class="card min-w-0 p-3 sm:p-5">
-    <div class="mb-3 flex items-center justify-between gap-2">
-      <button type="button" class="btn-ghost px-3 py-1.5" data-nav="-1" aria-label={vi ? 'Tháng trước' : 'Previous month'}>‹</button>
-      <div class="min-w-0 text-center">
-        <div class="text-lg font-bold" data-mtitle></div>
-        <div class="text-xs text-slate-500" data-msub></div>
+  <div class="grid min-w-0 content-start gap-4">
+    <div class="card min-w-0 p-3 sm:p-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <button type="button" class="btn-ghost min-h-10 px-4 py-1.5" data-nav="-1" aria-label={vi ? 'Tháng trước' : 'Previous month'}>‹</button>
+        <div class="min-w-0 text-center">
+          <div class="text-lg font-bold" data-mtitle></div>
+          <div class="text-xs text-slate-500" data-msub></div>
+        </div>
+        <button type="button" class="btn-ghost min-h-10 px-4 py-1.5" data-nav="1" aria-label={vi ? 'Tháng sau' : 'Next month'}>›</button>
       </div>
-      <button type="button" class="btn-ghost px-3 py-1.5" data-nav="1" aria-label={vi ? 'Tháng sau' : 'Next month'}>›</button>
+      <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500" data-wd></div>
+      <div class="mt-1 grid grid-cols-7 gap-1" data-grid></div>
+      <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
+        <span class="flex items-center gap-1"><i class="lunar-key lunar-key-today"></i>{vi ? 'Hôm nay' : 'Today'}</span>
+        <span class="flex items-center gap-1"><i class="lunar-key lunar-key-m1"></i>{vi ? 'Mùng 1' : '1st day'}</span>
+        <span class="flex items-center gap-1"><i class="lunar-key lunar-key-ram"></i>{vi ? 'Rằm (15)' : 'Full moon (15th)'}</span>
+        <span class="flex items-center gap-1"><i class="lunar-dot"></i>{vi ? 'Ngày hoàng đạo' : 'Auspicious day'}</span>
+        <button type="button" class="ml-auto min-h-10 rounded-full border border-slate-300 px-3 py-1 font-semibold hover:bg-slate-100" data-home hidden>{vi ? 'Về hôm nay' : 'Back to today'}</button>
+      </div>
+      <p class="mt-2 text-xs text-slate-500">{vi ? 'Số lớn: ngày dương; số nhỏ góc dưới: ngày âm (ghi kèm tháng ở mùng 1). Chạm vào một ngày để xem chi tiết.' : 'Large number: solar day; small number: lunar day (with month on the 1st). Tap a day for its details.'}</p>
     </div>
-    <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-500" data-wd></div>
-    <div class="mt-1 grid grid-cols-7 gap-1" data-grid></div>
-    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
-      <span class="flex items-center gap-1"><i class="lunar-key lunar-key-today"></i>{vi ? 'Hôm nay' : 'Today'}</span>
-      <span class="flex items-center gap-1"><i class="lunar-key lunar-key-m1"></i>{vi ? 'Mùng 1' : '1st day'}</span>
-      <span class="flex items-center gap-1"><i class="lunar-key lunar-key-ram"></i>{vi ? 'Rằm (15)' : 'Full moon (15th)'}</span>
-      <span class="flex items-center gap-1"><i class="lunar-dot"></i>{vi ? 'Ngày hoàng đạo' : 'Auspicious day'}</span>
-      <button type="button" class="ml-auto rounded-full border border-slate-300 px-2.5 py-1 font-semibold hover:bg-slate-100" data-home hidden>{vi ? 'Về hôm nay' : 'Back to today'}</button>
+    <div class="card min-w-0" data-detail aria-live="polite">
+      <p class="text-sm text-slate-600">{vi ? 'Chạm vào một ngày trên lịch để xem ngày âm, can chi, tiết khí, giờ hoàng đạo và xếp loại của ngày đó.' : 'Tap a day on the calendar to see its lunar date, Can Chi, solar term, lucky hours and rating.'}</p>
     </div>
-    <p class="mt-2 text-xs text-slate-500">{vi ? 'Số lớn: ngày dương; số nhỏ góc dưới: ngày âm (ghi kèm tháng ở mùng 1).' : 'Large number: solar day; small number: lunar day (with month on the 1st).'}</p>
   </div>
 </div>
 
 <script>
-  import { solarToLunar, evaluateDay } from '../../lib/lunar.js';
+  import { evaluateDay, checkSolarDate, checkLunarDate, isValidSolarDate, jdFromDate, jdToDate, ratingReason, YEAR_MIN, YEAR_MAX } from '../../lib/lunar.js';
   import { escapeHtml as esc } from '../../lib/format.js';
 
   // Minh họa đầu thẻ: trăng tròn + đèn lồng (aria-hidden, chỉ trang trí).
   const ART = '<svg class="viz-art lunar-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><circle cx="30" cy="28" r="20" fill="#fde68a"/><circle cx="23" cy="22" r="4" fill="#fcd34d"/><circle cx="36" cy="34" r="3" fill="#fcd34d"/><path d="M80 0v10M140 0v6M200 0v12" stroke="#fca5a5" stroke-width="2"/><g fill="#e11d48"><ellipse cx="80" cy="24" rx="13" ry="14"/><ellipse cx="140" cy="18" rx="11" ry="12"/><ellipse cx="200" cy="28" rx="13" ry="14"/></g><g fill="#f5b83d"><rect x="74" y="8" width="12" height="4" rx="1"/><rect x="74" y="36" width="12" height="4" rx="1"/><rect x="135" y="4" width="10" height="3" rx="1"/><rect x="135" y="28" width="10" height="3" rx="1"/><rect x="194" y="12" width="12" height="4" rx="1"/><rect x="194" y="40" width="12" height="4" rx="1"/></g><path d="M80 40v8M140 31v7M200 44v8" stroke="#f5b83d" stroke-width="2"/><path d="M80 11v26M140 7v21M200 15v26" stroke="#9f1239" stroke-width="1" opacity=".5"/></svg>';
 
+  type Ymd = { d: number; m: number; y: number };
+
   document.querySelectorAll<HTMLElement>('[data-tool="lunar"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const WD = vi ? ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
     const WDL = vi ? ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'] : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const RATE: Record<string, [string, string]> = {
+      good: [vi ? 'Tốt' : 'Good', 'bg-emerald-600 text-white'],
+      normal: [vi ? 'Bình thường' : 'Neutral', 'bg-slate-200 text-slate-800'],
+      bad: [vi ? 'Xấu' : 'Bad', 'bg-rose-100 text-rose-800']
+    };
     const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
     const now = new Date();
-    let cy = now.getFullYear(), cm = now.getMonth() + 1;
+    const today: Ymd = { d: now.getDate(), m: now.getMonth() + 1, y: now.getFullYear() };
+    let cy = today.y, cm = today.m;
+    let sel: Ymd | null = null;
+    const same = (a: Ymd | null, b: Ymd) => !!a && a.d === b.d && a.m === b.m && a.y === b.y;
 
-    const t = evaluateDay(now.getDate(), cm, cy);
+    // Trang "lịch âm ngày" đã xuất bản: danh sách khoảng số ngày Julius do server ghi vào data-days.
+    const ranges = (root.dataset.days || '').split(',').filter(Boolean).map((r) => r.split('-').map(Number));
+    const dayPage = (p: Ymd) => {
+      const jd = jdFromDate(p.d, p.m, p.y);
+      return root.dataset.daybase && ranges.some(([a, b]) => jd >= a && jd <= b) ? `${root.dataset.daybase}${p.d}-thang-${p.m}-nam-${p.y}` : '';
+    };
+
     const lm = (l: any) => `${l.month}${l.leap ? (vi ? ' nhuận' : ' leap') : ''}`;
     const chip = (k: string, v: string) => `<div class="lunar-cc min-w-0"><div class="text-[11px] text-slate-500">${esc(k)}</div><div class="font-bold text-slate-800">${esc(v)}</div></div>`;
-    const special = t.lunar.day === 1 ? (vi ? 'Mùng 1' : '1st day of the month') : t.lunar.day === 15 ? (vi ? 'Ngày rằm' : 'Full moon day') : '';
+    const specialOf = (e: any) => e.lunar.day === 1 ? (vi ? 'Mùng 1' : '1st day of the month') : e.lunar.day === 15 ? (vi ? 'Ngày rằm' : 'Full moon day') : '';
+    const row = (k: string, v: string) => `<div class="flex gap-2"><dt class="w-24 shrink-0 text-slate-500">${esc(k)}</dt><dd class="min-w-0 flex-1 text-slate-800">${v}</dd></div>`;
+
+    // Phần thân dùng chung cho thẻ "hôm nay", thẻ ngày được chọn và kết quả đổi ngày: can chi, hoàng đạo/hắc đạo,
+    // ngày kỵ, xếp loại (tiêu chí trong src/lib/lunar.js), tiết khí, tuổi xung, giờ hoàng đạo.
+    const body = (e: any) => `
+      <div class="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
+        ${chip(vi ? 'Ngày' : 'Day', e.canChi.day)}${chip(vi ? 'Tháng' : 'Month', e.canChi.month)}${chip(vi ? 'Năm' : 'Year', e.canChi.year)}
+      </div>
+      <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
+        <span class="rounded-full px-3 py-1 font-semibold ${e.star.good ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'}">${e.star.good ? (vi ? 'Hoàng đạo' : 'Auspicious') : (vi ? 'Hắc đạo' : 'Inauspicious')} · ${esc(vi ? e.star.vi : e.star.en)}</span>
+        ${e.taboos.length ? `<span class="rounded-full bg-rose-50 px-3 py-1 font-semibold text-rose-700 ring-1 ring-rose-200">${vi ? 'Ngày kỵ' : 'Taboo day'}: ${esc(e.tabooNames.join(', '))}</span>` : ''}
+      </div>
+      <dl class="mt-3 grid grid-cols-1 gap-1.5 text-left text-sm">
+        ${row(vi ? 'Xếp loại' : 'Rating', `<span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${RATE[e.rating][1]}">${RATE[e.rating][0]}</span> <span class="text-slate-600">${esc(ratingReason(e, vi ? 'vi' : 'en'))}</span>`)}
+        ${row(vi ? 'Tiết khí' : 'Solar term', `${esc(vi ? e.term.vi : `${e.term.en} (${e.term.vi})`)}${e.term.starts ? ` <span class="text-slate-500">(${vi ? 'bắt đầu từ ngày này' : 'begins on this day'})</span>` : ''}`)}
+        ${row(vi ? 'Tuổi xung' : 'Clashing age', `${esc(vi ? `Tuổi ${e.clash.name}` : `${e.clash.nameEn} (${e.clash.name})`)} <span class="text-slate-500">(${vi ? 'lục xung với ngày' : 'opposite branch of the day'})</span>`)}
+      </dl>
+      <p class="mt-2 text-left text-xs text-slate-500">${vi ? 'Theo sách lịch cổ; để tham khảo, mang tính văn hóa.' : 'From traditional almanacs; cultural reference only.'}</p>
+      <div class="mt-3 text-left">
+        <div class="mb-1.5 text-sm font-semibold text-slate-700">${vi ? 'Giờ hoàng đạo (giờ tốt)' : 'Lucky hours'}</div>
+        <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="list">${e.hours.map((h: any, i: number) => `<div role="listitem" class="lunar-hour" style="--c:var(--viz-${(i % 6) + 1})"><b>${esc(vi ? h.name : h.nameEn)}</b><span>${esc(h.range)}</span></div>`).join('')}</div>
+      </div>`;
+
+    // Thẻ "hôm nay": luôn theo ngày thật của máy, không đổi theo ngày đang chọn hay preset của trang.
+    const t = evaluateDay(today.d, today.m, today.y);
     $('[data-today]').innerHTML = `
       <div class="lunar-today-top">
         ${ART}
         <div class="text-sm font-semibold text-rose-100">${WDL[t.weekday]}</div>
-        <div class="text-lg font-bold text-white">${now.getDate()}/${cm}/${cy}</div>
+        <div class="text-lg font-bold text-white">${today.d}/${today.m}/${today.y}</div>
         <div class="mt-2 flex items-end justify-center gap-3">
           <div class="lunar-big">${t.lunar.day}</div>
           <div class="pb-3 text-left text-sm leading-snug text-rose-50"><div class="text-xs uppercase tracking-wide opacity-80">${vi ? 'Âm lịch' : 'Lunar'}</div><div class="font-bold">${vi ? 'Tháng' : 'Month'} ${lm(t.lunar)}</div><div>${vi ? 'Năm' : 'Year'} ${esc(t.canChi.year)}</div></div>
         </div>
-        ${special ? `<div class="mt-1 inline-block rounded-full bg-amber-300 px-3 py-0.5 text-xs font-bold text-amber-900">${special}</div>` : ''}
+        ${specialOf(t) ? `<div class="mt-1 inline-block rounded-full bg-amber-300 px-3 py-0.5 text-xs font-bold text-amber-900">${specialOf(t)}</div>` : ''}
       </div>
-      <div class="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
-        ${chip(vi ? 'Ngày' : 'Day', t.canChi.day)}${chip(vi ? 'Tháng' : 'Month', t.canChi.month)}${chip(vi ? 'Năm' : 'Year', t.canChi.year)}
-      </div>
-      <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm">
-        <span class="rounded-full px-3 py-1 font-semibold ${t.star.good ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'}">${t.star.good ? (vi ? 'Hoàng đạo' : 'Auspicious') : (vi ? 'Hắc đạo' : 'Inauspicious')} · ${esc(vi ? t.star.vi : t.star.en)}</span>
-        ${t.taboos.length ? `<span class="rounded-full bg-rose-50 px-3 py-1 font-semibold text-rose-700 ring-1 ring-rose-200">${vi ? 'Ngày kỵ' : 'Taboo day'}: ${esc(t.tabooNames.join(', '))}</span>` : ''}
-      </div>
-      ${t.taboos.length ? `<p class="mt-1 text-center text-xs text-slate-500">${vi ? 'Theo sách lịch cổ; để tham khảo, mang tính văn hóa.' : 'From traditional almanacs; cultural reference only.'}</p>` : ''}
-      <div class="mt-4 text-left">
-        <div class="mb-1.5 text-sm font-semibold text-slate-700">${vi ? 'Giờ hoàng đạo (giờ tốt)' : 'Lucky hours'}</div>
-        <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="list">${t.hours.map((h: any, i: number) => `<div role="listitem" class="lunar-hour" style="--c:var(--viz-${(i % 6) + 1})"><b>${esc(vi ? h.name : h.nameEn)}</b><span>${esc(h.range)}</span></div>`).join('')}</div>
-      </div>`;
+      ${body(t)}`;
 
-    // Trang lịch âm theo ngày/tháng: mở lịch ở tháng của trang (sau thẻ "hôm nay", thẻ đó luôn theo ngày thật) (data-pm/data-py do server kiểm tra 1–12, 1900–2199).
+    // Thẻ đầy đủ của một ngày bất kỳ. nav = có nút sang ngày trước/sau (thẻ dưới lịch).
+    const dayCard = (p: Ymd, nav: boolean) => {
+      const e = evaluateDay(p.d, p.m, p.y);
+      const page = dayPage(p);
+      const a = (href: string, text: string) => `<a class="inline-flex min-h-10 items-center font-semibold text-brand-700 underline" href="${esc(href)}">${esc(text)}</a>`;
+      return `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">${WDL[e.weekday]}${same(today, p) ? ` · ${vi ? 'hôm nay' : 'today'}` : ''}</div>
+            <div class="text-xl font-bold text-slate-900">${vi ? 'Dương lịch' : 'Solar'} ${p.d}/${p.m}/${p.y}</div>
+            <div class="mt-0.5 text-base font-semibold text-rose-700">${vi ? 'Âm lịch' : 'Lunar'} ${e.lunar.day}/${lm(e.lunar)}/${e.lunar.year} <span class="font-normal text-slate-600">(${vi ? 'năm' : 'year'} ${esc(e.canChi.year)})</span></div>
+          </div>
+          ${specialOf(e) ? `<span class="shrink-0 rounded-full bg-amber-300 px-3 py-0.5 text-xs font-bold text-amber-900">${specialOf(e)}</span>` : ''}
+        </div>
+        ${body(e)}
+        <div class="mt-3 flex flex-wrap gap-x-4 text-sm">
+          ${page ? a(page, `Trang lịch âm ngày ${p.d}/${p.m}/${p.y}`) : ''}
+          ${a(`${root.dataset.goodday}?month=${p.m}&year=${p.y}`, vi ? `Ngày tốt tháng ${p.m}/${p.y}` : `Good days in ${p.m}/${p.y}`)}
+        </div>
+        ${nav ? `<div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="btn-ghost min-h-10 px-3 py-2 text-sm" data-step="-1">‹ ${vi ? 'Ngày trước' : 'Previous day'}</button><button type="button" class="btn-ghost min-h-10 px-3 py-2 text-sm" data-step="1">${vi ? 'Ngày sau' : 'Next day'} ›</button></div>` : ''}`;
+    };
+
+    // Trang lịch âm theo ngày/tháng: mở lịch ở tháng của trang (data-pm/data-py do server kiểm tra 1–12, 1900–2199).
     const pm0 = Number(root.dataset.pm), py0 = Number(root.dataset.py);
-    if (Number.isInteger(pm0) && pm0 >= 1 && pm0 <= 12 && Number.isInteger(py0) && py0 >= 1900 && py0 <= 2199) { cy = py0; cm = pm0; }
+    if (Number.isInteger(pm0) && pm0 >= 1 && pm0 <= 12 && Number.isInteger(py0) && py0 >= YEAR_MIN && py0 <= YEAR_MAX) { cy = py0; cm = pm0; }
     $('[data-wd]').innerHTML = WD.map((w, i) => `<div class="${i === 0 ? 'text-rose-600' : ''}">${w}</div>`).join('');
     const draw = () => {
       $('[data-mtitle]').textContent = `${vi ? 'Tháng' : 'Month'} ${cm}/${cy}`;
@@ -105,13 +189,14 @@ const hasDay = hasMonth && Number.isInteger(pd) && pd >= 1 && pd <= new Date(py,
       for (let d = 1; d <= days; d++) {
         const e = evaluateDay(d, cm, cy);
         if (d === 1) l0 = e; if (d === days) l1 = e;
-        const today = d === now.getDate() && cm === now.getMonth() + 1 && cy === now.getFullYear();
+        const isToday = same(today, { d, m: cm, y: cy });
+        const isSel = same(sel, { d, m: cm, y: cy });
         const m1 = e.lunar.day === 1, ram = e.lunar.day === 15;
         // Mùng 1 ghi kèm tháng âm (và chữ "n" nếu tháng nhuận) để thấy chỗ đổi tháng.
         const ld = m1 ? `1/${e.lunar.month}${e.lunar.leap ? (vi ? 'n' : 'L') : ''}` : String(e.lunar.day);
-        const aria = `${WDL[e.weekday]} ${d}/${cm}/${cy}, ${vi ? 'âm lịch' : 'lunar'} ${e.lunar.day}/${lm(e.lunar)}${m1 ? (vi ? ', mùng 1' : ', 1st day') : ram ? (vi ? ', rằm' : ', full moon') : ''}${e.star.good ? (vi ? ', hoàng đạo' : ', auspicious') : ''}${today ? (vi ? ', hôm nay' : ', today') : ''}`;
-        const cls = ['lunar-cell', today ? 'is-today' : '', m1 ? 'is-m1' : '', ram ? 'is-ram' : '', e.weekday === 0 ? 'is-sun' : ''].filter(Boolean).join(' ');
-        h += `<div class="${cls}" aria-label="${esc(aria)}" title="${esc(aria)}"${today ? ' aria-current="date"' : ''}><span class="lunar-sd">${d}</span><span class="lunar-ld">${ld}</span>${e.star.good ? '<i class="lunar-dot"></i>' : ''}</div>`;
+        const aria = `${WDL[e.weekday]} ${d}/${cm}/${cy}, ${vi ? 'âm lịch' : 'lunar'} ${e.lunar.day}/${lm(e.lunar)}${m1 ? (vi ? ', mùng 1' : ', 1st day') : ram ? (vi ? ', rằm' : ', full moon') : ''}${e.star.good ? (vi ? ', hoàng đạo' : ', auspicious') : ''}${isToday ? (vi ? ', hôm nay' : ', today') : ''}`;
+        const cls = ['lunar-cell cursor-pointer text-left', isToday ? 'is-today' : '', m1 ? 'is-m1' : '', ram ? 'is-ram' : '', e.weekday === 0 ? 'is-sun' : '', isSel ? 'outline-2 outline-offset-1 outline-amber-500' : ''].filter(Boolean).join(' ');
+        h += `<button type="button" class="${cls}" data-d="${d}" aria-label="${esc(aria)}" title="${esc(aria)}" aria-pressed="${isSel}"${isToday ? ' aria-current="date"' : ''}><span class="lunar-sd">${d}</span><span class="lunar-ld">${ld}</span>${e.star.good ? '<i class="lunar-dot"></i>' : ''}</button>`;
       }
       $('[data-grid]').innerHTML = h;
       if (l0 && l1) {
@@ -119,42 +204,92 @@ const hasDay = hasMonth && Number.isInteger(pd) && pd >= 1 && pd <= new Date(py,
         const yr = l0.canChi.year === l1.canChi.year ? l0.canChi.year : `${l0.canChi.year} – ${l1.canChi.year}`;
         $('[data-msub]').textContent = `${vi ? 'Âm lịch' : 'Lunar'}: ${span(l0.lunar)} → ${span(l1.lunar)} · ${yr}`;
       }
-      $('[data-home]').hidden = cy === now.getFullYear() && cm === now.getMonth() + 1;
+      $('[data-home]').hidden = cy === today.y && cm === today.m;
     };
+
+    // Chọn một ngày: lịch chuyển tới tháng đó, thẻ chi tiết dưới lịch hiện ngày đó. url = ghi ?d=&m=&y= để chia sẻ.
+    const select = (p: Ymd, o: { url?: boolean; scroll?: boolean } = {}) => {
+      if (!isValidSolarDate(p.d, p.m, p.y)) return;
+      sel = p; cy = p.y; cm = p.m;
+      draw();
+      const box = $('[data-detail]');
+      box.innerHTML = dayCard(p, true);
+      if (o.url) history.replaceState(null, '', `${location.pathname}?d=${p.d}&m=${p.m}&y=${p.y}${location.hash}`);
+      if (o.scroll) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
     draw();
     root.querySelectorAll<HTMLElement>('[data-nav]').forEach((b) => b.addEventListener('click', () => {
       cm += Number(b.dataset.nav);
       if (cm < 1) { cm = 12; cy--; } else if (cm > 12) { cm = 1; cy++; }
       draw();
     }));
-    $('[data-home]').addEventListener('click', () => { cy = now.getFullYear(); cm = now.getMonth() + 1; draw(); });
+    $('[data-home]').addEventListener('click', () => { cy = today.y; cm = today.m; draw(); });
+    $('[data-grid]').addEventListener('click', (ev) => {
+      const cell = (ev.target as HTMLElement).closest<HTMLElement>('[data-d]');
+      if (cell) select({ d: Number(cell.dataset.d), m: cm, y: cy }, { url: true, scroll: true });
+    });
+    $('[data-detail]').addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-step]');
+      if (!b || !sel) return;
+      const s = jdToDate(jdFromDate(sel.d, sel.m, sel.y) + Number(b.dataset.step));
+      select({ d: s.day, m: s.month, y: s.year }, { url: true });
+    });
 
     const form = root.querySelector<HTMLFormElement>('[data-conv]')!;
     const leapWrap = $('[data-leapwrap]');
+    const out = $('[data-convout]');
     form.addEventListener('change', () => { leapWrap.hidden = (form.elements.namedItem('dir') as RadioNodeList).value !== 'l2s'; });
-    form.addEventListener('submit', (ev) => {
-      ev.preventDefault();
+    const ERR: Record<string, (x: any) => string> = vi ? {
+      missing: () => 'Nhập đủ ngày, tháng, năm.',
+      year: () => `Năm phải là số từ ${YEAR_MIN} đến ${YEAR_MAX}.`,
+      month: () => 'Tháng phải là số từ 1 đến 12.',
+      day: (x) => x.lunar ? 'Ngày âm lịch phải từ 1 đến 30.' : `Ngày ${x.d}/${x.m}/${x.y} không tồn tại: tháng ${x.m}/${x.y} có ${x.days} ngày.`,
+      noLeap: (x) => `Năm âm lịch ${x.y} không có tháng ${x.m} nhuận. Bỏ chọn "Tháng nhuận" rồi thử lại.`,
+      short: (x) => `Ngày 30/${x.m} âm lịch năm ${x.y} không tồn tại: tháng này thiếu, chỉ có 29 ngày.`
+    } : {
+      missing: () => 'Enter day, month and year.',
+      year: () => `The year must be a number from ${YEAR_MIN} to ${YEAR_MAX}.`,
+      month: () => 'The month must be a number from 1 to 12.',
+      day: (x) => x.lunar ? 'A lunar day must be from 1 to 30.' : `${x.d}/${x.m}/${x.y} does not exist: month ${x.m}/${x.y} has ${x.days} days.`,
+      noLeap: (x) => `Lunar year ${x.y} has no leap month ${x.m}. Untick "Leap month" and try again.`,
+      short: (x) => `Lunar 30/${x.m}/${x.y} does not exist: that month has only 29 days.`
+    };
+    const fail = (code: string, x: any) => { out.innerHTML = `<p class="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700" role="alert">${esc(ERR[code](x))}</p>`; };
+    // user = người dùng bấm nút (ghi URL để chia sẻ); khi tự chạy lúc tải trang thì không đổi URL.
+    const convert = (user: boolean) => {
       const f = new FormData(form);
-      const d = Number(f.get('d')), m = Number(f.get('m')), y = Number(f.get('y'));
-      const out = $('[data-convout]');
-      if (!d || !m || !y) { out.textContent = vi ? 'Nhập đủ ngày, tháng, năm.' : 'Enter day, month and year.'; return; }
-      if (f.get('dir') === 's2l') {
-        const l = solarToLunar(d, m, y);
-        out.textContent = `${vi ? 'Âm lịch' : 'Lunar'}: ${l.day}/${lm(l)}/${l.year} (${evaluateDay(d, m, y).canChi.year})`;
-        return;
+      const raw = { d: String(f.get('d') ?? '').trim(), m: String(f.get('m') ?? '').trim(), y: String(f.get('y') ?? '').trim() };
+      const lunar = f.get('dir') === 'l2s';
+      let p: Ymd;
+      let head = '';
+      if (!lunar) {
+        const c = checkSolarDate(raw.d, raw.m, raw.y);
+        if (!c.ok) return fail(c.code!, { ...raw, days: c.days });
+        p = { d: c.day!, m: c.month!, y: c.year! };
+      } else {
+        const c = checkLunarDate(raw.d, raw.m, raw.y, Boolean(f.get('leap')));
+        if (!c.ok) return fail(c.code!, { ...raw, lunar: true });
+        p = { d: c.solar!.day, m: c.solar!.month, y: c.solar!.year };
+        head = `<p class="mb-2 text-sm text-slate-600">${vi ? 'Ngày' : 'Lunar'} ${esc(raw.d)}/${esc(raw.m)}${f.get('leap') ? (vi ? ' nhuận' : ' leap') : ''}/${esc(raw.y)} ${vi ? 'âm lịch là' : 'is'}:</p>`;
       }
-      // Lunar → solar: scan the window where that lunar date can fall.
-      const leap = f.get('leap') ? 1 : 0;
-      for (let k = 0; k < 420; k++) {
-        const dt = new Date(y, 0, 1 + k);
-        const l = solarToLunar(dt.getDate(), dt.getMonth() + 1, dt.getFullYear());
-        if (l.day === d && l.month === m && l.year === y && l.leap === leap) {
-          out.textContent = `${vi ? 'Dương lịch' : 'Solar'}: ${WDL[dt.getDay()]}, ${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear()}`;
-          return;
-        }
-      }
-      out.textContent = vi ? 'Ngày âm này không tồn tại.' : 'That lunar date does not exist.';
-    });
-    if (form.dataset.autorun === 'true') form.dispatchEvent(new Event('submit', { cancelable: true }));
+      out.innerHTML = `<div class="rounded-xl border border-rose-200 bg-rose-50/40 p-3" data-convcard>${head}${dayCard(p, false)}</div>`;
+      select(p, { url: user });
+    };
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); convert(true); });
+
+    // Mở từ link có ?d=&m=&y= (vd link "ngày trước / ngày sau" của trang lịch âm ngày): điền ô đổi ngày và hiện ngay ngày đó.
+    // Chỉ có ?m=&y= thì mở lịch ở tháng đó. Ngày không hợp lệ thì bỏ qua.
+    const qs = new URLSearchParams(location.search);
+    const num = (k: string) => (/^\d{1,4}$/.test(qs.get(k) || '') ? Number(qs.get(k)) : NaN);
+    const q: Ymd = { d: num('d'), m: num('m'), y: num('y') };
+    const el = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    if (q.y >= YEAR_MIN && q.y <= YEAR_MAX && isValidSolarDate(q.d, q.m, q.y)) {
+      el('d').value = String(q.d); el('m').value = String(q.m); el('y').value = String(q.y);
+      convert(false);
+    } else {
+      if (form.dataset.autorun === 'true') convert(false);
+      if (!qs.has('d') && q.m >= 1 && q.m <= 12 && q.y >= YEAR_MIN && q.y <= YEAR_MAX) { cy = q.y; cm = q.m; draw(); }
+    }
   });
 </script>

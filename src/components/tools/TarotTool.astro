@@ -47,13 +47,15 @@ const spreads = [
     vi: { reversed: 'Ngược', upright: 'Xuôi', reading: 'Luận giải tổng hợp', major: 'Lá Ẩn Chính – sự kiện lớn, bài học quan trọng', majorCount: 'Số lá Ẩn Chính', flip: 'Chạm để lật', q: 'Câu hỏi',
       shared: 'Đây là trải bài được chia sẻ qua link. Bấm “Xào bài & Bốc” để rút bài của riêng bạn.',
       note: 'Nghĩa 56 lá Ẩn Phụ dịch và rút gọn từ sách The Pictorial Key to the Tarot của A. E. Waite (1911). Bốc bài để giải trí, suy ngẫm; để tham khảo, mang tính văn hóa.',
-      sum: (n: number) => n >= 2 ? 'Nhiều lá Ẩn Chính xuất hiện: đây là giai đoạn mang tính bước ngoặt, các quyết định lúc này có ảnh hưởng lâu dài.' : 'Phần lớn là lá Ẩn Phụ: vấn đề nằm trong tầm kiểm soát của bạn qua các hành động hằng ngày.',
-      rev: (n: number) => n >= 2 ? 'Có nhiều lá ngược – năng lượng đang bị cản trở, hãy chậm lại và xem xét điều gì đang kìm hãm bạn.' : 'Năng lượng nhìn chung thuận chiều, hãy tự tin hành động.' },
+      fun: 'Mang tính tham khảo, giải trí: lá bài được rút ngẫu nhiên, là gợi ý để suy ngẫm chứ không dự đoán tương lai và không thay cho lời khuyên về tiền bạc, sức khỏe hay pháp lý.',
+      sum: (n: number) => n >= 2 ? 'Nhiều lá Ẩn Chính xuất hiện: theo cách đọc bài, trải bài đang nói về những chủ đề lớn, những bước ngoặt của một giai đoạn.' : 'Phần lớn là lá Ẩn Phụ: theo cách đọc bài, trải bài nói về chuyện thường ngày, những việc nằm trong tầm tay bạn.',
+      rev: (n: number) => n >= 2 ? 'Có nhiều lá ngược: theo cách đọc bài, đây là gợi ý để chậm lại và nhìn xem điều gì đang cản trở bạn.' : 'Phần lớn các lá ở chiều xuôi, nên được đọc theo nghĩa thuận.' },
     en: { reversed: 'Reversed', upright: 'Upright', reading: 'Overall reading', major: 'Major Arcana – big lessons and turning points', majorCount: 'Major Arcana count', flip: 'Tap to flip', q: 'Question',
       shared: 'This spread was shared through a link. Press “Shuffle & Draw” to draw your own.',
       note: 'The 56 Minor Arcana meanings are condensed from A. E. Waite, The Pictorial Key to the Tarot (1911). For entertainment and reflection; cultural reference only.',
-      sum: (n: number) => n >= 2 ? 'Several Major Arcana: this is a pivotal period; decisions now have long-term impact.' : 'Mostly Minor Arcana: the situation is in your hands through everyday actions.',
-      rev: (n: number) => n >= 2 ? 'Several reversed cards – energy is blocked; slow down and see what is holding you back.' : 'The energy is mostly flowing – act with confidence.' }
+      fun: 'For reference and entertainment: the cards are drawn at random as prompts for reflection. They do not predict the future and are no substitute for financial, medical or legal advice.',
+      sum: (n: number) => n >= 2 ? 'Several Major Arcana: in tarot reading this points to big themes and turning points.' : 'Mostly Minor Arcana: in tarot reading this points to everyday matters within your reach.',
+      rev: (n: number) => n >= 2 ? 'Several reversed cards: in tarot reading this is a cue to slow down and look at what is holding you back.' : 'Most cards are upright, so they are read in their direct sense.' }
   };
 
   document.querySelectorAll<HTMLElement>('[data-tool="tarot"]').forEach((root) => {
@@ -66,7 +68,8 @@ const spreads = [
 
     // shared = trải bài mở từ link chia sẻ (không có câu hỏi; câu hỏi không bao giờ nằm trong URL).
     const render = (draw: any[], q: string, shared: boolean) => {
-      out('question').innerHTML = `${ART}${shared ? `<span>${L.shared}</span>` : q ? `<span>${escapeHtml(`${L.q}: “${q}”`)}</span>` : ''}`;
+      out('question').innerHTML = `${ART}${shared ? `<span>${L.shared}</span>` : q ? `<span>${escapeHtml(`${L.q}: “${q}”`)}</span>` : ''}
+        <p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 not-italic" data-fun>${L.fun}</p>`;
       out('cards').innerHTML = draw.map((d: any, i: number) => `
         <button type="button" class="tarot-card h-80 w-full min-w-0 text-left" data-idx="${i}" aria-label="${escapeHtml(`${L.flip}: ${d.position[lang]} – ${d.card.name[lang]} (${d.reversed ? L.reversed : L.upright})`)}">
           <div class="tarot-inner h-full w-full">

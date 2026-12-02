@@ -1,7 +1,8 @@
 import './helpers/json-hook.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { evaluateDay, monthDays, dayTaboos } = await import('../src/lib/lunar.js');
+const lunarLib = await import('../src/lib/lunar.js');
+const { evaluateDay, monthDays, dayTaboos } = lunarLib;
 const { buildRecordContent } = await import('../src/lib/seo-content.js');
 
 const CHI = { Ty: 0, Suu: 1, Dan: 2, Mao: 3, Thin: 4, Ti: 5, Ngo: 6, Mui: 7, Than: 8, Dau: 9, Tuat: 10, Hoi: 11 };
@@ -72,8 +73,66 @@ test('Trang ngày tốt theo mục đích không hứa lọc riêng: h1 không c
   assert.match(wedding.intro[1], /29\/12 \(Dương Công Kỵ\)/);
 });
 
+test('Sinh trước Tết: 20/1/1995 tính tuổi Tuất (1994), nên ngày Thìn 8/12/2026 xung, ngày Tỵ 9/12/2026 không xung', () => {
+  const { birthLunarYear } = lunarLib;
+  const ly = birthLunarYear(1995, 1, 20).lunarYear;
+  assert.equal(ly, 1994);
+  assert.equal(day(8, 12, 2026).canChi.day, 'Bính Thìn');
+  assert.equal(day(8, 12, 2026, ly).personal, 'xung');
+  assert.equal(day(9, 12, 2026, ly).personal, null);
+  // Nhập nhầm năm dương 1995 (tuổi Hợi) thì ngược lại: 9/12 (ngày Tỵ) mới xung.
+  assert.equal(day(8, 12, 2026, 1995).personal, null);
+  assert.equal(day(9, 12, 2026, 1995).personal, 'xung');
+});
+
+test('Hai người (cô dâu, chú rể): ngày xung tuổi một trong hai người không được xếp Tốt', () => {
+  // 24/12/2026 ngày Nhâm Thân, hoàng đạo, không phạm ngày kỵ: bình thường là Tốt.
+  assert.equal(day(24, 12, 2026).rating, 'good');
+  // Người tuổi Dần (1998) xung ngày Thân; người tuổi Tý (1996) tam hợp với Thân.
+  const x = day(24, 12, 2026, [1996, 1998]);
+  assert.deepEqual(x.personals, ['tamHop', 'xung']);
+  assert.equal(x.personal, 'tamHop');
+  assert.equal(x.score, 1);
+  assert.equal(x.rating, 'normal');
+  assert.deepEqual(x.notes.filter((n) => n.who != null).map((n) => [n.key, n.who]), [['tamHop', 0], ['xungTuoi', 1]]);
+  // Chỉ nhập người thứ hai: vị trí trong mảng được giữ nguyên.
+  const y = day(24, 12, 2026, [null, 1998]);
+  assert.deepEqual(y.personals, [null, 'xung']);
+  assert.equal(y.rating, 'normal');
+  // Không ngày nào trong tháng vừa xung tuổi một người vừa được xếp Tốt.
+  for (const d of monthDays(12, 2026, [1994, 1999])) {
+    if (d.personals.includes('xung')) assert.notEqual(d.rating, 'good', `${d.solar.day}/12`);
+  }
+  // Một người, kiểu gọi cũ (truyền thẳng năm): kết quả như trước.
+  assert.deepEqual(day(24, 12, 2026, 1998).personals, ['xung']);
+  assert.equal(day(24, 12, 2026, 1998).rating, 'normal');
+});
+
 test('Trang lịch âm ngày ghi rõ ngày kỵ', () => {
   const c = buildRecordContent({ tool: 'lunar', lang: 'vi', params: { d: 19, m: 12, y: 2026 } });
   assert.match(c.intro[1], /phạm Thọ Tử/);
   assert.ok(c.table.some(([k, v]) => k === 'Ngày kỵ' && v === 'Thọ Tử'));
+});
+
+test('Trang lịch âm ngày: tiết khí, tuổi xung, xếp loại và link sang ngày trước/sau', () => {
+  const rec = { tool: 'lunar', lang: 'vi', section: 'life', slug: 'lich-am-ngay-15-thang-12-nam-2026', params: { d: 15, m: 12, y: 2026 } };
+  // Trang ngày 14/12 và trang tháng 12 đã có; trang ngày 16/12 chưa có → mở công cụ với ngày điền sẵn.
+  const c = buildRecordContent(rec, { recordSlugs: ['lich-am-ngay-14-thang-12-nam-2026', 'lich-am-thang-12-nam-2026'] });
+  const text = c.intro.join('\n');
+  assert.match(text, /Tiết khí: <b>Đại tuyết<\/b>/);
+  assert.match(text, /tuổi <b>Tỵ<\/b> \(sinh các năm âm lịch 1953, 1965, 1977, 1989, 2001, 2013\)/);
+  assert.match(text, /Xếp loại chung: <b>Xấu<\/b>, vì đây là ngày hắc đạo \(sao Chu Tước\), lại phạm Tam Nương/);
+  assert.match(text, /href="\/doi-song\/lich-am-ngay-14-thang-12-nam-2026">← Thứ Hai 14\/12\/2026<\/a>/);
+  assert.match(text, /href="\/doi-song\/lich-am-hom-nay\?d=16&amp;m=12&amp;y=2026">Thứ Tư 16\/12\/2026 →<\/a>/);
+  assert.match(text, /href="\/doi-song\/lich-am-thang-12-nam-2026">Lịch âm tháng 12\/2026<\/a>/);
+  assert.match(text, /href="\/van-menh\/xem-ngay-tot-xau\?month=12&amp;year=2026">Ngày tốt tháng 12\/2026<\/a>/);
+  for (const k of ['Tiết khí', 'Xếp loại', 'Tuổi xung (lục xung)', 'Giờ hoàng đạo']) assert.ok(c.table.some(([key]) => key === k), k);
+  assert.ok(c.faq.some((f) => /xung tuổi nào/.test(f.q) && /tuổi Tỵ/.test(f.a)));
+  // Mô tả meta vẫn lấy từ hai đoạn đầu, không dính chữ của link.
+  assert.ok(c.description.length <= 155 && !c.description.includes('←'));
+  // Qua ranh giới tháng, năm: 31/12/2026 nối sang 1/1/2027; chưa có trang tháng thì mở công cụ ở tháng đó.
+  const last = buildRecordContent({ ...rec, params: { d: 31, m: 12, y: 2026 } }, { recordSlugs: [] }).intro.join('\n');
+  assert.match(last, /\?d=1&amp;m=1&amp;y=2027">Thứ Sáu 1\/1\/2027 →/);
+  assert.match(last, /\?d=30&amp;m=12&amp;y=2026">← Thứ Tư 30\/12\/2026/);
+  assert.match(last, /href="\/doi-song\/lich-am-hom-nay\?m=12&amp;y=2026">Lịch âm tháng 12\/2026/);
 });

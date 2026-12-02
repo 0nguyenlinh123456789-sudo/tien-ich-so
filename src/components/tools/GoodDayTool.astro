@@ -6,8 +6,13 @@ const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
 const now = new Date();
 // preset.purpose (từ các trang record cũ) bị bỏ qua: chưa có tiêu chí riêng có nguồn cho từng việc,
 // nên mọi việc dùng chung một danh sách ngày (xem nguồn các ngày kỵ trong src/lib/lunar.js).
-const p = { month: now.getMonth() + 1, year: now.getFullYear(), birthYear: '', ...preset };
+// Tuổi: birthYear/bm/bd là năm, tháng, ngày sinh dương lịch của người thứ nhất; birthYear2/bm2/bd2 của người thứ hai.
+const p = { month: now.getMonth() + 1, year: now.getFullYear(), birthYear: '', bm: '', bd: '', birthYear2: '', bm2: '', bd2: '', ...preset };
 const vi = lang === 'vi';
+const people = [
+  { n: '', legend: vi ? 'Người thứ nhất: ngày sinh dương lịch (không bắt buộc)' : 'Person 1: date of birth (optional)' },
+  { n: '2', legend: vi ? 'Người thứ hai, vd cô dâu hoặc chú rể (không bắt buộc)' : 'Person 2, e.g. bride or groom (optional)' }
+];
 const taboos = vi
   ? [['Tam Nương', 'mùng 3, 7, 13, 18, 22, 27 âm lịch; Ngọc Hạp Chánh Tông ghi kỵ cưới gả.'],
      ['Nguyệt Kỵ', 'mùng 5, 14, 23 âm lịch; Hiệp Kỷ Biện Phương Thư (quyển 6) chép dân gian kiêng mọi việc.'],
@@ -21,22 +26,32 @@ const taboos = vi
      ['Sát Chủ Âm, Sát Chủ Dương', 'by the day’s earthly branch; the Ngọc Hạp Chánh Tông lists them as days to avoid building and weddings.']];
 ---
 <div data-tool="goodday" data-lang={lang}>
-  <form class="card grid gap-4 md:grid-cols-3" data-tool-form data-autorun={String(autorun)}>
-    <div>
+  <form class="card grid grid-cols-1 gap-4 md:grid-cols-2" data-tool-form data-autorun={String(autorun)} novalidate>
+    <div class="min-w-0">
       <label class="label" for="gd-m">{vi ? 'Tháng (dương lịch)' : 'Month'}</label>
       <select id="gd-m" name="month" class="input">
         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option value={String(m)} selected={Number(p.month) === m}>{vi ? `Tháng ${m}` : `Month ${m}`}</option>)}
       </select>
     </div>
-    <div>
+    <div class="min-w-0">
       <label class="label" for="gd-y">{vi ? 'Năm' : 'Year'}</label>
-      <input id="gd-y" name="year" type="number" min="1900" max="2199" class="input" value={p.year} />
+      <input id="gd-y" name="year" type="number" inputmode="numeric" min="1900" max="2199" class="input" value={p.year} />
     </div>
-    <div>
-      <label class="label" for="gd-b">{vi ? 'Năm sinh của bạn (xem hợp/xung)' : 'Your birth year (optional)'}</label>
-      <input id="gd-b" name="birthYear" type="number" min="1900" max="2199" class="input" value={p.birthYear} />
-    </div>
-    <div class="md:col-span-3"><button class="btn-primary" type="submit">{vi ? 'Xem lịch ngày tốt' : 'Show good days'}</button></div>
+    {people.map(({ n, legend }) => (
+      <fieldset class="min-w-0">
+        <legend class="label">{legend}</legend>
+        <div class="grid grid-cols-3 gap-2">
+          <input name={`bd${n}`} type="number" inputmode="numeric" min="1" max="31" class="input min-w-0" value={(p as any)[`bd${n}`]} placeholder={vi ? 'Ngày' : 'Day'} aria-label={vi ? 'Ngày sinh' : 'Birth day'} />
+          <input name={`bm${n}`} type="number" inputmode="numeric" min="1" max="12" class="input min-w-0" value={(p as any)[`bm${n}`]} placeholder={vi ? 'Tháng' : 'Month'} aria-label={vi ? 'Tháng sinh' : 'Birth month'} />
+          <input name={`birthYear${n}`} type="number" inputmode="numeric" min="1900" max="2199" class="input min-w-0" value={(p as any)[`birthYear${n}`]} placeholder={vi ? 'Năm' : 'Year'} aria-label={vi ? 'Năm sinh' : 'Birth year'} />
+        </div>
+      </fieldset>
+    ))}
+    <p class="text-xs text-slate-500 md:col-span-2">{vi
+      ? 'Nhập ngày sinh để đánh dấu ngày hợp tuổi, xung tuổi; xem cho hai vợ chồng thì nhập cả hai người. Chỉ nhập năm cũng được, nhưng ai sinh tháng 1 hoặc 2 dương lịch nên nhập đủ ngày, tháng: sinh trước Tết thì tuổi tính theo năm âm lịch trước đó.'
+      : 'Enter a date of birth to mark days that suit or clash with that person; add both partners for a wedding. The year alone is enough, but if you were born in January or February add the day and month: before Tết you belong to the previous lunar year.'}</p>
+    <p class="rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 md:col-span-2" data-out="msg" role="alert" hidden></p>
+    <div class="md:col-span-2"><button class="btn-primary" type="submit">{vi ? 'Xem lịch ngày tốt' : 'Show good days'}</button></div>
   </form>
 
   <MonetizedResult context="destiny" lang={lang}>
@@ -53,6 +68,9 @@ const taboos = vi
           {taboos.map(([name, text]) => <li><b>{name}</b>: {text}</li>)}
         </ul>
         <p class="mt-2">{vi
+          ? 'Tuổi tính theo năm âm lịch, nên người sinh trước Tết thuộc con giáp của năm trước. Công cụ chỉ xét ba quan hệ giữa chi tuổi và chi ngày: lục xung (Tý–Ngọ, Sửu–Mùi, Dần–Thân, Mão–Dậu, Thìn–Tuất, Tỵ–Hợi) bị trừ điểm; lục hợp và tam hợp được cộng điểm. Ngày xung tuổi một trong hai người không bao giờ được xếp Tốt.'
+          : 'Ages follow the lunar year, so anyone born before Tết takes the zodiac animal of the previous year. Only three branch relations between the birth year and the day are used: a clash (Rat–Horse, Ox–Goat, Tiger–Monkey, Cat–Rooster, Dragon–Dog, Snake–Pig) lowers the score; the six harmonies and the trines raise it. A day that clashes with either person is never rated Good.'}</p>
+        <p class="mt-2">{vi
           ? 'Danh sách dùng chung cho mọi việc (cưới hỏi, khai trương, chuyển nhà…). Công cụ chưa xét tiêu chí riêng từng việc như 12 trực, Nhị thập bát tú hay tuổi Kim Lâu, Tam Tai. Tháng nhuận dùng bảng của tháng thường cùng số.'
           : 'The list is the same for every purpose (weddings, openings, moving house…). The tool does not apply purpose-specific criteria such as the 12 Trực or the 28 lunar mansions. Leap months use the table of the regular month with the same number.'}</p>
       </details>
@@ -61,7 +79,7 @@ const taboos = vi
 </div>
 
 <script>
-  import { monthDays, yearCanChi } from '../../lib/lunar.js';
+  import { monthDays, birthLunarYear, CHI, CHI_EN, YEAR_MIN, YEAR_MAX } from '../../lib/lunar.js';
   import { bindToolForm, showResult } from '../../scripts/form-state.js';
   import { statCards } from '../../lib/viz.js';
 
@@ -71,15 +89,24 @@ const taboos = vi
   const WD = { vi: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
   const NOTE = {
     vi: { hoangDao: 'Ngày Hoàng đạo', hacDao: 'Ngày Hắc đạo', tamNuong: 'Ngày Tam Nương (kỵ khởi sự)', nguyetKy: 'Ngày Nguyệt Kỵ', duongCongKy: 'Ngày Dương Công Kỵ', thoTu: 'Ngày Thọ Tử', satChuAm: 'Ngày Sát Chủ Âm', satChuDuong: 'Ngày Sát Chủ Dương', mung1: 'Mùng 1 âm lịch', ram: 'Ngày Rằm',
-      xungTuoi: 'Xung tuổi bạn (lục xung)', lucHop: 'Lục hợp với tuổi bạn', tamHop: 'Tam hợp với tuổi bạn' },
+      xungTuoi: 'Xung tuổi {who} (lục xung)', lucHop: 'Lục hợp với tuổi {who}', tamHop: 'Tam hợp với tuổi {who}' },
     en: { hoangDao: 'Auspicious (Hoàng Đạo) day', hacDao: 'Inauspicious (Hắc Đạo) day', tamNuong: 'Tam Nương day (avoid starting things)', nguyetKy: 'Nguyệt Kỵ day', duongCongKy: 'Dương Công Kỵ day', thoTu: 'Thọ Tử day', satChuAm: 'Sát Chủ Âm day', satChuDuong: 'Sát Chủ Dương day', mung1: '1st lunar day', ram: 'Full-moon day',
-      xungTuoi: 'Clashes with your zodiac', lucHop: 'Harmonious with your zodiac', tamHop: 'Trine with your zodiac' }
+      xungTuoi: 'Clashes with {who} zodiac', lucHop: 'In harmony with {who} zodiac', tamHop: 'Trine with {who} zodiac' }
+  };
+  // {who} trong ghi chú: một người thì gọi "bạn", hai người thì gọi theo thứ tự nhập.
+  const WHO = {
+    vi: { you: 'bạn', p: ['người thứ nhất', 'người thứ hai'], P: ['Người thứ nhất', 'Người thứ hai'] },
+    en: { you: 'your', p: ['person 1’s', 'person 2’s'], P: ['Person 1', 'Person 2'] }
   };
   const T = {
     vi: { best: 'Ngày đẹp nhất trong tháng', good: 'Tốt', normal: 'Bình thường', bad: 'Xấu', lunar: 'Âm lịch', hours: 'Giờ hoàng đạo', dayCC: 'Ngày', monthCC: 'Tháng', yearCC: 'Năm', star: 'Sao trực nhật', detail: 'Chi tiết từng ngày', date: 'Ngày', rating: 'Đánh giá', notes: 'Ghi chú', today: 'Hôm nay', nextGood: 'Ngày tốt gần nhất', none: 'Không có ngày đạt chuẩn tốt – chọn ngày Bình thường có giờ hoàng đạo.', yourAge: 'Tuổi của bạn',
-      allPast: 'Các ngày tốt của tháng này đã qua – hãy xem tháng sau.', disclaimer: 'Để tham khảo, mang tính văn hóa dân gian. Danh sách dùng chung cho mọi việc; nguồn các ngày kỵ ở cuối phần kết quả.' },
+      allPast: 'Các ngày tốt của tháng này đã qua – hãy xem tháng sau.', disclaimer: 'Mang tính tham khảo, giải trí theo văn hóa dân gian; không thay cho việc cân nhắc thực tế của bạn. Danh sách dùng chung cho mọi việc; nguồn các ngày kỵ ở cuối phần kết quả.',
+      errYear: `Năm xem phải là số từ ${YEAR_MIN} đến ${YEAR_MAX}.`, errBirthYear: (w: string) => `${w}: năm sinh phải là số từ ${YEAR_MIN} đến ${YEAR_MAX}.`, errBirthDate: (w: string) => `${w}: ngày sinh không có thật. Nhập đủ ngày và tháng, hoặc để trống cả hai và chỉ nhập năm.`,
+      age: 'tuổi', born: 'sinh', beforeTet: (ly: number) => `trước Tết nên tính năm âm lịch ${ly}`, yearOnly: 'tính theo năm sinh; nếu sinh trước Tết hãy nhập thêm ngày, tháng', clashDays: 'Ngày xung tuổi trong tháng', fitDays: 'Ngày hợp tuổi (lục hợp, tam hợp)', noDays: 'không có', suits: 'Hợp tuổi' },
     en: { best: 'Best days this month', good: 'Good', normal: 'Neutral', bad: 'Bad', lunar: 'Lunar', hours: 'Lucky hours', dayCC: 'Day', monthCC: 'Month', yearCC: 'Year', star: 'Day star', detail: 'Day-by-day detail', date: 'Date', rating: 'Rating', notes: 'Notes', today: 'Today', nextGood: 'Nearest good day', none: 'No highly auspicious day – choose a neutral day and act during lucky hours.', yourAge: 'Your zodiac',
-      allPast: 'The good days of this month have passed – try next month.', disclaimer: 'For reference only, as cultural folklore. The same list applies to every purpose; sources for the taboo days are listed below the results.' }
+      allPast: 'The good days of this month have passed – try next month.', disclaimer: 'For reference and entertainment, as cultural folklore; no substitute for your own practical judgement. The same list applies to every purpose; sources for the taboo days are listed below the results.',
+      errYear: `The year must be a number from ${YEAR_MIN} to ${YEAR_MAX}.`, errBirthYear: (w: string) => `${w}: the birth year must be a number from ${YEAR_MIN} to ${YEAR_MAX}.`, errBirthDate: (w: string) => `${w}: that date of birth does not exist. Enter both day and month, or leave both empty and give the year only.`,
+      age: 'zodiac year', born: 'born', beforeTet: (ly: number) => `before Tết, so lunar year ${ly} applies`, yearOnly: 'from the birth year; if born before Tết add the day and month', clashDays: 'Clashing days this month', fitDays: 'Days in harmony (six harmonies, trines)', noDays: 'none', suits: 'In harmony with' }
   };
   const color = { good: 'bg-emerald-100 text-emerald-800 border-emerald-300', normal: 'bg-white text-slate-700 border-slate-200', bad: 'bg-rose-50 text-rose-700 border-rose-200' };
 
@@ -91,8 +118,32 @@ const taboos = vi
 
     bindToolForm(root.querySelector<HTMLFormElement>('[data-tool-form]')!, (d: any) => {
       const month = Number(d.month), year = Number(d.year);
-      const birthYear = Number(d.birthYear) || undefined;
-      const days = monthDays(month, year, birthYear);
+      const msg = out('msg');
+      const errors: string[] = [];
+      // Tuổi từng người: đổi ngày sinh dương lịch ra năm âm lịch (sinh trước Tết thuộc năm trước). Người nhập sai thì bỏ qua, có báo lỗi.
+      const born = [[d.birthYear, d.bm, d.bd], [d.birthYear2, d.bm2, d.bd2]].map(([by, bm, bd], i) => {
+        const b: any = birthLunarYear(by, bm, bd);
+        if (b && b.error) { errors.push((b.error === 'year' ? L.errBirthYear : L.errBirthDate)(WHO[lang].P[i])); return null; }
+        return b ? { ...b, year: Number(by), month: Number(bm), day: Number(bd) } : null;
+      });
+      const yearOk = Number.isInteger(year) && year >= YEAR_MIN && year <= YEAR_MAX && month >= 1 && month <= 12;
+      if (!yearOk) errors.unshift(L.errYear);
+      msg.textContent = errors.join(' ');
+      msg.hidden = !errors.length;
+      if (!yearOk) return;
+      const multi = born.filter(Boolean).length > 1;
+      const who = (i: number) => (multi ? WHO[lang].p[i] : WHO[lang].you);
+      const noteText = (n: any) => `${String((N as any)[n.key]).replace('{who}', who(n.who ?? 0))}${n.star ? ` (${n.star[lang]})` : ''}`;
+      const days = monthDays(month, year, born.map((b) => (b ? b.lunarYear : null)));
+      // Dòng tuổi: "Người thứ nhất: tuổi Giáp Tuất (sinh 20/1/1995, trước Tết nên tính năm âm lịch 1994)".
+      const ages = born.map((b, i) => {
+        if (!b) return '';
+        const detail = b.exact ? `${L.born} ${b.day}/${b.month}/${b.year}${b.beforeTet ? `, ${L.beforeTet(b.lunarYear)}` : ''}` : `${b.year}: ${L.yearOnly}`;
+        const dayList = (keys: string[]) => days.filter((x: any) => keys.includes(x.personals[i])).map((x: any) => `${x.solar.day}/${x.solar.month}`).join(', ') || L.noDays;
+        return `<li class="min-w-0"><b>${WHO[lang].P[i]}: ${L.age} ${b.canChi}</b> <span class="text-slate-500">(${detail})</span>
+          <div class="text-rose-700">${L.clashDays} (${lang === 'vi' ? `ngày ${CHI[(b.chi + 6) % 12]}` : `${CHI_EN[(b.chi + 6) % 12]} days`}): ${dayList(['xung'])}</div>
+          <div class="text-emerald-700">${L.fitDays}: ${dayList(['lucHop', 'tamHop'])}</div></li>`;
+      }).filter(Boolean).join('');
       const now = new Date();
       const tD = now.getDate(), tM = now.getMonth() + 1, tY = now.getFullYear();
       const tKey = tY * 10000 + tM * 100 + tD;
@@ -103,14 +154,17 @@ const taboos = vi
       // Ngày tốt gần nhất tính từ hôm nay (chỉ để làm nổi bật, không đổi đánh giá).
       const nextGood = goodDays.find((x: any) => dayKey(x) >= tKey) || null;
 
-      out('best').innerHTML = `${ART}<h3 class="mb-2 text-lg font-semibold">⭐ ${L.best} ${month}/${year}${birthYear ? ` · ${L.yourAge}: ${yearCanChi(birthYear).text}` : ''}</h3>
-        <p class="mb-3 text-xs text-slate-500">${L.disclaimer}</p>
+      out('best').innerHTML = `${ART}<h3 class="mb-2 text-lg font-semibold">⭐ ${L.best} ${month}/${year}</h3>
+        <p class="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">${L.disclaimer}</p>
+        ${errors.length ? `<p class="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">${errors.join(' ')}</p>` : ''}
+        ${ages ? `<ul class="mb-3 grid grid-cols-1 gap-2 text-sm md:grid-cols-2" data-ages>${ages}</ul>` : ''}
         ${best.length ? `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${best.map((x: any) => `
           <div class="gd-best min-w-0${x === nextGood ? ' is-next' : ''}">
             ${x === nextGood ? `<span class="gd-badge">${L.nextGood}</span>` : ''}
             <div class="text-lg font-bold text-emerald-800">${WD[lang][x.weekday]}, ${x.solar.day}/${x.solar.month}/${x.solar.year}</div>
             <div class="text-sm">${L.lunar}: ${x.lunar.day}/${x.lunar.month}${x.lunar.leap ? ' (nhuận)' : ''} · ${x.canChi.day}</div>
             <div class="mt-1 text-sm">${L.star}: <b>${x.star[lang]}</b></div>
+            ${x.notes.some((n: any) => n.key === 'lucHop' || n.key === 'tamHop') ? `<div class="mt-1 text-sm font-semibold text-emerald-700">${x.notes.filter((n: any) => n.key === 'lucHop' || n.key === 'tamHop').map(noteText).join('; ')}</div>` : ''}
             <div class="mt-1 text-xs text-slate-600">${L.hours}: ${x.hours.map((h: any) => `${lang === 'vi' ? h.name : h.nameEn} (${h.range})`).join(', ')}</div>
           </div>`).join('')}</div>` : `<p>${goodDays.length ? L.allPast : L.none}</p>`}`;
 
@@ -139,7 +193,7 @@ const taboos = vi
         ${days.map((x: any) => `<tr><td>${WD[lang][x.weekday]} ${x.solar.day}/${x.solar.month}</td><td>${x.lunar.day}/${x.lunar.month}</td><td>${x.canChi.day}</td>
           <td><span class="rounded-full border px-2 py-0.5 text-xs ${(color as any)[x.rating]}">${(L as any)[x.rating]}</span></td>
           <td class="whitespace-normal text-xs">${x.hours.map((h: any) => (lang === 'vi' ? h.name : h.nameEn)).join(', ')}</td>
-          <td class="whitespace-normal text-xs">${x.notes.map((n: any) => `${(N as any)[n.key]}${n.star ? ` (${n.star[lang]})` : ''}`).join('; ')}</td></tr>`).join('')}
+          <td class="whitespace-normal text-xs">${x.notes.map(noteText).join('; ')}</td></tr>`).join('')}
         </tbody></table></div>`;
       showResult(root);
     });

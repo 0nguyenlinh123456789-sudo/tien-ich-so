@@ -31,12 +31,34 @@ const vi = lang === 'vi';
       <div data-out="peaks" class="mt-6"></div>
       <div data-out="year" class="mt-6"></div>
       <div data-out="name" class="mt-6"></div>
+      <details class="mt-6 text-sm text-slate-600">
+        <summary class="cursor-pointer py-2 font-semibold text-slate-700">{vi ? 'Cách tính và quy ước của công cụ' : 'How the numbers are calculated'}</summary>
+        <ul class="mt-1 list-disc space-y-1 pl-5">
+          {(vi ? [
+            'Con số chủ đạo: cộng tất cả chữ số của ngày, tháng, năm sinh dương lịch, rồi cộng tiếp các chữ số của tổng cho đến khi còn một chữ số. Gặp 11, 22, 33 thì dừng lại (số bậc thầy).',
+            'Quy ước khác: nhiều sách và trang ở Việt Nam theo David A. Phillips, dừng ở khoảng 2–11 và 22/4. Khi đó tổng 10 được đọc là số 10 chứ không rút thành 1, và 33 được rút thành 6. Công cụ ghi rõ cách đọc này mỗi khi hai cách cho kết quả khác nhau.',
+            'Chỉ số ngày sinh: rút gọn riêng ngày sinh. Chỉ số thái độ: ngày sinh cộng tháng sinh rồi rút gọn.',
+            'Năm cá nhân: ngày sinh, tháng sinh và năm đang xem, mỗi phần rút về một chữ số, cộng lại rồi rút gọn về 1–9.',
+            'Biểu đồ ngày sinh: mỗi chữ số khác 0 trong ngày sinh được đặt vào ô của nó trên lưới 3×3. Ba ô thẳng hàng cùng có số tạo thành mũi tên sức mạnh, cùng trống là mũi tên trống.',
+            'Chỉ số theo tên: đổi họ tên không dấu ra số theo bảng Pitago (A, J, S = 1; B, K, T = 2; … I, R = 9). Sứ mệnh cộng mọi chữ cái, Linh hồn cộng nguyên âm, Nhân cách cộng phụ âm.',
+            'Mệnh nạp âm và màu hợp mệnh tính theo năm âm lịch và quan hệ tương sinh, tương khắc của ngũ hành.'
+          ] : [
+            'Life Path: add every digit of the birth date, then keep adding the digits of the total until one digit is left. 11, 22 and 33 are kept as master numbers.',
+            'Other convention: many Vietnamese books follow David A. Phillips, who stops at 2–11 and 22/4. A total of 10 is then read as 10 instead of 1, and 33 becomes 6. The tool states that reading whenever the two differ.',
+            'Birthday number: the birth day reduced on its own. Attitude number: birth day plus birth month, reduced.',
+            'Personal Year: the birth day, birth month and the chosen year are each reduced to one digit, added, and reduced to 1–9.',
+            'Birth chart: every non-zero digit of the birth date goes into its square on a 3×3 grid. Three filled squares in a line form an arrow of strength; three empty ones form an empty arrow.',
+            'Name numbers: letters become numbers with the Pythagorean table (A, J, S = 1; B, K, T = 2; … I, R = 9). Expression adds all letters, Soul Urge the vowels, Personality the consonants.',
+            'The Nạp Âm element and its colours come from the lunar birth year and the five-element cycle.'
+          ]).map((x) => <li>{x}</li>)}
+        </ul>
+      </details>
     </div>
   </MonetizedResult>
 </div>
 
 <script>
-  import { numerologyProfile, toSingle } from '../../lib/numerology.js';
+  import { numerologyProfile, toSingle, workingText } from '../../lib/numerology.js';
   import { solarToLunar, napAm, ELEMENT_COLORS, ELEMENT_COLORS_EN } from '../../lib/lunar.js';
   import { escapeHtml } from '../../lib/format.js';
   import DATA from '../../data/numerology.json';
@@ -46,15 +68,31 @@ const vi = lang === 'vi';
     vi: { lifePath: 'Con số chủ đạo', strengths: 'Điểm mạnh', weaknesses: 'Điểm cần cải thiện', career: 'Nghề nghiệp phù hợp', love: 'Tình cảm', advice: 'Lời khuyên',
       birthday: 'Chỉ số ngày sinh', attitude: 'Chỉ số thái độ', chart: 'Biểu đồ ngày sinh', strongArrows: 'Mũi tên sức mạnh', missingArrows: 'Mũi tên trống', isolated: 'Số cô lập',
       peaks: '4 Đỉnh cao đời người', peak: 'Đỉnh', age: 'Tuổi', yearLbl: 'Năm', challenge: 'Thử thách', personalYear: 'Năm cá nhân', personalMonth: 'Tháng cá nhân hiện tại',
-      next: 'Dự báo 3 năm tới', lucky: 'Con số may mắn', destiny: 'Mệnh (nạp âm)', colors: 'Màu hợp', avoid: 'Màu nên tránh', nameTitle: 'Chỉ số theo họ tên',
+      next: 'Chủ đề 3 năm tới', destiny: 'Mệnh (nạp âm)', colors: 'Màu hợp mệnh (ngũ hành tương sinh)', avoid: 'Màu khắc mệnh', nameTitle: 'Chỉ số theo họ tên',
       expression: 'Chỉ số Sứ mệnh (Expression)', soul: 'Chỉ số Linh hồn (Soul Urge)', personality: 'Chỉ số Nhân cách', maturity: 'Chỉ số Trưởng thành', none: 'Không có', lunar: 'Âm lịch',
-      disclaimer: 'Thần số học và nạp âm là quan niệm dân gian, để tham khảo, mang tính văn hóa; không phải căn cứ khoa học.' },
+      disclaimer: 'Kết quả mang tính tham khảo, giải trí. Thần số học và nạp âm là quan niệm dân gian, không phải căn cứ khoa học và không thay cho tư vấn tài chính, pháp lý hay y tế.',
+      how: 'Cách tính', convention: 'Quy ước: cộng mọi chữ số của ngày sinh, rút gọn về 1–9, giữ 11, 22, 33.',
+      alt10: 'Cách đọc khác: nhiều sách và trang ở Việt Nam (theo David A. Phillips) dừng ở tổng 10 và gọi đây là số chủ đạo 10, không có số 1. Hai cách cùng nói về một nhóm tính cách: độc lập, chủ động, dẫn dắt.',
+      alt33: 'Cách đọc khác: trường phái David A. Phillips không dùng số 33 mà rút tiếp thành 6 (viết 33/6); bạn có thể đọc thêm phần số 6.',
+      altOther: (v: string) => `Cách đọc khác (theo David A. Phillips): ${v}.`,
+      isoIntro: 'Số ở góc biểu đồ mà các ô sát bên đều trống:',
+      nameChart: 'Biểu đồ tên', nameChartSub: 'Số lần mỗi số xuất hiện khi đổi các chữ cái trong tên ra số.', letters: 'chữ cái',
+      dominant: 'Số xuất hiện nhiều nhất trong tên', times: 'lần', stands: 'gắn với', nameMissing: 'Số vắng mặt trong tên', nameFull: 'Tên của bạn có đủ cả 9 số.',
+      combined: 'Ghép với biểu đồ ngày sinh', filled: 'Số trống ở ngày sinh được tên bổ sung', both: 'Số trống ở cả ngày sinh lẫn tên', noGap: 'Ngày sinh không có ô trống nào cần tên bổ sung.', noneBoth: 'Không có số nào trống ở cả hai biểu đồ.' },
     en: { lifePath: 'Life Path number', strengths: 'Strengths', weaknesses: 'Growth areas', career: 'Suitable careers', love: 'Love', advice: 'Advice',
       birthday: 'Birthday number', attitude: 'Attitude number', chart: 'Birth chart', strongArrows: 'Arrows of strength', missingArrows: 'Empty arrows', isolated: 'Isolated numbers',
       peaks: 'The 4 Pinnacles', peak: 'Pinnacle', age: 'Age', yearLbl: 'Year', challenge: 'Challenge', personalYear: 'Personal Year', personalMonth: 'Current personal month',
-      next: '3-year forecast', lucky: 'Lucky numbers', destiny: 'Element (Nạp Âm)', colors: 'Lucky colors', avoid: 'Colors to avoid', nameTitle: 'Name numbers',
+      next: 'Themes of the next 3 years', destiny: 'Element (Nạp Âm)', colors: 'Colours that suit the element', avoid: 'Clashing colours', nameTitle: 'Name numbers',
       expression: 'Expression number', soul: 'Soul Urge number', personality: 'Personality number', maturity: 'Maturity number', none: 'None', lunar: 'Lunar date',
-      disclaimer: 'Numerology and the Nạp Âm elements are folk beliefs, for cultural reference only, not science.' }
+      disclaimer: 'For reference and entertainment. Numerology and the Nạp Âm elements are folk beliefs, not science, and no substitute for financial, legal or medical advice.',
+      how: 'Working', convention: 'Convention: add every digit of the birth date, reduce to 1–9, keep 11, 22 and 33.',
+      alt10: 'Other reading: many Vietnamese books (after David A. Phillips) stop at a total of 10 and call this Ruling Number 10; that school has no number 1. Both describe the same traits: independent, proactive, leading.',
+      alt33: 'Other reading: the David A. Phillips school does not use 33 and reduces it to 6 (written 33/6); you may also read the text for 6.',
+      altOther: (v: string) => `Other reading (after David A. Phillips): ${v}.`,
+      isoIntro: 'Corner numbers whose neighbouring squares are all empty:',
+      nameChart: 'Name chart', nameChartSub: 'How often each number appears when the letters of the name are turned into numbers.', letters: 'letters',
+      dominant: 'Most frequent number in the name', times: 'times', stands: 'linked to', nameMissing: 'Numbers missing from the name', nameFull: 'Your name contains all nine numbers.',
+      combined: 'Combined with the birth chart', filled: 'Empty birth-chart squares filled by the name', both: 'Empty in both the birth date and the name', noGap: 'The birth chart has no empty square for the name to fill.', noneBoth: 'No number is missing from both charts.' }
   };
 
   // Minh họa đầu thẻ: chòm sao + số (aria-hidden, chỉ trang trí).
@@ -77,7 +115,14 @@ const vi = lang === 'vi';
       const na = napAm(lunar.year);
       const colors = (lang === 'vi' ? ELEMENT_COLORS : ELEMENT_COLORS_EN)[na.element as keyof typeof ELEMENT_COLORS];
 
+      // Phép tính con số chủ đạo và cách đọc theo quy ước khác (chỉ khác khi ra 1 hoặc 33).
+      const w = r.working;
+      const lp = w.lifePath;
+      const altNote = !lp.differs ? '' : lp.value === 1 ? L.alt10 : lp.value === 33 ? L.alt33 : L.altOther(lp.alt.label);
+      const calc = (parts: number[], steps: number[]) => `<span class="tabular-nums">${escapeHtml(workingText(parts, steps))}</span>`;
+
       out('core').innerHTML = `${ART}
+        <p class="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">${L.disclaimer}</p>
         <div class="flex min-w-0 flex-col gap-5 md:flex-row">
           <div class="nm-badge" role="img" aria-label="${L.lifePath}: ${r.lifePath}">
             <div class="nm-badge-in"><div class="nm-badge-n">${r.lifePath}</div><div class="nm-badge-l">${L.lifePath}</div></div>
@@ -85,10 +130,15 @@ const vi = lang === 'vi';
           <div class="min-w-0 flex-1">
             <div class="text-2xl font-bold">${escapeHtml(mm.title)}</div>
             <div class="mt-1 font-medium text-violet-700">${escapeHtml(mm.keyword)}</div>
-            <div class="mt-3 grid gap-2 text-sm sm:grid-cols-3">
-              <div class="stat"><div class="stat-label">${L.birthday}</div><div class="stat-value">${r.birthdayNumber}</div></div>
-              <div class="stat"><div class="stat-label">${L.attitude}</div><div class="stat-value">${r.attitude}</div></div>
-              <div class="stat"><div class="stat-label">${L.destiny}</div><div class="text-base font-bold">${lang === 'vi' ? na.name : na.en} (${lang === 'vi' ? na.element : na.elementEn})</div><div class="text-xs text-slate-500">${na.canChi} · ${L.lunar} ${lunar.day}/${lunar.month}/${lunar.year}</div></div>
+            <div class="mt-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm" data-working>
+              <div class="font-semibold text-violet-900">${L.how}: ${calc(lp.digits, lp.steps)}</div>
+              <div class="mt-1 text-xs text-slate-600">${L.convention}</div>
+              ${altNote ? `<div class="mt-2 border-t border-violet-200 pt-2 text-xs text-slate-700" data-alt>${escapeHtml(altNote)}</div>` : ''}
+            </div>
+            <div class="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
+              <div class="stat min-w-0"><div class="stat-label">${L.birthday}</div><div class="stat-value">${r.birthdayNumber}</div><div class="text-xs text-slate-500">${calc([day], w.birthday.steps)}</div></div>
+              <div class="stat min-w-0"><div class="stat-label">${L.attitude}</div><div class="stat-value">${r.attitude}</div><div class="text-xs text-slate-500">${calc([day, month], w.attitude.steps)}</div></div>
+              <div class="stat min-w-0"><div class="stat-label">${L.destiny}</div><div class="text-base font-bold">${lang === 'vi' ? na.name : na.en} (${lang === 'vi' ? na.element : na.elementEn})</div><div class="text-xs text-slate-500">${na.canChi} · ${L.lunar} ${lunar.day}/${lunar.month}/${lunar.year}</div></div>
             </div>
           </div>
         </div>
@@ -98,21 +148,22 @@ const vi = lang === 'vi';
           <h3>💼 ${L.career}</h3><p>${escapeHtml(mm.career)}</p>
           <h3>❤️ ${L.love}</h3><p>${escapeHtml(mm.love)}</p>
           <h3>🧭 ${L.advice}</h3><p>${escapeHtml(mm.advice)}</p>
-        </div>
-        <p class="mt-4 text-xs text-slate-500">${L.disclaimer}</p>`;
+        </div>`;
 
       const grid = [[3, 6, 9], [2, 5, 8], [1, 4, 7]];
+      // Lưới 3×3 dùng chung cho biểu đồ ngày sinh và biểu đồ tên; số lặp nhiều hơn 4 lần ghi gọn "5×6".
+      const gridHtml = (counts: Record<number, number>, width: string) => `<div class="grid ${width} max-w-full shrink-0 grid-cols-3 gap-1 self-start rounded-2xl bg-violet-100 p-2" role="img" aria-label="${grid.flat().map((n) => `${n}: ${counts[n] || 0}`).join(', ')}">
+            ${grid.flat().map((n) => `<div class="grid aspect-square min-w-0 place-items-center overflow-hidden rounded-xl bg-white text-xl font-bold ${counts[n] ? 'text-violet-700' : 'text-slate-300'}">${counts[n] ? (counts[n] > 4 ? `<span>${n}<small class="text-xs font-semibold text-slate-500">×${counts[n]}</small></span>` : String(n).repeat(counts[n])) : n}</div>`).join('')}
+          </div>`;
       const arrowText = (ids: string[], kind: 'strong' | 'missing') =>
         ids.length ? `<ul>${ids.map((id) => `<li>${escapeHtml((DATA.arrows as any)[id][kind][lang])}</li>`).join('')}</ul>` : `<p>${L.none}</p>`;
       out('chart').innerHTML = `<h3 class="mb-3 text-lg font-semibold">${L.chart}</h3>
         <div class="flex flex-col gap-6 md:flex-row">
-          <div class="grid w-56 shrink-0 grid-cols-3 gap-1 rounded-2xl bg-violet-100 p-2">
-            ${grid.flat().map((n) => `<div class="grid aspect-square place-items-center rounded-xl bg-white text-xl font-bold ${r.chart.counts[n] ? 'text-violet-700' : 'text-slate-300'}">${r.chart.counts[n] ? String(n).repeat(r.chart.counts[n]) : n}</div>`).join('')}
-          </div>
-          <div class="prose-lite flex-1 text-sm">
+          ${gridHtml(r.chart.counts, 'w-56')}
+          <div class="prose-lite min-w-0 flex-1 text-sm">
             <h3>${L.strongArrows}</h3>${arrowText(r.chart.strong, 'strong')}
             <h3>${L.missingArrows}</h3>${arrowText(r.chart.missing, 'missing')}
-            ${r.chart.isolated.length ? `<h3>${L.isolated}</h3><p>${r.chart.isolated.join(', ')}</p>` : ''}
+            ${r.chart.isolated.length ? `<h3>${L.isolated}: ${r.chart.isolated.join(', ')}</h3><p class="text-xs text-slate-500">${L.isoIntro}</p><ul>${r.chart.isolated.map((n: number) => `<li>${escapeHtml((DATA.isolated as any)[String(n)]?.[lang] || String(n))}</li>`).join('')}</ul>` : ''}
           </div>
         </div>`;
 
@@ -135,15 +186,15 @@ const vi = lang === 'vi';
 
       out('year').innerHTML = `<h3 class="mb-3 text-lg font-semibold">${L.personalYear} ${r.input.targetYear}: <span class="text-violet-700">${r.personalYear}</span></h3>
         <p class="text-slate-700">${escapeHtml((DATA.personalYear as any)[String(r.personalYear)][lang])}</p>
+        <p class="mt-2 text-xs text-slate-500">${L.how}: ${calc([w.personalYear.day, w.personalYear.month, w.personalYear.year], w.personalYear.steps)}</p>
         <p class="mt-2 text-sm text-slate-600">${L.personalMonth} (${r.personalMonthOf.month}/${r.personalMonthOf.year}): <b>${r.personalMonth}</b></p>
         <h4 class="mt-4 mb-2 font-semibold">${L.next}</h4>
         <div class="table-wrap"><table class="data-table"><tbody>
           ${r.nextYears.map((y: any) => `<tr><td class="font-semibold">${y.year}</td><td>${y.number}</td><td class="whitespace-normal">${escapeHtml((DATA.personalYear as any)[String(y.number)][lang])}</td></tr>`).join('')}
         </tbody></table></div>
-        <div class="mt-4 grid gap-3 sm:grid-cols-3">
-          <div class="stat"><div class="stat-label">${L.lucky}</div><div class="stat-value">${r.luckyNumbers.join(' · ')}</div></div>
-          <div class="stat"><div class="stat-label">${L.colors}</div><div class="text-sm font-semibold">${escapeHtml(colors.good.join(', '))}</div></div>
-          <div class="stat"><div class="stat-label">${L.avoid}</div><div class="text-sm font-semibold">${escapeHtml(colors.bad.join(', '))}</div></div>
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="stat min-w-0"><div class="stat-label">${L.colors}</div><div class="text-sm font-semibold">${escapeHtml(colors.good.join(', '))}</div></div>
+          <div class="stat min-w-0"><div class="stat-label">${L.avoid}</div><div class="text-sm font-semibold">${escapeHtml(colors.bad.join(', '))}</div></div>
         </div>`;
 
       if (r.names && r.names.normalized) {
@@ -154,6 +205,26 @@ const vi = lang === 'vi';
           const c = TONES[bi++ % 6];
           return `<div class="nm-cell min-w-0" style="--c:${c}"><div class="text-xs uppercase text-slate-500">${label}</div><div class="nm-cell-n">${num}</div><div class="text-sm font-medium">${escapeHtml(nm?.title || '')}</div><div class="mt-1 text-xs text-slate-600">${escapeHtml(nm?.keyword || '')}</div></div>`;
         };
+        // Biểu đồ tên: đếm số lần mỗi số 1–9 xuất hiện trong tên, nêu số nhiều nhất, số vắng mặt và ghép với ngày sinh.
+        const nameChartHtml = () => {
+          const nc = r.nameChart, cb = r.combined;
+          if (!nc || !cb) return '';
+          const D = DATA.chartDigits as any;
+          const nums = (a: number[]) => a.join(', ');
+          return `<h4 class="mt-6 mb-1 text-base font-semibold">${L.nameChart}</h4>
+            <p class="mb-3 text-xs text-slate-500">${L.nameChartSub} (${nc.total} ${L.letters})</p>
+            <div class="flex flex-col gap-6 md:flex-row" data-name-chart>
+              ${gridHtml(nc.counts, 'w-56')}
+              <div class="prose-lite min-w-0 flex-1 text-sm">
+                ${nc.max >= 2 ? `<p><b>${L.dominant}:</b> ${nc.dominant.map((x: number) => `${x} (${nc.max} ${L.times}, ${L.stands} ${escapeHtml(D[String(x)].theme[lang])})`).join('; ')}.</p>` : ''}
+                <h3>${L.nameMissing}${nc.missing.length ? `: ${nums(nc.missing)}` : ''}</h3>
+                ${nc.missing.length ? `<ul>${nc.missing.map((x: number) => `<li>${escapeHtml(D[String(x)].missing[lang])}</li>`).join('')}</ul>` : `<p>${L.nameFull}</p>`}
+                <h3>${L.combined}</h3>
+                <p><b>${L.filled}:</b> ${cb.filledByName.length ? nums(cb.filledByName) : L.noGap}</p>
+                <p><b>${L.both}:</b> ${cb.missingBoth.length ? nums(cb.missingBoth) : L.noneBoth}</p>
+              </div>
+            </div>`;
+        };
         // Bảng chữ–số Pythagoras (A=1…I=9, J=1…) chỉ để hiển thị, cùng quy tắc với lib/numerology.js.
         const chips = String(n.normalized).split(' ').filter(Boolean).map((w: string) => `<span class="nm-word">${w.split('').map((ch: string) => {
           const code = ch.charCodeAt(0) - 65;
@@ -161,9 +232,10 @@ const vi = lang === 'vi';
         }).join('')}</span>`).join('');
         out('name').innerHTML = `<h3 class="mb-1 min-w-0 break-words text-lg font-semibold">${L.nameTitle}: ${escapeHtml(n.normalized)}</h3>
           <div class="nm-chips" role="img" aria-label="${escapeHtml(n.normalized)}">${chips}</div>
-          <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             ${block(L.expression, n.expression)}${block(L.soul, n.soulUrge)}${block(L.personality, n.personality)}${block(L.maturity, r.maturity)}
-          </div>`;
+          </div>
+          ${nameChartHtml()}`;
       } else {
         out('name').innerHTML = '';
       }

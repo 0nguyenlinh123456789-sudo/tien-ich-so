@@ -19,6 +19,40 @@ export function toSingle(n) {
   return reduceNumber(n, false);
 }
 
+/** Các bước rút gọn một số, để hiển thị phép tính: 28 → [28, 10, 1]. */
+export function reduceSteps(n, keepMaster = true) {
+  n = Math.abs(Number(n) || 0);
+  const steps = [n];
+  while (n > 9 && !(keepMaster && MASTER.has(n))) { n = digitSum(n); steps.push(n); }
+  return steps;
+}
+
+/** Viết phép tính thành chữ: workingText([1, 5, 3], [9]) = "1 + 5 + 3 = 9"; các bước sau nối bằng "→ 2 + 8 = 10". */
+export function workingText(parts, steps) {
+  let s = parts.length > 1 ? `${parts.join(' + ')} = ${steps[0]}` : String(steps[0]);
+  for (let i = 1; i < steps.length; i++) s += ` → ${String(steps[i - 1]).split('').join(' + ')} = ${steps[i]}`;
+  return s;
+}
+
+/**
+ * Phép tính con số chủ đạo, kèm cách đọc theo quy ước khác.
+ * - Quy ước của công cụ (Pitago kiểu phương Tây): cộng mọi chữ số của ngày, tháng, năm sinh rồi rút gọn về 1–9,
+ *   giữ nguyên 11, 22, 33.
+ * - Cách đọc phổ biến ở Việt Nam (theo David A. Phillips): rút gọn đến khi kết quả nằm trong khoảng 2–11 hoặc bằng 22
+ *   (viết 22/4). Tổng 10 giữ nguyên là số 10 nên không có số chủ đạo 1; 33 rút tiếp thành 6.
+ * Hai cách chỉ khác nhau khi công cụ ra 1 (cách kia đọc 10) hoặc 33 (cách kia đọc 6).
+ */
+export function lifePathWorking(day, month, year) {
+  const digits = `${Number(day)}${Number(month)}${Number(year)}`.split('').map(Number);
+  const total = digits.reduce((a, b) => a + b, 0);
+  const steps = reduceSteps(total);
+  const altSteps = [total];
+  let p = total;
+  while (p > 11 && p !== 22) { p = digitSum(p); altSteps.push(p); }
+  const value = steps[steps.length - 1];
+  return { digits, total, steps, value, alt: { value: p, label: p === 22 ? '22/4' : String(p), steps: altSteps }, differs: p !== value };
+}
+
 export function normalizeName(name) {
   return String(name || '')
     .normalize('NFD')
@@ -67,6 +101,37 @@ export function nameNumbers(fullName) {
     personality: norm ? reduceNumber(consonants) : 0,
     letterCounts
   };
+}
+
+/**
+ * Biểu đồ tên: số lần mỗi số 1–9 xuất hiện trong họ tên (bảng chữ–số Pitago), các số vắng mặt và số xuất hiện nhiều nhất.
+ */
+export function nameChart(letterCounts = {}) {
+  const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const counts = {};
+  nums.forEach((n) => { counts[n] = Number(letterCounts[n]) || 0; });
+  const max = Math.max(...nums.map((n) => counts[n]));
+  return {
+    counts,
+    total: nums.reduce((a, n) => a + counts[n], 0),
+    missing: nums.filter((n) => counts[n] === 0),
+    dominant: max > 0 ? nums.filter((n) => counts[n] === max) : [],
+    max
+  };
+}
+
+/** Ghép biểu đồ ngày sinh với biểu đồ tên: số trống ở ngày sinh được tên bù (filledByName) và số trống ở cả hai. */
+export function combineCharts(birthCounts = {}, nameCounts = {}) {
+  const counts = {};
+  const filledByName = [];
+  const missingBoth = [];
+  for (let n = 1; n <= 9; n++) {
+    const b = Number(birthCounts[n]) || 0;
+    const m = Number(nameCounts[n]) || 0;
+    counts[n] = b + m;
+    if (b === 0) (m > 0 ? filledByName : missingBoth).push(n);
+  }
+  return { counts, filledByName, missingBoth };
 }
 
 export const ARROWS = [
@@ -148,6 +213,9 @@ export function numerologyProfile({ name = '', day, month, year, targetYear, now
 
   const names = name ? nameNumbers(name) : null;
   const maturity = names ? reduceNumber(toSingle(lifePath) + toSingle(names.expression)) : null;
+  const chart = birthChart(day, month, year);
+  const nameGrid = names && names.normalized ? nameChart(names.letterCounts) : null;
+  const targetYearSingle = toSingle(digitSum(targetYear));
 
   return {
     input: { name, day, month, year, targetYear },
@@ -155,7 +223,16 @@ export function numerologyProfile({ name = '', day, month, year, targetYear, now
     lifePathSingle,
     birthdayNumber,
     attitude,
-    chart: birthChart(day, month, year),
+    chart,
+    nameChart: nameGrid,
+    combined: nameGrid ? combineCharts(chart.counts, nameGrid.counts) : null,
+    // Phép tính từng chỉ số, để người xem tự kiểm tra lại.
+    working: {
+      lifePath: lifePathWorking(day, month, year),
+      birthday: { steps: reduceSteps(day) },
+      attitude: { sum: day + month, steps: reduceSteps(day + month) },
+      personalYear: { day: d, month: m, year: targetYearSingle, steps: reduceSteps(d + m + targetYearSingle, false) }
+    },
     pinnacles,
     peaks,
     challenges,
@@ -164,8 +241,8 @@ export function numerologyProfile({ name = '', day, month, year, targetYear, now
     personalMonthOf: { month: currentMonth, year: currentYear },
     nextYears,
     names,
-    maturity,
-    luckyNumbers: Array.from(new Set([lifePathSingle, toSingle(day), personalYear, toSingle(lifePath + personalYear) || 9])).slice(0, 4)
+    // Không còn "con số may mắn": công thức cũ không thuộc quy tắc của trường phái nào.
+    maturity
   };
 }
 
