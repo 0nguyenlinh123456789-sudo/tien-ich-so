@@ -70,3 +70,13 @@ test('văn bản legal-watch gắn impact, mới hơn verifiedAt của tax-vn.js
   assert.deepEqual(pendingLegalUpdates([null, { impact: true }], '2026-12-01'), []);
   assert.deepEqual(pendingLegalUpdates(undefined), []);
 });
+
+test('NĐ 424/2026/NĐ-CP k1 Đ3: employer TNLĐ-BNN rate is 0.3% for 01/02/2027–31/12/2027, 0.5% before and after', async () => {
+  const { employerTnldRate, grossToNet } = await import('../src/lib/salary.js');
+  assert.equal(employerTnldRate('2027-01-31'), 0.005);
+  assert.equal(employerTnldRate('2027-02-01'), 0.003);
+  assert.equal(employerTnldRate('2027-12-31'), 0.003);
+  assert.equal(employerTnldRate('2028-01-01'), 0.005);
+  assert.equal(grossToNet({ gross: 20000000, date: '2027-03-01' }).employer.tnld, 60000);
+  assert.equal(grossToNet({ gross: 20000000, date: '2026-12-01' }).employer.tnld, 100000);
+});

@@ -24,7 +24,7 @@ export const RELATED_VI = {
   pension: ['retireage', 'lumpsum', 'savings', 'fire'],
   retireage: ['pension', 'lumpsum', 'age', 'savings'],
   maternity: ['pregnancy', 'salary', 'holidays', 'lumpsum'],
-  hkd: ['vat', 'pitannual', 'qr', 'moneywords'],
+  hkd: ['qr', 'page:official-forms', 'moneywords', 'vat'],
   vat: ['hkd', 'percent', 'moneywords', 'qr'],
   // Vay, tiết kiệm, đầu tư
   loan: ['savings', 'fire', 'truocba', 'salary'],

@@ -180,7 +180,7 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
       taxable: 'Thu nhập chịu thuế', personal: 'Giảm trừ bản thân', dependent: 'Giảm trừ người phụ thuộc',
       assessable: 'Thu nhập tính thuế', bracketTitle: 'Chi tiết thuế TNCN theo biểu lũy tiến', bracket: 'Bậc',
       range: 'Phần thu nhập tính thuế', rate: 'Thuế suất', taxAmt: 'Tiền thuế', employerTitle: 'Chi phí doanh nghiệp phải trả',
-      erBhxh: 'BHXH (17%)', erTnld: 'Quỹ TNLĐ-BNN (0,5%)', erBhyt: 'BHYT (3%)', erBhtn: 'BHTN (1%)', erTotal: 'Tổng chi phí NSDLĐ',
+      erBhxh: 'BHXH (17%)', erTnld: 'Quỹ TNLĐ-BNN', erBhyt: 'BHYT (3%)', erBhtn: 'BHTN (1%)', erTotal: 'Tổng chi phí NSDLĐ',
       breakdown: 'Diễn giải chi tiết', effective: 'Thuế suất thực tế', takeHome: 'Tỷ lệ thực nhận', over: 'Trên', upTo: 'Đến',
       insBase: 'Lương đóng bảo hiểm', yearly: 'Thu nhập Net cả năm (12 tháng)', bhtnCap: 'Lương đóng BHTN (trần 20 × lương tối thiểu vùng', region: 'Vùng',
       structure: 'Cơ cấu lương Gross', howTitle: 'Cách tính Gross → Net', deductions: 'Giảm trừ gia cảnh', progressive: 'Biểu lũy tiến 5 bậc',
@@ -193,7 +193,7 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
       taxable: 'Taxable income', personal: 'Personal deduction', dependent: 'Dependent deduction',
       assessable: 'Assessable income', bracketTitle: 'Progressive PIT breakdown', bracket: 'Bracket',
       range: 'Assessable income band', rate: 'Rate', taxAmt: 'Tax', employerTitle: 'Total employer cost',
-      erBhxh: 'Social insurance (17%)', erTnld: 'Occupational accident fund (0.5%)', erBhyt: 'Health insurance (3%)', erBhtn: 'Unemployment insurance (1%)', erTotal: 'Total employer cost',
+      erBhxh: 'Social insurance (17%)', erTnld: 'Occupational accident fund', erBhyt: 'Health insurance (3%)', erBhtn: 'Unemployment insurance (1%)', erTotal: 'Total employer cost',
       breakdown: 'Detailed breakdown', effective: 'Effective tax rate', takeHome: 'Take-home ratio', over: 'Over', upTo: 'Up to',
       insBase: 'Insurance salary', yearly: 'Annual net income (12 months)', bhtnCap: 'Unemployment-insurance salary (cap 20 × regional minimum wage', region: 'Region',
       structure: 'Gross salary breakdown', howTitle: 'How Gross → Net works', deductions: 'Family deductions', progressive: '5-bracket progressive rate',
@@ -307,7 +307,7 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
         <div class="table-wrap"><table class="data-table"><tbody>
           <tr><td>${L.gross}</td><td class="num">${m(r.gross)}</td></tr>
           <tr><td>+ ${L.erBhxh}</td><td class="num">${m(r.employer.bhxh)}</td></tr>
-          <tr><td>+ ${L.erTnld}</td><td class="num">${m(r.employer.tnld)}</td></tr>
+          <tr><td>+ ${L.erTnld} (${String(+(r.employer.tnldRate * 100).toFixed(2)).replace('.', vi ? ',' : '.')}%)</td><td class="num">${m(r.employer.tnld)}</td></tr>
           <tr><td>+ ${L.erBhyt}</td><td class="num">${m(r.employer.bhyt)}</td></tr>
           <tr><td>+ ${L.erBhtn}</td><td class="num">${m(r.employer.bhtn)}</td></tr>
           <tr class="font-bold"><td>${L.erTotal}</td><td class="num">${m(r.employerCost)}</td></tr>

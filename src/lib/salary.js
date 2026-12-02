@@ -103,6 +103,13 @@ export function progressiveTax(assessable, brackets = TAX.taxBrackets) {
  *     tax-vn.json → nonResident.salaryRate. No BHTN either (foreign employee).
  * @param {boolean} [p.noInsurance]    Employee outside compulsory BHXH/BHYT/BHTN (nothing withheld).
  */
+/** Employer rate for the occupational-accident fund on a given day (NĐ 424/2026/NĐ-CP k1 Đ3: 0,3% for 01/02/2027–31/12/2027). */
+export function employerTnldRate(at) {
+  const day = toIsoDay(at);
+  const p = (TAX.employer.tnldPeriods || []).find((x) => day >= x.from && day <= x.to);
+  return p ? p.rate : TAX.employer.tnld;
+}
+
 export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1, nonTaxable = 0, date, worker = 'vn', noInsurance = false }) {
   gross = Math.max(0, Number(gross) || 0);
   const who = worker === 'foreign' || worker === 'nonres' ? worker : 'vn';
@@ -123,7 +130,8 @@ export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1,
   const insurance = bhxh + bhyt + bhtn;
 
   const erBhxh = Math.round(bhxhBase * TAX.employer.bhxh);
-  const erTnld = Math.round(bhxhBase * TAX.employer.tnld);
+  const tnldRate = employerTnldRate(date);
+  const erTnld = Math.round(bhxhBase * tnldRate);
   const erBhyt = Math.round(bhytBase * TAX.employer.bhyt);
   const erBhtn = Math.round(bhtnBase * TAX.employer.bhtn);
   const employerInsurance = erBhxh + erTnld + erBhyt + erBhtn;
@@ -165,7 +173,7 @@ export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1,
     pit,
     brackets: detail,
     net,
-    employer: { bhxh: erBhxh, tnld: erTnld, bhyt: erBhyt, bhtn: erBhtn, total: employerInsurance },
+    employer: { bhxh: erBhxh, tnld: erTnld, tnldRate, bhyt: erBhyt, bhtn: erBhtn, total: employerInsurance },
     employerCost: gross + employerInsurance,
     effectiveTaxRate: gross > 0 ? pit / gross : 0,
     takeHomeRate: gross > 0 ? net / gross : 0

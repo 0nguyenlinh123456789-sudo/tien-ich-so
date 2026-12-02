@@ -47,6 +47,10 @@
   "employer": {
     "bhxh": 0.17,
     "tnld": 0.005,
+    "_tnldBasis": "Quỹ TNLĐ-BNN phần người sử dụng lao động. NĐ 424/2026/NĐ-CP (27/11/2026) khoản 1 Điều 3: 0,3% từ 01/02/2027 đến 31/12/2027, 0,5% từ 01/01/2028; hiệu lực 01/02/2027 (khoản 1 Điều 8).",
+    "tnldPeriods": [
+      { "from": "2027-02-01", "to": "2027-12-31", "rate": 0.003, "source": "NĐ 424/2026/NĐ-CP khoản 1 Điều 3" }
+    ],
     "bhyt": 0.03,
     "bhtn": 0.01
   },

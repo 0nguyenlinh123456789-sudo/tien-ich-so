@@ -233,7 +233,7 @@ const groups = []; // each group = array of records of one kind (interleaved lat
 // 12) Social insurance lump sum
 {
   const vi = [];
-  for (const a of [5e6, 7e6, 10e6, 15e6, 20e6]) for (let y = 1; y <= 20; y++) vi.push({ section: 'finance', lang: 'vi', tool: 'lumpsum', slug: slugify(`dong bhxh ${y} nam luong ${vnd(a)} rut 1 lan duoc bao nhieu`), title: `Đóng BHXH ${y} năm, lương ${vnd(a)} rút 1 lần được bao nhiêu?`, params: { avg: a, years: y } });
+  for (const a of [5e6, 7e6, 10e6, 15e6, 20e6]) for (let y = 1; y <= 19; y++) vi.push({ section: 'finance', lang: 'vi', tool: 'lumpsum', slug: slugify(`dong bhxh ${y} nam luong ${vnd(a)} rut 1 lan duoc bao nhieu`), title: `Đóng BHXH ${y} năm, lương ${vnd(a)} rút 1 lần được bao nhiêu?`, params: { avg: a, years: y } });
   groups.push(vi);
 }
 

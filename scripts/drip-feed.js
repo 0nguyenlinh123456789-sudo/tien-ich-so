@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
+import { isExpiredRecord } from '../src/lib/record-index.js';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,7 +48,11 @@ function listBacklog() {
     if (!fs.statSync(dir).isDirectory()) continue;
     for (const f of fs.readdirSync(dir)) if (f.endsWith('.json')) files.push({ section: sec, file: f, full: path.join(dir, f) });
   }
-  return files.sort((a, b) => a.file.localeCompare(b.file));
+  // Date-bound pages (lịch âm, ngày tốt) whose date has already passed are never published: they would be
+  // noindexed on arrival. They stay in the backlog until archived.
+  return files.sort((a, b) => a.file.localeCompare(b.file)).filter((x) => {
+    try { return !isExpiredRecord(JSON.parse(fs.readFileSync(x.full, 'utf8'))); } catch { return true; }
+  });
 }
 
 function recordUrl(rec) {

@@ -34,7 +34,7 @@ test('NĐ 86/2012/NĐ-CP Phụ lục III: 1 tấn = 1 000 kg; lạng 100 g, yế
 
 test('đơn vị ruộng đất theo vùng (tập quán, UN 1966 / Savani 1955): sào Bắc Bộ 360 m², Trung Bộ 500 m², công Nam Bộ 1 000 m²; 1 mẫu = 10 sào ở cả ba vùng', () => {
   const m2 = Object.fromEntries(LAND_UNITS.map((x) => [x.key, x.m2]));
-  assert.deepEqual([m2.sao_bac, m2.sao_trung, m2.cong_nam, m2.cong_lon], [360, 500, 1000, 1296]);
+  assert.deepEqual([m2.sao_bac, m2.sao_trung, m2.cong_nam], [360, 500, 1000]);
   assert.deepEqual([m2.mau_bac, m2.mau_trung, m2.mau_nam], [3600, 5000, 10000]);
   for (const [sao, mau] of [['sao_bac', 'mau_bac'], ['sao_trung', 'mau_trung'], ['cong_nam', 'mau_nam']]) near(convert('land', 1, mau, sao), 10);
   near(convert('land', 1, 'sao_bac', 'm2'), 360);
@@ -42,7 +42,6 @@ test('đơn vị ruộng đất theo vùng (tập quán, UN 1966 / Savani 1955):
   near(convert('land', 2, 'cong_nam', 'm2'), 2000);
   near(convert('land', 1, 'ha', 'mau_bac'), 10000 / 3600);
   near(convert('land', 1, 'ha', 'cong_nam'), 10);
-  assert.equal(36 * 36, m2.cong_lon); // công tầm lớn: 12 tầm × 12 tầm, tầm 3 m
 });
 
 test('every regional land unit names its region and its m² value, so the choice is explicit in the UI', () => {

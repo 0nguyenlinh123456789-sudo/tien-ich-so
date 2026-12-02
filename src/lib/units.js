@@ -17,7 +17,6 @@ export const GOLD_G = { phan: 0.375, chi: 3.75, luong: 37.5, ozt: 31.1034768 };
 // - Trung Bộ: 1 sào = 500 m², 1 mẫu = 10 sào = 5 000 m² (vi.wikipedia "Sào (đơn vị đo)"; cách tính 15 thước × 33,33 m² = 499,95 m²).
 //   Tài liệu khác ghi 497 m² / 4 970 m² (bảng "Hệ đo lường cổ Việt Nam"; A. M. Savani 1955) – nêu trong ghi chú giao diện.
 // - Nam Bộ: 1 công (= 1 sào Nam Bộ) = 1 000 m², 1 mẫu = 10 công = 10 000 m² (vi.wikipedia "Mẫu (đơn vị đo)", dẫn Savani 1955).
-//   "Công tầm lớn" 1 296 m² (= 36 m × 36 m, 12 tầm × 12 tầm với tầm 3 m) còn dùng ở một số nơi ở miền Tây.
 export const LAND_REGIONS = {
   bac: { vi: 'Bắc Bộ', en: 'North' },
   trung: { vi: 'Trung Bộ', en: 'Central' },
@@ -29,8 +28,7 @@ export const LAND_UNITS = [
   { key: 'sao_trung', region: 'trung', m2: 500, vi: 'Sào Trung Bộ', en: 'Sào (Central)' },
   { key: 'mau_trung', region: 'trung', m2: 5000, vi: 'Mẫu Trung Bộ', en: 'Mẫu (Central)' },
   { key: 'cong_nam', region: 'nam', m2: 1000, vi: 'Công (sào) Nam Bộ', en: 'Công (South)' },
-  { key: 'mau_nam', region: 'nam', m2: 10000, vi: 'Mẫu Nam Bộ', en: 'Mẫu (South)' },
-  { key: 'cong_lon', region: 'nam', m2: 1296, vi: 'Công tầm lớn Nam Bộ', en: 'Large công (South)' }
+  { key: 'mau_nam', region: 'nam', m2: 10000, vi: 'Mẫu Nam Bộ', en: 'Mẫu (South)' }
 ];
 const m2Label = (x, sep = '.') => String(x).replace(/\B(?=(\d{3})+$)/g, sep);
 const landUnits = Object.fromEntries(LAND_UNITS.map((x) => [x.key, u(`${x.vi} (${m2Label(x.m2)} m²)`, `${x.en}, ${m2Label(x.m2, ',')} m²`, x.m2, { region: x.region })]));

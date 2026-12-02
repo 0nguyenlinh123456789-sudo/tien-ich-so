@@ -47,7 +47,7 @@ export const SECTIONS = {
       en: 'CV, portfolio, contracts, images.'
     },
     seo: { vi: 'Công cụ văn phòng – tạo CV, mẫu đơn, hợp đồng, nén ảnh', en: 'Office Tools – CV Builder, Letters, Image Compressor' },
-    meta: { vi: 'Tạo CV 108 mẫu, portfolio 108 mẫu, điền mẫu đơn nghỉ việc, nghỉ phép, hợp đồng mẫu, đọc số tiền bằng chữ, đổi nền ảnh thẻ, nén ảnh theo KB. Miễn phí, chạy trên máy.', en: 'Free office tools: 108-style CV builder, portfolio site with 108 styles, letter and contract templates, amount in words and ID photo editing with KB compression.' },
+    meta: { vi: 'Tạo CV 108 mẫu, portfolio 120 mẫu, điền mẫu đơn nghỉ việc, nghỉ phép, hợp đồng mẫu, đọc số tiền bằng chữ, đổi nền ảnh thẻ, nén ảnh theo KB. Miễn phí, chạy trên máy.', en: 'Free office tools: 108-style CV builder, portfolio site with 108 styles, letter and contract templates, amount in words and ID photo editing with KB compression.' },
     icon: '🧰',
     context: 'tools'
   }
