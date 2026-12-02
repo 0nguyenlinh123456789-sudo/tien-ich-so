@@ -78,8 +78,8 @@ const presetName = provinces.find((p) => p.code === presetCode)?.short;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
     const MAP = '<a class="underline" href="https://sapnhap.bando.com.vn" target="_blank" rel="noopener nofollow">sapnhap.bando.com.vn</a>';
     const T = vi
-      ? { loading: 'Đang tải dữ liệu hơn 10.000 xã, phường…', fail: 'Không tải được dữ liệu, hãy thử lại.', none: 'Không tìm thấy. Thử bỏ bớt chữ, gõ không dấu, hoặc đổi bộ lọc tỉnh.', before: 'Trước 1/7/2025', now: 'Nay là', split: 'Được chia vào', units: 'đơn vị mới', formed: 'được hợp từ', part: 'một phần', copy: '📋 Chép địa chỉ mới', copied: '✓ Đã chép', newUnits: 'Đơn vị mới trùng tên', splitHint: `Đơn vị cũ bị chia: nơi bạn ở thuộc đơn vị nào tùy theo tổ dân phố, thôn hoặc đoạn đường. Đối chiếu trên ${MAP}.` }
-      : { loading: 'Loading 10,000+ former wards…', fail: 'Could not load the data, please retry.', none: 'No match. Try fewer words, no accents, or another province.', before: 'Before 1 Jul 2025', now: 'Now', split: 'Split into', units: 'new units', formed: 'formed from', part: 'part of', copy: '📋 Copy new address', copied: '✓ Copied', newUnits: 'New units with this name', splitHint: `This former ward was split; which new unit applies depends on your street or hamlet. Check on ${MAP}.` };
+      ? { loading: 'Đang tải dữ liệu hơn 10.000 xã, phường…', fail: 'Không tải được dữ liệu, hãy thử lại.', none: 'Không tìm thấy. Thử bỏ bớt chữ, gõ không dấu, hoặc đổi bộ lọc tỉnh.', before: 'Trước 1/7/2025', now: 'Nay là', split: 'Được chia vào', units: 'đơn vị mới', formed: 'được hợp từ', part: 'một phần', copy: '📋 Chép địa chỉ mới', copied: '✓ Đã chép', newUnits: 'Đơn vị mới trùng tên', splitHint: `Đơn vị cũ bị chia: nơi bạn ở thuộc đơn vị nào tùy theo tổ dân phố, thôn hoặc đoạn đường. Đối chiếu trên ${MAP}.`, relaxed: 'Không khớp hẳn với quận/huyện, tỉnh bạn nhập – kiểm tra lại địa chỉ. Kết quả gần đúng, chưa nên dùng để điền giấy tờ:', district: 'Địa chỉ chưa ghi phường, xã. Các phường, xã cũ của', pick: 'chọn đúng nơi bạn ở:', splitShort: 'bị chia' }
+      : { loading: 'Loading 10,000+ former wards…', fail: 'Could not load the data, please retry.', none: 'No match. Try fewer words, no accents, or another province.', before: 'Before 1 Jul 2025', now: 'Now', split: 'Split into', units: 'new units', formed: 'formed from', part: 'part of', copy: '📋 Copy new address', copied: '✓ Copied', newUnits: 'New units with this name', splitHint: `This former ward was split; which new unit applies depends on your street or hamlet. Check on ${MAP}.`, relaxed: 'Does not fully match the district/province you entered – check the address. Approximate results, not for official forms:', district: 'No ward in the address. Former wards of', pick: 'pick yours:', splitShort: 'split' };
     const narrow = () => matchMedia('(max-width: 640px)').matches;
 
     const addr = (w: any) => [st.value.trim(), w.name, w.province.name].filter(Boolean).join(', ');
@@ -101,15 +101,28 @@ const presetName = provinces.find((p) => p.code === presetCode)?.short;
       const r = lookup(ix, text, { province: Number(prov.value) || 0, limit: 10 });
       // A pasted address: put its house number / street into the street field (never over what the user typed)
       // and keep that line out of the page URL.
-      if (r.street && (!st.value.trim() || st.dataset.auto)) { st.value = r.street; st.dataset.auto = '1'; }
-      else if (!r.street && st.dataset.auto) { st.value = ''; delete st.dataset.auto; }
+      // An unconfirmed (relaxed) match never fills the street field, and clears what an earlier search filled in.
+      const street = r.relaxed ? '' : r.street;
+      if (street && (!st.value.trim() || st.dataset.auto)) { st.value = street; st.dataset.auto = '1'; }
+      else if (!street && st.dataset.auto) { st.value = ''; delete st.dataset.auto; }
       setUrl(r.street ? r.rest : text);
       if (!r.old.length && !r.current.length) { out.innerHTML = `<p class="text-sm text-slate-700">${T.none}</p>`; return; }
+      // Unconfirmed matches get a warning and no copy button.
+      const copy = (w: any) => (r.relaxed ? '' : copyBtn(w));
+      const warn = r.relaxed ? `<p class="mb-2 rounded-lg bg-amber-50 p-2 text-sm font-semibold text-amber-800">${T.relaxed}</p>` : '';
+      if (r.district) {
+        // The address names a district but no ward: one compact line per former ward of that district.
+        const rows = r.old.map((o: any) => `
+          <li class="rounded-lg bg-white p-2 shadow-2xs"><b class="text-slate-800">${esc(o.name)}</b> → ${o.to.map((w: any) => `<span class="font-semibold text-brand-700">${esc(w.name)}</span>`).join(', ')}${o.split ? ` <span class="text-xs text-amber-700">(${T.splitShort})</span>` : ''}
+            <div>${o.split ? '' : copy(o.to[0])}</div></li>`).join('');
+        out.innerHTML = `${warn}<p class="mb-2 text-sm text-slate-700">${T.district} <b>${esc(r.district.name)}</b>, ${esc(r.district.oldProvince)} – ${T.pick}</p><ul class="grid gap-1.5">${rows}</ul>${r.old.some((o: any) => o.split) ? `<p class="mt-2 text-xs text-slate-600">${T.splitHint}</p>` : ''}`;
+        return;
+      }
       const oldHtml = r.old.map((o: any) => `
         <div class="rounded-xl bg-white p-3 shadow-2xs">
           <div class="text-xs text-slate-500">${T.before}: <b class="text-slate-800">${esc(o.name)}</b>${o.wholeDistrict ? '' : `, ${esc(o.district)}`}, ${esc(o.oldProvince)}</div>
           ${o.split ? `<div class="mt-1 text-xs font-semibold text-amber-700">${T.split} ${o.to.length} ${T.units}:</div>` : `<div class="mt-1 text-xs text-slate-500">${T.now}:</div>`}
-          ${o.to.map((w: any) => `<div class="mt-0.5"><span class="text-lg font-extrabold text-brand-700">${esc(w.name)}</span>, <span class="font-semibold">${esc(w.province.name)}</span><br>${copyBtn(w)}</div>`).join('')}
+          ${o.to.map((w: any) => `<div class="mt-0.5"><span class="text-lg font-extrabold text-brand-700">${esc(w.name)}</span>, <span class="font-semibold">${esc(w.province.name)}</span><br>${copy(w)}</div>`).join('')}
           ${o.split ? `<p class="mt-2 text-xs text-slate-600">${T.splitHint}</p>` : ''}
         </div>`).join('');
       const newHtml = r.current.slice(0, 4).map((w: any) => `
@@ -117,7 +130,7 @@ const presetName = provinces.find((p) => p.code === presetCode)?.short;
           <div><b class="text-brand-700">${esc(w.name)}</b>, ${esc(w.province.name)} ${T.formed}:</div>
           <div class="mt-1 text-sm text-slate-700">${w.from.map((o: any) => `${o.split ? `${T.part} ` : ''}${esc(o.name)}${o.wholeDistrict ? '' : ` (${esc(o.district)})`}`).join('; ')}</div>
         </div>`).join('');
-      out.innerHTML = `<div class="grid gap-2">${oldHtml}</div>${newHtml ? `<div class="mt-4 text-xs font-bold uppercase text-slate-500">${T.newUnits}</div><div class="mt-1 grid gap-2">${newHtml}</div>` : ''}`;
+      out.innerHTML = `${warn}<div class="grid gap-2">${oldHtml}</div>${newHtml ? `<div class="mt-4 text-xs font-bold uppercase text-slate-500">${T.newUnits}</div><div class="mt-1 grid gap-2">${newHtml}</div>` : ''}`;
     };
     const schedule = () => { clearTimeout(timer); timer = window.setTimeout(render, 160); };
 

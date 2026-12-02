@@ -88,6 +88,7 @@ test('a full pasted old address (TP., TP.HCM, house number, Tổ) finds the old 
     assert.equal(r.old[0].name, name, q);
     assert.equal(r.old[0].district, district, q);
     assert.equal(r.street, street, q);
+    assert.ok(!r.relaxed && !r.district, `confirmed match expected: ${q}`);
   }
   assert.deepEqual(names(lookup(idx, 'P. Bến Nghé, Q.1, TP.HCM').old[0]), ['Phường Sài Gòn']);
 });
@@ -97,6 +98,55 @@ test('the province part may be the new province, and is dropped when it does not
   assert.equal(r.name, 'Phường 1');
   assert.equal(r.district, 'Thành phố Vũng Tàu');
   assert.equal(lookup(idx, 'Phường Bến Nghé, Quận 1, Sài Gòn xưa').old[0].name, 'Phường Bến Nghé');
+});
+
+test('a street name with a real district/province never jumps to a same-name ward elsewhere', () => {
+  // Street only + district: the district's former wards are listed, all in that district.
+  for (const [q, district, street] of [
+    ['Trần Hưng Đạo, Quận 1, TP.HCM', 'Quận 1', 'Trần Hưng Đạo'],
+    ['Lê Lợi, Quận 1, TP.HCM', 'Quận 1', 'Lê Lợi'],
+    ['Nguyễn Trãi, Quận 5, TP.HCM', 'Quận 5', 'Nguyễn Trãi']
+  ]) {
+    const r = lookup(idx, q);
+    assert.equal(r.district?.name, district, q);
+    assert.equal(r.street, street, q);
+    assert.ok(r.old.length >= 10 && r.old.every((o) => o.district === district && o.oldProvince === 'Thành phố Hồ Chí Minh'), q);
+    assert.deepEqual(r.current, [], q);
+  }
+  // A district that is not in the province typed: nothing, not a ward of another city.
+  const r = lookup(idx, 'Phường 2, Quận 5, Hà Nội');
+  assert.deepEqual([r.old.length, r.current.length], [0, 0]);
+});
+
+test('a former district name without a ward lists that district (Hai Bà Trưng, Hà Nội)', () => {
+  const r = lookup(idx, 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội');
+  assert.equal(r.district.name, 'Quận Hai Bà Trưng');
+  assert.equal(r.street, 'Số 1 Đại Cồ Việt');
+  assert.equal(r.relaxed, false);
+  assert.ok(r.old.every((o) => o.district === 'Quận Hai Bà Trưng' && o.oldProvince === 'Thành phố Hà Nội'));
+  assert.deepEqual(names(r.old.find((o) => o.name === 'Phường Bách Khoa')), ['Phường Bạch Mai']);
+  // Listed in numeric order: Phường 1, 2, …, 9, 11 (not 1, 11, 12, 2).
+  const q5 = lookup(idx, 'Nguyễn Trãi, Quận 5, TP.HCM').old.map((o) => o.name);
+  const nums = q5.map((n) => Number(n.replace('Phường ', '')));
+  assert.deepEqual(nums, [...nums].sort((x, y) => x - y));
+  assert.ok(nums.indexOf(2) < nums.indexOf(11));
+});
+
+test('ignored address parts and new-ward-only matches are flagged as relaxed', () => {
+  const a = lookup(idx, 'Phường Bến Nghé, Quận 1, Sài Gòn xưa');
+  assert.equal(a.old[0].name, 'Phường Bến Nghé');
+  assert.equal(a.relaxed, true);
+  // "Sài Gòn" as the city part means TP.HCM: a confirmed match.
+  const b = lookup(idx, 'P. Bến Nghé, Q.1, Sài Gòn');
+  assert.equal(b.old[0].name, 'Phường Bến Nghé');
+  assert.equal(b.relaxed, false);
+  // No ward word, and only a new ward's name matched.
+  const c = lookup(idx, '12 Lê Lợi, Sài Gòn, TP.HCM');
+  assert.deepEqual(c.old, []);
+  assert.equal(c.current[0].name, 'Phường Sài Gòn');
+  assert.equal(c.relaxed, true);
+  // The plain word search is unchanged and never relaxed.
+  assert.equal(lookup(idx, 'Bến Nghé').relaxed, false);
 });
 
 test('parseAddress keeps accented street names apart from ward keywords', () => {
