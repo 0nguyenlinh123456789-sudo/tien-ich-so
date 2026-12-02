@@ -1540,13 +1540,13 @@ function makeSpecializedCv(cfg) {
 }
 
 const SPECIALIZED_CV_SPECS = [
-  { key: 'devops', arch: 'hud', mono: true, photo: false, cols: 2, sk: 1, badge: 'DEVOPS // K8S PIPELINE', vi: 'Kỹ sư DevOps & Cloud', en: 'DevOps & Cloud Pipeline', tags: ['it', 'ats'] },
+  { key: 'devops', arch: 'hud', mono: true, photo: false, cols: 2, sk: 1, badge: 'DEVOPS // K8S PIPELINE', vi: 'Kỹ sư DevOps & Cloud', en: 'DevOps & Cloud Pipeline', tags: ['it'] },
   { key: 'datasci', arch: 'bento', mono: false, photo: true, cols: 2, sk: 2, badge: 'DATA SCIENCE // ML NOTEBOOK', vi: 'Khoa học Dữ liệu & AI', en: 'Data Science Notebook', tags: ['it', 'finance'] },
   { key: 'cybersec', arch: 'hud', dark: true, bg: '#090d16', cardBg: '#111827', mono: true, photo: false, cols: 2, sk: 2, badge: 'SEC-OPS // CLEARANCE', vi: 'An ninh Mạng SOC', en: 'Cybersecurity Matrix', tags: ['it'] },
   { key: 'mobiledev', arch: 'bento', bg: '#f8fafc', cardBg: '#ffffff', photo: true, cols: 2, sk: 0, badge: 'iOS & ANDROID STUDIO', vi: 'Lập trình Mobile App', en: 'Mobile App Developer', tags: ['it', 'creative'] },
   { key: 'gamedev', arch: 'hud', dark: true, bg: '#0f0b1d', cardBg: '#1a1433', photo: true, cols: 2, sk: 1, badge: 'GAME ENGINE // SHADER HUD', vi: 'Lập trình Game & 3D', en: 'Game Dev HUD', tags: ['it', 'creative'] },
-  { key: 'aieng', arch: 'ledger', mono: true, photo: false, cols: 1, sk: 3, badge: 'AI RESEARCH // LLM LAB', vi: 'Kỹ sư AI & Deep Learning', en: 'AI & LLM Researcher', tags: ['it', 'ats'] },
-  { key: 'qaeng', arch: 'ledger', photo: false, cols: 1, sk: 2, badge: 'QA AUTOMATION // TEST MATRIX', vi: 'Kiểm thử Phần mềm QA/QC', en: 'QA Test Matrix', tags: ['it', 'ats'] },
+  { key: 'aieng', arch: 'ledger', mono: true, photo: false, cols: 1, sk: 3, badge: 'AI RESEARCH // LLM LAB', vi: 'Kỹ sư AI & Deep Learning', en: 'AI & LLM Researcher', tags: ['it'] },
+  { key: 'qaeng', arch: 'ledger', photo: false, cols: 1, sk: 2, badge: 'QA AUTOMATION // TEST MATRIX', vi: 'Kiểm thử Phần mềm QA/QC', en: 'QA Test Matrix', tags: ['it'] },
   { key: 'blockchain', arch: 'hud', mono: true, photo: false, cols: 2, sk: 5, badge: 'WEB3 // SMART CONTRACT', vi: 'Kỹ sư Blockchain Web3', en: 'Web3 Ledger', tags: ['it', 'finance'] },
   { key: 'embedded', arch: 'hud', bg: '#f0fdf4', cardBg: '#ffffff', mono: true, photo: false, cols: 2, sk: 4, badge: 'IOT // FIRMWARE PCB', vi: 'Kỹ sư Nhúng & IoT', en: 'Embedded Systems PCB', tags: ['it'] },
   { key: 'sysarch', arch: 'deck', photo: false, cols: 2, sk: 3, badge: 'ENTERPRISE CLOUD ARCHITECT', vi: 'Kiến trúc sư Hệ thống', en: 'Solution Architect', tags: ['it', 'manager'] },
@@ -1566,14 +1566,14 @@ const SPECIALIZED_CV_SPECS = [
   { key: 'calligraphy', arch: 'editorial', bg: '#fbf9f5', cardBg: '#f3efe6', serif: true, photo: false, cols: 2, sk: 6, badge: 'ORIENTAL INK // SEAL STAMP', vi: 'Thủy mặc & Ấn chương', en: 'Oriental Ink Seal', tags: ['creative', 'traditional'] },
   { key: 'origami', arch: 'dock', right: true, photo: true, cols: 2, sk: 3, badge: 'FOLDED PRISM STUDIO', vi: 'Nếp gấp Origami Hiện đại', en: 'Origami Prism', tags: ['creative', 'office'] },
   { key: 'artgallery', arch: 'editorial', serif: true, photo: false, cols: 2, sk: 6, badge: 'CURATORIAL EXHIBITION CATALOG', vi: 'Giám tuyển Nghệ thuật', en: 'Exhibition Catalog', tags: ['creative', 'traditional'] },
-  { key: 'mckinsey', arch: 'deck', photo: false, cols: 2, sk: 3, badge: 'MANAGEMENT CONSULTING BRIEF', vi: 'Tư vấn Chiến lược (MBB)', en: 'Consulting Slide Deck', tags: ['manager', 'finance', 'ats'] },
-  { key: 'wallstreet', arch: 'ledger', serif: true, photo: false, cols: 1, sk: 2, badge: 'INVESTMENT BANKING // M&A', vi: 'Ngân hàng Đầu tư M&A', en: 'Wall Street Deal Sheet', tags: ['finance', 'manager', 'ats'] },
-  { key: 'harvard', arch: 'ledger', serif: true, photo: false, cols: 1, sk: 6, badge: 'JURISPRUDENCE & LEGAL COUNSEL', vi: 'Luật sư & Pháp chế Harvard', en: 'Harvard Legal Brief', tags: ['traditional', 'ats', 'manager'] },
+  { key: 'mckinsey', arch: 'deck', photo: false, cols: 2, sk: 3, badge: 'MANAGEMENT CONSULTING BRIEF', vi: 'Tư vấn Chiến lược (MBB)', en: 'Consulting Slide Deck', tags: ['manager', 'finance'] },
+  { key: 'wallstreet', arch: 'ledger', serif: true, photo: false, cols: 1, sk: 2, badge: 'INVESTMENT BANKING // M&A', vi: 'Ngân hàng Đầu tư M&A', en: 'Wall Street Deal Sheet', tags: ['finance', 'manager'] },
+  { key: 'harvard', arch: 'ledger', serif: true, photo: false, cols: 1, sk: 6, badge: 'JURISPRUDENCE & LEGAL COUNSEL', vi: 'Luật sư & Pháp chế Harvard', en: 'Harvard Legal Brief', tags: ['traditional', 'manager'] },
   { key: 'cfo', arch: 'deck', photo: true, cols: 2, sk: 2, badge: 'CFO // FINANCIAL CONTROLLER', vi: 'Giám đốc Tài chính (CFO)', en: 'CFO Balance Ledger', tags: ['finance', 'manager'] },
   { key: 'board', arch: 'editorial', serif: true, photo: true, cols: 2, sk: 6, badge: 'C-SUITE & BOARD EXECUTIVE', vi: 'Hội đồng Quản trị C-Suite', en: 'Board Director Dossier', tags: ['manager', 'traditional'] },
   { key: 'privateeq', arch: 'deck', photo: false, cols: 2, sk: 0, badge: 'VENTURE CAPITAL & PRIVATE EQUITY', vi: 'Quỹ Đầu tư & Chứng khoán', en: 'Private Equity Matrix', tags: ['finance', 'manager'] },
-  { key: 'actuary', arch: 'ledger', mono: true, photo: false, cols: 1, sk: 2, badge: 'ACTUARIAL & QUANTITATIVE RISK', vi: 'Định phí Bảo hiểm & Rủi ro', en: 'Actuarial Risk Grid', tags: ['finance', 'ats'] },
-  { key: 'audit', arch: 'ledger', photo: true, cols: 1, sk: 3, badge: 'BIG-4 AUDIT & TAX COMPLIANCE', vi: 'Kiểm toán & Thuế (Big4)', en: 'Audit & Tax Dossier', tags: ['finance', 'office', 'ats'] },
+  { key: 'actuary', arch: 'ledger', mono: true, photo: false, cols: 1, sk: 2, badge: 'ACTUARIAL & QUANTITATIVE RISK', vi: 'Định phí Bảo hiểm & Rủi ro', en: 'Actuarial Risk Grid', tags: ['finance'] },
+  { key: 'audit', arch: 'ledger', photo: true, cols: 1, sk: 3, badge: 'BIG-4 AUDIT & TAX COMPLIANCE', vi: 'Kiểm toán & Thuế (Big4)', en: 'Audit & Tax Dossier', tags: ['finance', 'office'] },
   { key: 'diplomat', arch: 'editorial', serif: true, photo: true, cols: 2, sk: 6, badge: 'DIPLOMATIC & FOREIGN SERVICE', vi: 'Ngoại giao & Quan hệ Quốc tế', en: 'Diplomatic Protocol', tags: ['traditional', 'office', 'manager'] },
   { key: 'realty', arch: 'dock', photo: true, cols: 2, sk: 4, badge: 'LUXURY REAL ESTATE PORTFOLIO', vi: 'Chuyên gia Bất động sản', en: 'Luxury Real Estate', tags: ['sales', 'finance'] },
   { key: 'procurement', arch: 'deck', photo: false, cols: 2, sk: 4, badge: 'SUPPLY CHAIN & LOGISTICS OPS', vi: 'Chuỗi Cung ứng & Logistics', en: 'Supply Chain Ops', tags: ['office', 'manager', 'sales'] },
@@ -1594,19 +1594,19 @@ const SPECIALIZED_CV_SPECS = [
   { key: 'pharma', arch: 'deck', bg: '#f8fafc', cardBg: '#ffffff', photo: true, cols: 2, sk: 2, badge: 'PHARMACEUTICAL & BIOTECH R&D', vi: 'Dược sĩ & Công nghệ Sinh học', en: 'Biotech & Pharma Lab', tags: ['service', 'traditional'] },
   { key: 'nursing', arch: 'dock', photo: true, cols: 2, sk: 4, badge: 'REGISTERED NURSE CARE PLAN', vi: 'Điều dưỡng & Chăm sóc Y tế', en: 'Nursing Care Plan', tags: ['service'] },
   { key: 'dentist', arch: 'editorial', bg: '#f0f9ff', cardBg: '#ffffff', photo: true, archPhoto: true, cols: 2, sk: 7, badge: 'DENTAL & AESTHETIC SPECIALIST', vi: 'Bác sĩ Nha khoa & Thẩm mỹ', en: 'Dental Specialist', tags: ['service'] },
-  { key: 'professor', arch: 'editorial', serif: true, photo: true, cols: 2, sk: 6, badge: 'UNIVERSITY FACULTY & RESEARCH', vi: 'Giảng viên Đại học & Nghiên cứu', en: 'Faculty Curriculum Vitae', tags: ['traditional', 'ats'] },
+  { key: 'professor', arch: 'editorial', serif: true, photo: true, cols: 2, sk: 6, badge: 'UNIVERSITY FACULTY & RESEARCH', vi: 'Giảng viên Đại học & Nghiên cứu', en: 'Faculty Curriculum Vitae', tags: ['traditional'] },
   { key: 'teacher', arch: 'bento', bg: '#fefce8', cardBg: '#ffffff', photo: true, cols: 2, sk: 7, badge: 'INTERNATIONAL EDUCATOR LESSON', vi: 'Giáo viên & Sư phạm Quốc tế', en: 'Educator Lesson Card', tags: ['service', 'office', 'student'] },
   { key: 'culinary', arch: 'editorial', bg: '#fffaf5', cardBg: '#ffffff', serif: true, photo: true, cols: 2, sk: 6, badge: 'GASTRONOMY & EXECUTIVE CHEF', vi: 'Bếp trưởng Điều hành (Chef)', en: 'Executive Chef Menu', tags: ['service', 'creative'] },
   { key: 'aviation', arch: 'ledger', photo: true, cols: 1, sk: 1, badge: 'FLIGHT LOGBOOK & AVIATION CREW', vi: 'Hàng không & Tiếp viên / Phi công', en: 'Aviation Flight Log', tags: ['service'] },
   { key: 'hospitality', arch: 'dock', right: true, serif: true, photo: true, cols: 2, sk: 6, badge: '5-STAR HOSPITALITY CONCIERGE', vi: 'Quản lý Khách sạn & Resort 5★', en: 'Luxury Hospitality GM', tags: ['service', 'manager'] },
   { key: 'ngo', arch: 'deck', bg: '#f0fdf4', cardBg: '#ffffff', photo: true, cols: 2, sk: 0, badge: 'ESG & SUSTAINABILITY IMPACT', vi: 'Phát triển Bền vững ESG / NGO', en: 'ESG Impact Dossier', tags: ['service', 'office', 'manager'] },
-  { key: 'europass', arch: 'dock', photo: true, cols: 2, sk: 1, badge: 'EUROPASS STANDARD CURRICULUM', vi: 'Chuẩn Châu Âu (Europass CV)', en: 'Europass EU Standard', tags: ['ats', 'office', 'student'] },
-  { key: 'rirekisho', arch: 'ledger', serif: true, photo: true, cols: 1, sk: 2, badge: '履歴書 // JAPANESE RIREKISHO', vi: 'Chuẩn Nhật Bản (Rirekisho)', en: 'Japanese Rirekisho Grid', tags: ['traditional', 'ats', 'office'] },
-  { key: 'korean', arch: 'ledger', photo: true, cols: 1, sk: 3, badge: '이력서 // K-CORPORATE STANDARD', vi: 'Chuẩn Tập đoàn Hàn Quốc', en: 'Korean Chaebol Table', tags: ['office', 'ats', 'traditional'] },
-  { key: 'scandi', arch: 'editorial', bg: '#f5f5f0', cardBg: '#ffffff', photo: false, cols: 2, sk: 6, badge: 'COPENHAGEN NORDIC HAIRLINE', vi: 'Tối giản Bắc Âu (Copenhagen)', en: 'Copenhagen Minimal', tags: ['creative', 'office', 'ats'] },
+  { key: 'europass', arch: 'dock', photo: true, cols: 2, sk: 1, badge: 'EUROPASS STANDARD CURRICULUM', vi: 'Chuẩn Châu Âu (Europass CV)', en: 'Europass EU Standard', tags: ['office', 'student'] },
+  { key: 'rirekisho', arch: 'ledger', serif: true, photo: true, cols: 1, sk: 2, badge: '履歴書 // JAPANESE RIREKISHO', vi: 'Chuẩn Nhật Bản (Rirekisho)', en: 'Japanese Rirekisho Grid', tags: ['traditional', 'office'] },
+  { key: 'korean', arch: 'ledger', photo: true, cols: 1, sk: 3, badge: '이력서 // K-CORPORATE STANDARD', vi: 'Chuẩn Tập đoàn Hàn Quốc', en: 'Korean Chaebol Table', tags: ['office', 'traditional'] },
+  { key: 'scandi', arch: 'editorial', bg: '#f5f5f0', cardBg: '#ffffff', photo: false, cols: 2, sk: 6, badge: 'COPENHAGEN NORDIC HAIRLINE', vi: 'Tối giản Bắc Âu (Copenhagen)', en: 'Copenhagen Minimal', tags: ['creative', 'office'] },
   { key: 'pastelcard', arch: 'bento', bg: '#fdf8f5', cardBg: '#ffffff', photo: true, cols: 2, sk: 7, badge: 'SOFT PASTEL STUDIO CARDS', vi: 'Thẻ Bo Tròn Pastel Nhẹ Nhàng', en: 'Soft Pastel Cards', tags: ['student', 'office', 'service'] },
   { key: 'asymband', arch: 'dock', right: true, photo: true, cols: 2, sk: 4, badge: 'ASYMMETRIC CONTRAST STUDIO', vi: 'Dải Bất Đối Xứng Hiện Đại', en: 'Asymmetric Band', tags: ['creative', 'sales', 'it'] },
-  { key: 'pillar', arch: 'deck', photo: false, cols: 2, sk: 1, badge: 'THREE-PILLAR COMPETENCY MATRIX', vi: 'Ma trận 3 Trụ cột Năng lực', en: 'Three-Pillar Matrix', tags: ['manager', 'ats', 'finance'] },
+  { key: 'pillar', arch: 'deck', photo: false, cols: 2, sk: 1, badge: 'THREE-PILLAR COMPETENCY MATRIX', vi: 'Ma trận 3 Trụ cột Năng lực', en: 'Three-Pillar Matrix', tags: ['manager', 'finance'] },
   { key: 'passport', arch: 'bento', bg: '#f8fafc', cardBg: '#ffffff', photo: true, cols: 2, sk: 0, badge: 'GLOBAL REMOTE NOMAD PASSPORT', vi: 'Làm việc Từ xa (Global Remote)', en: 'Global Nomad Passport', tags: ['it', 'creative', 'student'] }
 ];
 
@@ -1837,18 +1837,18 @@ const LAYOUTS = [
   { key: 'behance', fn: behanceCv, cols: 2, photo: true, vi: 'Giám đốc Nghệ thuật', en: 'Art Director', tags: ['creative', 'it', 'sales'] },
   { key: 'bento', fn: bentoCv, cols: 2, photo: true, vi: 'Bento Grid', en: 'Bento Grid', tags: ['it', 'creative', 'office', 'sales'] },
   { key: 'brutalist', fn: brutalistCv, cols: 2, photo: true, vi: 'Neo-Brutalist Studio', en: 'Neo-Brutalist', tags: ['creative', 'student', 'it'] },
-  { key: 'swiss', fn: swissCv, cols: 2, photo: false, vi: 'Lưới Thụy Sĩ Bauhaus', en: 'Swiss Bauhaus Grid', tags: ['creative', 'manager', 'ats'] },
+  { key: 'swiss', fn: swissCv, cols: 2, photo: false, vi: 'Lưới Thụy Sĩ Bauhaus', en: 'Swiss Bauhaus Grid', tags: ['creative', 'manager'] },
   { key: 'luxury', fn: luxuryCv, cols: 1, photo: false, vi: 'Luxury Couture', en: 'Luxury Couture', tags: ['manager', 'finance', 'traditional'] },
-  { key: 'opensource', fn: opensourceCv, cols: 1, photo: true, vi: 'GitHub Open-Source', en: 'GitHub Open-Source', tags: ['it', 'ats'] },
+  { key: 'opensource', fn: opensourceCv, cols: 1, photo: true, vi: 'GitHub Open-Source', en: 'GitHub Open-Source', tags: ['it'] },
   { key: 'architect', fn: architectCv, cols: 2, photo: false, vi: 'Bản vẽ Kiến trúc CAD', en: 'Architect CAD', tags: ['creative', 'it', 'traditional'] },
   { key: 'nordic', fn: nordicCv, cols: 2, photo: true, vi: 'Bắc Âu Vòm Nghệ Thuật', en: 'Nordic Arch', tags: ['creative', 'service', 'office'] },
   { key: 'retro', fn: retroCv, cols: 2, photo: false, vi: 'Báo chí Cổ điển', en: 'Retro Press', tags: ['creative', 'office', 'traditional'] },
   { key: 'modern', fn: modern, cols: 2, photo: true, vi: 'Hiện đại (Cột trái)', en: 'Modern Sidebar', tags: ['office', 'sales'] },
   { key: 'creative', fn: creative, cols: 2, photo: true, vi: 'Sáng tạo Timeline', en: 'Creative Timeline', tags: ['creative', 'it'] },
   { key: 'executive', fn: executive, cols: 2, photo: false, vi: 'Quản lý Điều hành', en: 'Executive', tags: ['manager', 'finance'] },
-  { key: 'minimal', fn: minimal, cols: 1, photo: false, vi: 'Chuẩn ATS Quốc tế', en: 'Minimal ATS', tags: ['ats', 'it'] },
+  { key: 'minimal', fn: minimal, cols: 1, photo: false, vi: 'Tối giản 1 cột', en: 'Minimal One-Column', tags: ['ats', 'it'] },
   { key: 'rightside', fn: rightSide, cols: 2, photo: true, vi: 'Cột phải Thanh lịch', en: 'Right Column', tags: ['office', 'sales'] },
-  { key: 'tech', fn: tech, cols: 1, photo: false, vi: 'Kỹ sư Phần mềm', en: 'Developer Terminal', tags: ['it'] },
+  { key: 'tech', fn: tech, cols: 1, photo: false, vi: 'Kỹ sư Phần mềm', en: 'Developer Terminal', tags: ['it', 'ats'] },
   { key: 'fresher', fn: fresher, cols: 1, photo: true, vi: 'Sinh viên Mới ra trường', en: 'Graduate', tags: ['student'] },
   { key: 'bold', fn: bold, cols: 1, photo: false, vi: 'Typography Đương đại', en: 'Bold Typography', tags: ['creative', 'sales'] },
   { key: 'timeline', fn: timeline, cols: 1, photo: true, vi: 'Trục Thời gian Đối xứng', en: 'Centre Timeline', tags: ['creative', 'office'] },
@@ -1858,7 +1858,7 @@ const LAYOUTS = [
   { key: 'dark', fn: dark, cols: 2, photo: true, vi: 'Nền tối Cyberpunk', en: 'Dark Neon', tags: ['it', 'creative'] },
   { key: 'vertical', fn: vertical, cols: 2, photo: true, vi: 'Trục Tên Dọc', en: 'Vertical Spine', tags: ['creative'] },
   { key: 'glass', fn: glass, cols: 2, photo: true, vi: 'Kính mờ Gradient', en: 'Glass Gradient', tags: ['creative'] },
-  { key: 'dense', fn: dense, cols: 1, photo: false, vi: 'Bảng Gọn Chuyên Gia', en: 'Dense Senior Grid', tags: ['manager', 'ats', 'finance'] },
+  { key: 'dense', fn: dense, cols: 1, photo: false, vi: 'Bảng Gọn Chuyên Gia', en: 'Dense Senior Grid', tags: ['manager', 'finance'] },
   { key: 'organic', fn: organic, cols: 2, photo: true, vi: 'Pastel Mềm mại', en: 'Organic Pastel', tags: ['service', 'creative', 'student'] },
   { key: 'monogram', fn: monogram, cols: 1, photo: false, vi: 'Monogram Doanh nhân', en: 'Corporate Monogram', tags: ['manager', 'finance', 'office'] },
   { key: 'split', fn: split, cols: 2, photo: true, vi: 'Chia Đôi Tương phản', en: 'Split Contrast', tags: ['office', 'it'] },
@@ -1921,12 +1921,16 @@ export const resolveCvId = (id) => {
   return m && RETIRED_LAYOUTS[m[1]] ? `cv-${RETIRED_LAYOUTS[m[1]]}-${m[2]}` : id;
 };
 
+// Nhãn 'ats' chỉ có một nghĩa kiểm chứng được: bố cục 1 cột, không ảnh, không lưới/cột phụ, nội dung là chữ thật theo
+// thứ tự đọc – dạng mà phần mềm lọc hồ sơ (ATS) thường đọc được. Không có "chuẩn ATS" chung và trang không thử trên
+// phần mềm nào, nên nhãn chỉ nói đúng điều đó. Mẫu 2 cột, có ảnh, có lưới hay biểu tượng không được gắn nhãn này
+// (test/cv-labels.test.mjs kiểm tra trên HTML dựng ra).
 export const CV_FILTERS = {
-  vi: { office: 'Văn phòng', sales: 'Kinh doanh', creative: 'Sáng tạo', it: 'IT', manager: 'Quản lý', finance: 'Tài chính – Ngân hàng', traditional: 'Truyền thống', ats: 'Chuẩn ATS', service: 'Dịch vụ', student: 'Sinh viên' },
-  en: { office: 'Office', sales: 'Sales', creative: 'Creative', it: 'IT', manager: 'Management', finance: 'Finance', traditional: 'Traditional', ats: 'ATS-friendly', service: 'Service', student: 'Graduate' }
+  vi: { office: 'Văn phòng', sales: 'Kinh doanh', creative: 'Sáng tạo', it: 'IT', manager: 'Quản lý', finance: 'Tài chính – Ngân hàng', traditional: 'Truyền thống', ats: 'Dễ đọc với ATS (1 cột, không ảnh)', service: 'Dịch vụ', student: 'Sinh viên' },
+  en: { office: 'Office', sales: 'Sales', creative: 'Creative', it: 'IT', manager: 'Management', finance: 'Finance', traditional: 'Traditional', ats: 'ATS-readable (1 column, no photo)', service: 'Service', student: 'Graduate' }
 };
 
-// 30 distinct layouts × 9 palettes (near-duplicates removed in 10/2026). The gallery shows one card per layout; colour is picked separately. Old ids (cv, cv-creative, …) still resolve.
+// LAYOUTS × PALETTES (108 bố cục × 11 màu, đếm trong test/cv-labels.test.mjs). The gallery shows one card per layout; colour is picked separately. Old ids (cv, cv-creative, …) still resolve.
 function applyCvFineTuning(html, v) {
   const fontMap = { sans: FONT, serif: SERIF, mono: MONO_FONT, hand: HAND_FONT };
   const scaleMap = { compact: '0.92', normal: '1', large: '1.06' };

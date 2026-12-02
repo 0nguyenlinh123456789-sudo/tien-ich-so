@@ -575,7 +575,7 @@ const css = `.ie-bg{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,
 .ie-ok{flex:1;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}
 .ie-ok:hover{background:#1d4ed8}
 .ie-hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.75);color:#fff;font-size:11.5px;padding:3px 12px;border-radius:99px;white-space:nowrap}
-@media(max-width:820px){.ie{grid-template-columns:1fr;overflow:auto}.ie-side{border-left:0;max-height:none}.ie-stage canvas{max-height:46vh}}`;
+@media(max-width:820px){.ie{grid-template-columns:1fr;overflow:auto}.ie-side{border-left:0;max-height:none}.ie-stage canvas{max-height:46vh}.ie-t input[type=text],.ie-t select,.ie-inp{font-size:16px}}`;
 
 export function openImageEditor(src, prev, lang = 'vi') {
   const vi = lang !== 'en';
@@ -632,7 +632,7 @@ export function openImageEditor(src, prev, lang = 'vi') {
     <h4>📐 ${L('2. Kích thước Ảnh thẻ & Cắt khung', '2. ID Photo Size & Crop')}</h4>
     <div class="ie-row">${RATIOS.map(([k, a, b, w]) => `<button type="button" class="ie-b" data-ratio="${k}" data-defw="${w}">${L(a, b)}</button>`).join('')}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
-      <label style="font-size:11.5px;color:#475569">${L('Rộng xuất (px)', 'Width (px)')}<input type="number" min="100" max="4000" step="10" class="ie-inp" data-outw value="${s.outWidth}"></label>
+      <label style="font-size:11.5px;color:#475569">${L('Rộng xuất (px)', 'Width (px)')}<input type="number" inputmode="numeric" min="100" max="4000" step="10" class="ie-inp" data-outw value="${s.outWidth}"></label>
       <label style="font-size:11.5px;color:#475569">${L('Cao xuất (px)', 'Height (px)')}<input type="number" class="ie-inp" data-outh disabled value=""></label>
     </div>
     <label class="ie-s" style="margin-top:6px">${L('Phóng to', 'Zoom')}<input type="range" min="100" max="350" data-zoom value="${Math.round(s.zoom * 100)}"><output data-out="zoom">${Math.round(s.zoom * 100)}%</output></label>

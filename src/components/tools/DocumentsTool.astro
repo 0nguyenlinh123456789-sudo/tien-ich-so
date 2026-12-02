@@ -7,6 +7,10 @@ const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
 const L = t(lang);
 const filters = CV_FILTERS[lang];
+// Nhãn "ATS" chỉ nói điều kiểm chứng được về bố cục (xem CV_FILTERS trong cv-templates.js).
+const atsHint = vi
+  ? 'Một cột, không ảnh, không lưới hay biểu tượng, chữ đi theo đúng thứ tự đọc. Phần mềm lọc hồ sơ (ATS) thường đọc tốt dạng này; trang chưa thử trên phần mềm cụ thể nào.'
+  : 'One column, no photo, no grids or icons, text in reading order. Applicant tracking systems usually read this well; it has not been tested on any specific system.';
 const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:border-brand-500';
 ---
 <div data-tool="documents" data-lang={lang}>
@@ -28,10 +32,10 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
   </div>
 
   <!-- CV gallery -->
-  <div class="card mb-6" data-pane="cv">
+  <div class="card mb-6 scroll-mt-20" data-pane="cv">
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" class={chip} data-tag="">{vi ? 'Tất cả' : 'All'}</button>
-      {Object.entries(filters).map(([k, label]) => <button type="button" class={chip} data-tag={k}>{label}</button>)}
+      {Object.entries(filters).map(([k, label]) => <button type="button" class={chip} data-tag={k} title={k === 'ats' ? atsHint : undefined}>{label}</button>)}
     </div>
     <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
       <span class="font-medium text-slate-600">{vi ? 'Màu:' : 'Colour:'}</span>
@@ -44,32 +48,34 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       </select>
       <span class="ml-auto text-slate-500" data-cv-total></span>
     </div>
-    <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6" data-cv-grid></div>
+    {/* Điện thoại: một dải vuốt ngang (cao ~260px) thay cho lưới 2 cột cao hơn 3.000px đẩy form xuống dưới (mob-4). */}
+    <div class="mt-4 flex snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:pb-0 lg:grid-cols-6" data-cv-grid></div>
+    <p class="mt-1 text-center text-xs text-slate-500 sm:hidden">{vi ? '← Vuốt ngang để xem thêm mẫu →' : '← Swipe sideways for more designs →'}</p>
     <div class="mt-4 text-center"><button type="button" class="btn-ghost text-sm" data-cv-more>{vi ? 'Xem thêm mẫu' : 'Show more'}</button></div>
   </div>
 
   <!-- Contract galleries -->
   {['vn', 'intl'].map((g) => (
-    <div class="card mb-6 hidden" data-pane={g}>
+    <div class="card mb-6 hidden scroll-mt-20" data-pane={g}>
       <div class="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
         {g === 'vn'
           ? (vi ? '⚖️ Mẫu hợp đồng soạn theo nội dung luật định kèm căn cứ pháp lý · Điền thông tin và xuất PDF/Word ngay.'
                 : '⚖️ Reference templates drafted to statutory requirements with legal citations · Fill & export PDF/Word.')
-          : (vi ? '🌐 Hợp đồng chuẩn quốc tế (UK, Singapore, US: NY/CA/Delaware) · Tự động đổi tiền tệ theo luật áp dụng.'
+          : (vi ? '🌐 Mẫu hợp đồng tiếng Anh theo luật Anh, Singapore hoặc Mỹ (New York, California, Delaware); tiền tệ đổi theo luật áp dụng. Mẫu tham khảo, không thay cho tư vấn pháp lý tại nước đó.'
                 : '🌐 Choose the governing law (England & Wales, Singapore, New York, California, Delaware); currency follows it. Reference templates only — not a substitute for local legal advice.')}
       </div>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-contract-grid={g}></div>
     </div>
   ))}
 
-  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-    <form class="card self-start" data-doc-form onsubmit="return false">
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-doc-work>
+    <form class="card self-start" data-doc-form novalidate onsubmit="return false">
       <h2 class="mb-1 text-lg font-bold" data-doc-title></h2>
       <p class="mb-3 text-xs text-slate-500" data-doc-law></p>
 
       <details data-cv-api-box class="group mb-4 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
         <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-bold text-slate-800">
-          <span>⚡ {vi ? 'Điền mẫu nhanh (24+ ngành nghề / GitHub)' : '1-Click Auto-Fill (24+ Roles / GitHub)'}</span>
+          <span>⚡ {vi ? 'Đổi kiểu nhanh · Nạp hồ sơ từ GitHub' : 'Quick styles · Import from GitHub'}</span>
           <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-slate-200 transition group-open:bg-slate-900 group-open:text-white">{vi ? 'Mở / Đóng ⌄' : 'Toggle ⌄'}</span>
         </summary>
         <div class="mt-3 space-y-2.5 border-t border-slate-200/80 pt-2.5">
@@ -79,7 +85,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
               ['behance', 'cobalt', '★ Art Director'],
               ['bento', 'blue', '⊞ Bento Grid'],
               ['swiss', 'wine', '✚ Swiss Bauhaus'],
-              ['minimal', 'graphite', '✓ Chuẩn ATS'],
+              ['minimal', 'graphite', vi ? '✓ Tối giản 1 cột' : '✓ Minimal 1-column'],
               ['modern', 'navy', '▪ Hiện đại'],
               ['executive', 'amber', '♛ Quản lý'],
               ['opensource', 'green', '📦 GitHub OS'],
@@ -103,7 +109,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       <div data-cv-tune-box class="mb-4 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3">
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-950">🎛 {vi ? 'Tinh chỉnh Chữ & Khung CV' : 'CV Font & Spacing'}</span>
-          <span class="text-[11px] font-semibold text-indigo-700">{vi ? 'Áp dụng cho mọi mẫu CV' : 'Works on all 108 CV templates'}</span>
+          <span class="text-[11px] font-semibold text-indigo-700">{vi ? 'Áp dụng cho mọi mẫu CV' : 'Works on every CV design'}</span>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <label class="block text-[11px] font-semibold text-slate-700">
@@ -144,10 +150,10 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       </div>
 
       <div data-doc-fields class="grid gap-3"></div>
-      <p class="mt-3 text-xs text-slate-500">🔒 {vi ? 'Xử lý trực tiếp trên trình duyệt, bảo mật 100%.' : 'Processed locally in your browser, 100% private.'}</p>
+      <p class="mt-3 text-xs text-slate-500">🔒 {vi ? 'Nội dung bạn nhập được xử lý và lưu ngay trong trình duyệt của máy này, không gửi lên máy chủ. Chỉ khi bạn bấm "Nạp GitHub" hoặc "Avatar Minh họa", trình duyệt mới kết nối tới GitHub hoặc DiceBear.' : 'What you type is processed and stored in this browser only; nothing is sent to a server. The browser contacts GitHub or DiceBear only when you press "Sync GitHub" or "Illustrated Avatar".'}</p>
     </form>
 
-    <div class="lg:sticky lg:top-20 lg:self-start">
+    <div class="lg:sticky lg:top-20 lg:self-start" data-doc-stage>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <h2 class="mr-auto text-lg font-bold">{vi ? 'Xem trước A4 & Xuất file' : 'A4 Preview & Export'}</h2>
         <button type="button" class="btn-primary py-2 text-sm" data-action="print">⬇ PDF (A4)</button>
@@ -204,6 +210,16 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         </div>
       </div>
       <p class="mt-2 text-xs text-slate-500"><b data-doc-pages class="text-slate-700"></b> {vi ? 'Mẹo in PDF đẹp: chọn khổ A4, lề "Không có" (None) và bật "Đồ họa nền" (Background graphics).' : 'PDF tip: select A4 size, margins "None", and enable "Background graphics".'}</p>
+      <p class="mt-1 text-xs text-slate-500" data-word-note></p>
+    </div>
+  </div>
+
+  {/* Điện thoại: thanh dưới để đổi mẫu, mở bản xem trước và tải PDF ngay tại ô đang nhập, không phải cuộn (mob-4). */}
+  <div data-doc-mbar hidden class="fixed inset-x-0 bottom-0 z-[46] border-t border-slate-200 bg-white/95 px-3 py-2 shadow-[0_-4px_16px_rgba(15,23,42,.08)] backdrop-blur lg:hidden print:hidden">
+    <div class="mx-auto grid max-w-md grid-cols-3 gap-2">
+      <button type="button" data-mbar="templates" class="min-h-11 rounded-xl border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-700">🎨 {vi ? 'Đổi mẫu' : 'Designs'}</button>
+      <button type="button" data-mbar="preview" aria-pressed="false" class="min-h-11 rounded-xl bg-slate-900 px-2 text-sm font-semibold text-white">👁 {vi ? 'Xem trước' : 'Preview'}</button>
+      <button type="button" data-mbar="pdf" class="min-h-11 rounded-xl bg-brand-600 px-2 text-sm font-semibold text-white">⬇ PDF</button>
     </div>
   </div>
 
@@ -230,6 +246,19 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     [data-doc-preview], [data-doc-preview] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     [data-cv-sel], [data-cv-hover] { outline: 0 !important; box-shadow: none !important; }
   }
+  @media (max-width: 1023px) {
+    /* "Xem trước" trên điện thoại: cột xem trước phủ kín màn hình, đóng lại là về đúng ô đang nhập (mob-4). */
+    [data-tool="documents"][data-preview-open] [data-doc-stage] {
+      position: fixed; inset: 0; z-index: 45; overflow-y: auto; overscroll-behavior: contain;
+      background: #f1f5f9; padding: 12px 12px 84px;
+    }
+  }
+  @media (max-width: 639px) {
+    /* Ô nhập dưới 16px làm iOS Safari tự phóng to trang khi chạm vào (mob-7). */
+    [data-tool="documents"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]),
+    [data-tool="documents"] select,
+    [data-tool="documents"] textarea { font-size: 16px !important; }
+  }
   [data-cv-sel="1"] { outline: 2px solid #2563eb !important; outline-offset: 2px !important; }
   [data-cv-hover="1"]:not([data-cv-sel="1"]) { outline: 1px dashed rgba(37, 99, 235, 0.65) !important; outline-offset: 2px !important; }
 </style>
@@ -242,6 +271,8 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
   import { openImageEditor, loadImage, replaceBackgroundWithCheck, BLEED_WARN, dataUrlBytes, formatKb } from '../../lib/image-editor.js';
   import qrcode from 'qrcode-generator';
   import { gate } from '../../scripts/download-gate.js';
+  import { fieldAttrString } from '../../lib/field-attrs.js';
+  import { cvWordBody, toWordFriendlyHtml, wordDocument, pngDataUrlWithDpi } from '../../lib/word-export.js';
 
   const A4 = 794;
   const PAGE = 24;
@@ -330,9 +361,9 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     const moreBtn = q('[data-cv-more]');
     const drawGallery = () => {
       const list = filtered().map((l) => cvFor(l.layout, palette || l.sigPalette || palettes[0].key));
-      q('[data-cv-total]').textContent = vi ? `${list.length} mẫu CV độc bản · ${palettes.length} tông màu` : `${list.length} unique CV designs · ${palettes.length} colours`;
+      q('[data-cv-total]').textContent = vi ? `${list.length} mẫu CV · ${palettes.length} tông màu` : `${list.length} CV designs · ${palettes.length} colours`;
       grid.innerHTML = list.slice(0, shown).map((tp) => `
-        <button type="button" data-pick="${tp.id}" class="group text-left">
+        <button type="button" data-pick="${tp.id}" class="group w-36 shrink-0 snap-start text-left sm:w-auto">
           <div data-thumb="${tp.id}" class="overflow-hidden rounded-lg bg-slate-100 ring-2 ring-transparent transition group-hover:ring-brand-300 ${current().layout === tp.layout ? '!ring-brand-600' : ''}" style="aspect-ratio:210/297"></div>
           <div class="mt-1.5 text-xs font-semibold text-slate-800">${escapeHtml(tp.layoutName)}</div>
           <div class="text-[11px] text-slate-500">${tp.cols === 2 ? (vi ? '2 cột' : '2 columns') : (vi ? '1 cột' : '1 column')}${tp.photo ? (vi ? ' · có ảnh' : ' · photo') : ''}</div>
@@ -464,6 +495,14 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       if (tuneBox) tuneBox.classList.toggle('hidden', tp.group !== 'cv');
       q('[data-doc-title]').textContent = tp.group === 'cv' ? (vi ? 'Thông tin CV của bạn' : 'Your CV details') : tp.name;
       q('[data-doc-law]').textContent = tp.law ? (vi ? 'Căn cứ: ' : 'Legal basis: ') + tp.law : '';
+      // Bản Word nói rõ nó là gì: CV là bản chữ dựng lại từ nội dung, hợp đồng giữ nội dung và bảng.
+      const isCv = tp.group === 'cv';
+      q('[data-action="html"]').textContent = isCv ? (vi ? '⬇ Word (bản chữ)' : '⬇ Word (text version)') : '⬇ Word (.doc)';
+      q('[data-word-note]').textContent = isCv
+        ? (vi ? 'Bản Word (.doc) là bản chữ một cột dựng từ nội dung bạn nhập, để sửa tiếp trong Word hoặc Google Docs; không giữ thiết kế, ảnh và các chỉnh tay của mẫu. Cần đúng thiết kế thì tải PDF.'
+              : 'The Word (.doc) file is a one-column text version built from what you typed, for further editing in Word or Google Docs; it does not keep the design, photo or direct edits. Use PDF for the exact design.')
+        : (vi ? 'Bản Word (.doc) giữ nội dung và bảng để sửa tiếp; mã QR (nếu có) được chèn dạng ảnh, bố cục có thể lệch nhẹ so với bản PDF.'
+              : 'The Word (.doc) file keeps the text and tables for further editing; a QR code, if any, is inserted as an image and the layout may differ slightly from the PDF.');
       let saved: Record<string, string> = {};
       if (!useDefaults) { try { saved = JSON.parse(localStorage.getItem(storeKey(tp)) || '{}'); } catch { saved = {}; } }
       // Bỏ số tài khoản mặc định cũ (tài khoản ủng hộ của trang) đã lưu trước 12/2026; render() bên dưới ghi lại bản sạch.
@@ -518,7 +557,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
             <button type="button" class="text-sm text-slate-500 hover:text-brand-700" data-color-auto>${vi ? 'Dùng màu của mẫu' : 'Use template colour'}</button>
           </div></div>`;
         }
-        return `<div>${label}<input id="${id}" name="${fd.name}" type="${fd.type || 'text'}" value="${val}" class="input text-sm" /></div>`;
+        return `<div>${label}<input id="${id}" name="${fd.name}"${fieldAttrString(fd)} value="${val}" class="input text-sm" /></div>`;
       }).join('');
       refreshPhotoMeta(photo).then(() => updatePhotoPreview());
       render();
@@ -636,19 +675,77 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       el.value = '';
     });
 
-    // Bản xuất không mang thuộc tính chỉnh sửa (contenteditable, khung chọn) của thanh công cụ.
-    const cleanPreviewHtml = () => {
+    // Xuất Word (studio-10). Word không dựng flex, grid và SVG khi mở HTML (đã mở thử bằng Word: cột chồng lên
+    // nhau, biểu tượng biến mất), nên CV được dựng lại thành bản chữ một cột từ ô nhập liệu; hợp đồng giữ bản xem
+    // trước (đoạn văn + bảng), mã QR đổi từ SVG sang ảnh PNG. Xem src/lib/word-export.js.
+    // Word đặt ảnh data URI theo cỡ tự nhiên của file (bỏ qua width/height), nên ảnh vẽ gấp 4 cho nét rồi ghi
+    // 96 × 4 = 384 dpi vào PNG để Word hiện đúng cỡ px (đã đo bằng Word, xem word-export.js).
+    const WORD_IMG_SCALE = 4;
+    const svgToPngImg = async (svg: Element, px: number): Promise<HTMLImageElement | null> => {
+      try {
+        const copy = svg.cloneNode(true) as Element;
+        copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        copy.setAttribute('width', String(px * WORD_IMG_SCALE));
+        copy.setAttribute('height', String(px * WORD_IMG_SCALE));
+        const im: any = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy)));
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = px * WORD_IMG_SCALE;
+        const ctx = cv.getContext('2d')!;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(im, 0, 0, cv.width, cv.height);
+        const img = document.createElement('img');
+        img.src = pngDataUrlWithDpi(cv.toDataURL('image/png'), 96 * WORD_IMG_SCALE);
+        img.setAttribute('width', String(px));
+        img.setAttribute('height', String(px));
+        img.alt = 'QR';
+        return img;
+      } catch { return null; }
+    };
+    const contractWordBody = async () => {
       const c = preview.cloneNode(true) as HTMLElement;
-      c.querySelectorAll('[contenteditable],[data-cv-sel],[data-cv-hover]').forEach((el) => {
-        el.removeAttribute('contenteditable'); el.removeAttribute('data-cv-sel'); el.removeAttribute('data-cv-hover');
-      });
-      return c.innerHTML;
+      const live = [...preview.querySelectorAll('svg')];
+      const copies = [...c.querySelectorAll('svg')];
+      for (let i = 0; i < copies.length; i++) {
+        const px = Math.max(24, Math.min(240, Math.round(live[i]?.clientWidth || 100)));
+        const img = await svgToPngImg(copies[i], px);
+        if (!img) continue; // không đổi được: toWordFriendlyHtml bỏ SVG và chú thích "quét mã"
+        // Khung chỉ bọc mỗi mã QR thì thay cả khung. Nếu khung nằm cạnh đúng một khối chữ (hộp "Thông tin chuyển
+        // khoản" xếp bằng flex), dựng lại thành bảng 2 ô để mã QR vẫn đứng cạnh chữ trong Word.
+        const host = copies[i].parentElement;
+        const cell: Element = host && host !== c && host.children.length === 1 && !(host.textContent || '').trim() ? host : copies[i];
+        const row = cell.parentElement;
+        if (row && row !== c && row.children.length === 2) {
+          const other = row.children[0] === cell ? row.children[1] : row.children[0];
+          const table = document.createElement('table');
+          table.setAttribute('cellspacing', '0');
+          table.setAttribute('cellpadding', '0');
+          const tr = table.insertRow();
+          const tdImg = tr.insertCell(), tdText = tr.insertCell();
+          tdImg.style.cssText = 'padding:0 12pt 0 0;vertical-align:middle';
+          tdText.style.cssText = 'vertical-align:middle';
+          tdImg.appendChild(img);
+          tdText.appendChild(other);
+          cell.remove();
+          row.appendChild(table);
+        } else {
+          const line = document.createElement('p');
+          line.style.margin = '0 0 6pt';
+          line.appendChild(img);
+          cell.replaceWith(line);
+        }
+      }
+      return toWordFriendlyHtml(c.innerHTML);
     };
     q('[data-action="print"]').addEventListener('click', () => gate(() => window.print()));
     q('[data-action="reset"]').addEventListener('click', () => { if (okToDiscard()) buildFields(true); });
-    q('[data-action="html"]').addEventListener('click', () => {
-      const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(current().name)}</title></head><body>${cleanPreviewHtml()}</body></html>`;
-      gate(() => downloadBlob(`${current().id}.doc`, new Blob(['﻿' + html], { type: 'application/msword' })));
+    q('[data-action="html"]').addEventListener('click', async () => {
+      const tp = current();
+      const isCv = tp.group === 'cv';
+      const body = isCv ? cvWordBody(values(), lang) : await contractWordBody();
+      const html = wordDocument(body, isCv ? { title: tp.name, font: 'Arial,Helvetica,sans-serif', fontSize: '11pt' } : { title: tp.name });
+      // downloadBlob đã tự gọi gate() (ghi chú ủng hộ tối đa một lần mỗi phiên).
+      downloadBlob(`${tp.id}.doc`, new Blob(['﻿' + html], { type: 'application/msword' }));
     });
 
     const cvGhInput = root.querySelector<HTMLInputElement>('[data-cv-gh-user]');
@@ -665,39 +762,45 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         if (!uRes.ok) throw new Error(`HTTP ${uRes.status}`);
         const user = await uRes.json();
         const repos: any[] = rRes.ok ? await rRes.json() : [];
-        const topRepos = [...repos].sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0)).slice(0, 4);
-        const totalStars = repos.reduce((s, r) => s + (r.stargazers_count || 0), 0);
+        // Chỉ điền những gì hồ sơ công khai thật sự có: không đoán chức danh, cấp bậc, mức thành thạo hay địa điểm,
+        // không tính repo fork là dự án của người dùng (studio-12).
+        const own = repos.filter((r) => !r.fork);
+        const topRepos = [...own].sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0)).slice(0, 4);
         const langCounts: Record<string, number> = {};
-        repos.forEach((r) => { if (r.language) langCounts[r.language] = (langCounts[r.language] || 0) + 1; });
-        const topLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([l, cnt], idx) => `${l}:${idx < 3 ? 5 : cnt > 2 ? 4 : 3}`);
+        own.forEach((r) => { if (r.language) langCounts[r.language] = (langCounts[r.language] || 0) + 1; });
+        const topLangs = Object.entries(langCounts).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([l]) => l);
+        const num = (n: number) => (n || 0).toLocaleString(vi ? 'vi-VN' : 'en-US');
 
         const setVal = (name: string, val: string) => {
           const el = fieldsEl.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${name}"]`);
           if (el && val) el.value = val;
         };
         setVal('fullName', user.name || user.login);
-        setVal('title', user.company ? `Senior Software Engineer @ ${user.company}` : (vi ? 'Kỹ sư Phần mềm & Tác giả Mã nguồn mở' : 'Full-Stack & Open-Source Engineer'));
         if (user.email) setVal('email', user.email);
-        setVal('address', user.location || 'Remote / Global');
+        if (user.location) setVal('address', user.location);
         setVal('website', user.blog || `github.com/${user.login}`);
         setVal('summary', user.bio || (vi
-          ? `Kỹ sư phần mềm phát triển và duy trì ${user.public_repos || topRepos.length} dự án mã nguồn mở trên GitHub với tổng cộng ${totalStars.toLocaleString()}★ Stars và ${(user.followers || 0).toLocaleString()} người theo dõi.`
-          : `Software engineer maintaining ${user.public_repos || topRepos.length} public repositories on GitHub with ${totalStars.toLocaleString()}★ stars and ${(user.followers || 0).toLocaleString()} followers.`));
+          ? `Có ${num(user.public_repos)} repo công khai trên GitHub (github.com/${user.login}) và ${num(user.followers)} người theo dõi.`
+          : `${num(user.public_repos)} public repositories on GitHub (github.com/${user.login}) and ${num(user.followers)} followers.`));
         if (topLangs.length) setVal('skills', topLangs.join(', '));
         if (topRepos.length) {
           const expLines = topRepos.map((r) => {
             const yr = new Date(r.created_at || Date.now()).getFullYear() + ' – ' + new Date(r.pushed_at || Date.now()).getFullYear();
-            const co = `GitHub (${r.language || 'Open Source'})`;
-            const role = `Creator & Maintainer — ${r.name}`;
-            const desc = `${r.description || 'Open-source project'}; Đạt ${(r.stargazers_count || 0).toLocaleString()}★ Stars & ${(r.forks_count || 0).toLocaleString()} Forks; Link: github.com/${user.login}/${r.name}`;
-            return `${yr} | ${co} | ${role} | ${desc}`;
+            const co = `GitHub${r.language ? ` (${r.language})` : ''}`;
+            const role = (vi ? 'Tác giả repo ' : 'Author of ') + r.name;
+            const stats = vi
+              ? `${num(r.stargazers_count)}★ và ${num(r.forks_count)} fork; github.com/${user.login}/${r.name}`
+              : `${num(r.stargazers_count)}★ and ${num(r.forks_count)} forks; github.com/${user.login}/${r.name}`;
+            const clean = (s: string) => s.replace(/[|\n]/g, ' ').trim();
+            return `${yr} | ${co} | ${clean(role)} | ${r.description ? clean(String(r.description)) + '; ' : ''}${stats}`;
           });
           setVal('experience', expLines.join('\n'));
         }
-        setVal('certificates', `${totalStars.toLocaleString()}★ Total GitHub Stars across ${user.public_repos || topRepos.length} Repositories\n${(user.followers || 0).toLocaleString()} GitHub Followers (${user.html_url})`);
         if (user.avatar_url) { photo = user.avatar_url; updatePhotoPreview(); }
         requestRender();
-        if (cvGhStatus) cvGhStatus.textContent = `✓ @${user.login} (${topRepos.length} repos, ★${totalStars.toLocaleString()})`;
+        if (cvGhStatus) cvGhStatus.textContent = vi
+          ? `✓ Đã nạp @${user.login}: tên, giới thiệu, ngôn ngữ lập trình và ${topRepos.length} repo. Hãy tự điền "Vị trí ứng tuyển" và kiểm tra lại từng mục.`
+          : `✓ Loaded @${user.login}: name, bio, languages and ${topRepos.length} repos. Fill in your job title and check each section.`;
       } catch {
         if (cvGhStatus) cvGhStatus.textContent = vi ? '⚠ Không tìm thấy hoặc vượt giới hạn GitHub API.' : '⚠ GitHub user not found or rate limited.';
       }
@@ -711,10 +814,11 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     let cvDice = 0;
     const cvDiceStyles = ['notionists', 'lorelei', 'croodles', 'adventurer', 'micah'];
     root.querySelector<HTMLElement>('[data-cv-dicebear]')?.addEventListener('click', () => {
-      const nameVal = fieldsEl.querySelector<HTMLInputElement>('[name="fullName"]')?.value || 'Candidate';
+      // Hạt giống ngẫu nhiên: không gửi họ tên người dùng tới DiceBear.
+      const seed = Math.random().toString(36).slice(2, 10);
       const st = cvDiceStyles[cvDice % cvDiceStyles.length];
       cvDice++;
-      photo = `https://api.dicebear.com/9.x/${st}/svg?seed=${encodeURIComponent(nameVal + '-' + cvDice)}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+      photo = `https://api.dicebear.com/9.x/${st}/svg?seed=${seed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
       updatePhotoPreview(); requestRender();
     });
     root.querySelectorAll<HTMLElement>('[data-cv-quick]').forEach((b) => b.addEventListener('click', () => {
@@ -997,6 +1101,43 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     // Điện thoại/máy tính bảng: thu gọn thanh chỉnh tay để thấy form và nút xuất trước.
     const studioWrap = root.querySelector<HTMLDetailsElement>('[data-cv-studio-wrap]');
     if (studioWrap && window.matchMedia('(min-width: 1024px)').matches) studioWrap.open = true;
+
+    // Điện thoại (mob-4): thanh dưới hiện khi đang ở vùng nhập liệu/xem trước. "Xem trước" mở cột xem trước phủ
+    // kín màn hình (CSS [data-preview-open]); đóng lại thì trang vẫn ở đúng ô đang nhập vì không hề cuộn.
+    const mbar = root.querySelector<HTMLElement>('[data-doc-mbar]');
+    const work = root.querySelector<HTMLElement>('[data-doc-work]');
+    if (mbar && work) {
+      const previewBtn = mbar.querySelector<HTMLElement>('[data-mbar="preview"]')!;
+      const phone = window.matchMedia('(max-width: 1023px)');
+      let inWork = false;
+      const isOpen = () => root.hasAttribute('data-preview-open');
+      const syncBar = () => {
+        mbar.hidden = !(inWork || isOpen());
+        const ad = document.getElementById('sticky-ad');
+        mbar.style.bottom = ad && ad.offsetHeight ? `${ad.offsetHeight}px` : '';
+      };
+      const setPreview = (open: boolean) => {
+        root.toggleAttribute('data-preview-open', open);
+        document.documentElement.style.overflow = open ? 'hidden' : '';
+        previewBtn.textContent = open ? (vi ? '✎ Sửa tiếp' : '✎ Keep editing') : (vi ? '👁 Xem trước' : '👁 Preview');
+        previewBtn.setAttribute('aria-pressed', String(open));
+        if (open) q('[data-doc-stage]').scrollTop = 0;
+        syncBar();
+        fit();
+      };
+      new IntersectionObserver((entries) => { inWork = entries[0].isIntersecting; syncBar(); }).observe(work);
+      // Xoay ngang / mở rộng cửa sổ lên bố cục 2 cột: bỏ chế độ phủ màn hình.
+      phone.addEventListener('change', () => { if (!phone.matches && isOpen()) setPreview(false); });
+      mbar.addEventListener('click', (ev) => {
+        const act = (ev.target as HTMLElement).closest<HTMLElement>('[data-mbar]')?.dataset.mbar;
+        if (act === 'preview') return setPreview(!isOpen());
+        if (act === 'pdf') return q('[data-action="print"]').click();
+        if (act === 'templates') {
+          if (isOpen()) setPreview(false);
+          root.querySelector<HTMLElement>('[data-pane]:not(.hidden)')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
 
     showKind(kind);
     drawPalettes();

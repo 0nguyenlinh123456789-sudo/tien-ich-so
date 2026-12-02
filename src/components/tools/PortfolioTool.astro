@@ -13,7 +13,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
 <div data-tool="portfolio" data-lang={lang}>
   <div class="card mb-6">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-lg font-extrabold">{vi ? `1. Chọn mẫu (${styles.length} mẫu độc bản)` : `1. Pick a style (${styles.length} unique templates)`}</h2>
+      <h2 class="text-lg font-extrabold">{vi ? `1. Chọn mẫu (${styles.length} mẫu)` : `1. Pick a style (${styles.length} templates)`}</h2>
       <span class="text-xs text-slate-500">{vi ? 'Bản xem trước trực tiếp' : 'Live interactive thumbnails'}</span>
     </div>
     <div class="mb-4 flex flex-wrap gap-2">
@@ -30,12 +30,12 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       ))}
     </div>
     <div class="mt-4 text-center">
-      <button type="button" class="btn-ghost text-sm" data-pf-more>{vi ? `Xem tất cả ${styles.length} mẫu Portfolio độc bản (+${styles.length - 12})` : `Show all ${styles.length} unique templates (+${styles.length - 12})`}</button>
+      <button type="button" class="btn-ghost text-sm" data-pf-more>{vi ? `Xem tất cả ${styles.length} mẫu Portfolio (+${styles.length - 12})` : `Show all ${styles.length} templates (+${styles.length - 12})`}</button>
     </div>
   </div>
 
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-pf-workspace>
-    <form class="card self-start" data-pf-form onsubmit="return false">
+    <form class="card self-start" data-pf-form novalidate onsubmit="return false">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-base font-extrabold whitespace-nowrap">{vi ? '2. Thiết kế Hồ sơ' : '2. Customize Profile'}</h2>
         <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs font-bold">
@@ -194,7 +194,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       <div class="mb-3 rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3">
         <div class="mb-2 flex items-center justify-between">
           <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-950 truncate">🎛 {vi ? 'Tinh chỉnh Bo góc · Khổ rộng · Cỡ chữ' : 'Fine-Tune Corners · Width · Scale'}</span>
-          <span class="text-[11px] font-semibold text-indigo-700">{vi ? 'Áp dụng cho cả 108 mẫu' : 'Applies to all 108 templates'}</span>
+          <span class="text-[11px] font-semibold text-indigo-700">{vi ? `Áp dụng cho cả ${styles.length} mẫu` : `Applies to all ${styles.length} templates`}</span>
         </div>
         <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label class="block text-[11px] font-semibold text-slate-700">
@@ -258,6 +258,10 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
         <button type="button" class="btn-ghost py-1.5 text-xs font-bold" data-pf-print title={vi ? 'Xuất hoặc in thành cuốn Portfolio PDF nhiều trang' : 'Print or Save as multi-page PDF Portfolio Book'}>🖨 {vi ? 'Xuất PDF' : 'Save PDF'}</button>
         <button type="button" class="btn-primary py-1.5 text-xs font-bold" data-pf-download>⬇ {vi ? 'Tải Portfolio (.html)' : 'Download (.html)'}</button>
       </div>
+      <p data-pf-after-dl hidden class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+        ✓ {vi ? 'Đã tải file. File mới nằm trên máy bạn, chưa có đường link để gửi cho khách.' : 'File downloaded. It is on your device only; there is no link to send to clients yet.'}
+        <button type="button" data-pf-goto-publish class="block min-h-10 text-left font-bold underline">{vi ? 'Xem cách đăng lên mạng miễn phí ↓' : 'See how to put it online for free ↓'}</button>
+      </p>
       <div class="overflow-hidden rounded-2xl bg-slate-900 p-3 shadow-2xl ring-1 ring-slate-800" data-pf-frame>
         <div data-pf-scaler style="transform-origin:top left;margin:0 auto">
           <iframe title="Portfolio preview" data-pf-iframe sandbox="allow-scripts allow-modals" class="block rounded-lg bg-white shadow-xl" style="width:1400px;height:900px;border:0"></iframe>
@@ -267,23 +271,85 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     </div>
   </div>
 
-  <MonetizedResult context="tools" lang={lang} visible share={false} title={vi ? 'Gợi ý trình bày Portfolio chuyên nghiệp' : 'Tips for a professional portfolio presentation'}>
+  {/* Đăng lên mạng miễn phí (studio-9). Chỉ nêu dịch vụ có gói miễn phí đã đối chiếu tài liệu chính thức ngày 02/12/2026:
+       GitHub Pages (docs.github.com/pages: kho công khai trên GitHub Free; tệp vào là index.html; Settings → Pages → Deploy from a branch),
+       Cloudflare Pages (developers.cloudflare.com/pages: Direct Upload nhận file zip hoặc thư mục; giới hạn gói Free ở platform/limits),
+       Netlify (docs.netlify.com/deploy/create-deploys: kéo thả thư mục, không nhận zip; netlify.com/pricing: gói Free $0, 300 credit/tháng).
+       Không có liên kết tiếp thị; tên nút theo giao diện tiếng Anh của từng dịch vụ. */}
+  <details data-pf-publish class="card mt-6 scroll-mt-20">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-lg font-bold">
+      <span>🌐 {vi ? 'Đăng portfolio lên mạng miễn phí' : 'Put your portfolio online for free'}</span>
+      <span class="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{vi ? 'Hướng dẫn ⌄' : 'Guide ⌄'}</span>
+    </summary>
+    <div class="mt-3 space-y-4 text-sm leading-relaxed text-slate-700">
+      <p>{vi
+        ? 'File tải về là cả trang web trong một file. Muốn có đường link gửi cho khách hay nhà tuyển dụng, hãy đưa file lên một dịch vụ lưu trang tĩnh có gói miễn phí. Các cách dưới đây không cần biết lập trình.'
+        : 'The download is a whole website in one file. To get a link you can send to clients or recruiters, upload it to a static host with a free plan. None of the routes below needs any coding.'}</p>
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div class="font-semibold text-slate-900">{vi ? 'Bước chung: tải file với đúng tên index.html' : 'First: download the file under the name index.html'}</div>
+        <p class="mt-1 text-xs text-slate-600">{vi ? 'Các dịch vụ này mở file tên index.html làm trang chủ. Dùng bản .zip cho Cloudflare Pages.' : 'These hosts serve the file named index.html as the home page. Use the .zip for Cloudflare Pages.'}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button type="button" class="btn-primary min-h-11 py-2 text-sm" data-pf-dl-index>⬇ index.html</button>
+          <button type="button" class="btn-ghost min-h-11 py-2 text-sm" data-pf-dl-zip>⬇ {vi ? '.zip (chứa index.html)' : '.zip (contains index.html)'}</button>
+        </div>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900">{vi ? 'Cách 1: GitHub Pages' : 'Option 1: GitHub Pages'}</h3>
+        <ol class="mt-1 list-decimal space-y-1 pl-5">
+          <li>{vi ? 'Tạo tài khoản tại' : 'Create an account at'} <a href="https://github.com/" target="_blank" rel="noopener nofollow" class="font-semibold text-brand-700 underline">github.com</a>{vi ? ', bấm dấu + ở góc trên bên phải, chọn "New repository". Đặt tên (ví dụ portfolio), chọn "Public", bật "Add a README file" rồi bấm "Create repository".' : ', press + at the top right and choose "New repository". Name it (for example portfolio), choose "Public", turn on "Add a README file" and press "Create repository".'}</li>
+          <li>{vi ? 'Trong kho vừa tạo, bấm "Add file" → "Upload files", kéo file index.html vào rồi bấm nút xác nhận ở cuối trang ("Commit changes").' : 'In the new repository press "Add file" → "Upload files", drop index.html in and confirm with the button at the bottom ("Commit changes").'}</li>
+          <li>{vi ? 'Mở "Settings" → "Pages". Ở mục "Build and deployment" chọn Source là "Deploy from a branch", chọn nhánh main, thư mục "/ (root)" rồi bấm "Save".' : 'Open "Settings" → "Pages". Under "Build and deployment" set Source to "Deploy from a branch", pick the main branch and the "/ (root)" folder, then press "Save".'}</li>
+          <li>{vi ? 'Chờ vài phút (có thể tới 10 phút). Địa chỉ trang có dạng' : 'Wait a few minutes (it can take up to 10). The address looks like'} <code class="break-all rounded bg-slate-100 px-1">https://ten-tai-khoan.github.io/portfolio/</code>.</li>
+        </ol>
+        <p class="mt-1 text-xs text-slate-500">{vi ? 'Lưu ý: với tài khoản miễn phí, kho phải để công khai (Public) nên ai cũng xem được file. GitHub Pages không dành cho trang chủ yếu để bán hàng hay giao dịch thương mại.' : 'Note: on a free account the repository must be public, so anyone can see the file. GitHub Pages is not meant for sites that mainly sell things or run commercial transactions.'}</p>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900">{vi ? 'Cách 2: Cloudflare Pages' : 'Option 2: Cloudflare Pages'}</h3>
+        <ol class="mt-1 list-decimal space-y-1 pl-5">
+          <li>{vi ? 'Tạo tài khoản tại' : 'Create an account at'} <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener nofollow" class="font-semibold text-brand-700 underline">dash.cloudflare.com</a>{vi ? ', mở mục "Workers & Pages", bấm "Create application" → "Get started" → "Drag and drop your files".' : ', open "Workers & Pages" and press "Create application" → "Get started" → "Drag and drop your files".'}</li>
+          <li>{vi ? 'Đặt tên dự án, kéo file .zip (hoặc thư mục chứa index.html) vào khung tải lên rồi bấm "Deploy site".' : 'Name the project, drop the .zip (or a folder that contains index.html) into the upload box and press "Deploy site".'}</li>
+          <li>{vi ? 'Địa chỉ trang có dạng' : 'The address looks like'} <code class="break-all rounded bg-slate-100 px-1">https://ten-du-an.pages.dev</code>.</li>
+        </ol>
+      </div>
+      <div>
+        <h3 class="font-bold text-slate-900">{vi ? 'Cách 3: Netlify' : 'Option 3: Netlify'}</h3>
+        <p class="mt-1">{vi ? 'Tạo tài khoản rồi mở' : 'Create an account and open'} <a href="https://app.netlify.com/drop" target="_blank" rel="noopener nofollow" class="font-semibold text-brand-700 underline">app.netlify.com/drop</a>{vi ? ', kéo một thư mục chứa file index.html vào ô tải lên. Netlify nhận thư mục, không nhận file .zip. Gói Free có hạn mức sử dụng hằng tháng.' : ' and drop a folder that contains index.html into the upload area. Netlify takes a folder, not a .zip. The Free plan has a monthly usage allowance.'}</p>
+      </div>
+      <ul class="list-disc space-y-1 pl-5 text-xs text-slate-600">
+        <li>{vi ? 'Mọi thứ trong file sẽ công khai: email, số điện thoại và số tài khoản (nếu bạn đã nhập). Kiểm tra lại trước khi đăng.' : 'Everything in the file becomes public: email, phone and bank account if you entered one. Check before publishing.'}</li>
+        <li>{vi ? 'Muốn sửa nội dung: sửa ở trên, tải file mới rồi tải lên đè file cũ.' : 'To change the content: edit above, download again and upload over the old file.'}</li>
+        <li>{vi ? 'Tên miền riêng (.com, .vn) là tùy chọn và phải mua riêng; không có tên miền riêng trang vẫn chạy bình thường ở địa chỉ miễn phí.' : 'A custom domain (.com, .vn) is optional and bought separately; without one the site still works at the free address.'}</li>
+        <li>{vi ? 'Đối chiếu tài liệu của từng dịch vụ ngày 02/12/2026; tên nút và hạn mức có thể thay đổi. Trang này không nhận hoa hồng từ các dịch vụ trên.' : 'Checked against each service’s documentation on 2 December 2026; button names and limits can change. This site earns no commission from these services.'}</li>
+      </ul>
+    </div>
+  </details>
+
+  <MonetizedResult context="tools" lang={lang} visible share={false} title={vi ? 'Trong file tải về có gì' : 'What the exported file contains'}>
     <p class="hidden"></p>
-    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-        <div class="text-xs font-extrabold text-emerald-900">1. 🔍 {vi ? 'Chuẩn SEO Google Tự Động' : 'Built-in Google SEO Schema'}</div>
-        <p class="mt-1 text-xs text-slate-600">{vi ? 'File HTML tải về đã nhúng sẵn cấu trúc JSON-LD ProfessionalService & Bảng giá giúp khách hàng tự tìm thấy bạn trên Google.' : 'Every exported HTML file embeds JSON-LD ProfessionalService schema so clients discover your services via search.'}</p>
+        <div class="text-xs font-extrabold text-emerald-900">1. 🔍 {vi ? 'Dữ liệu cấu trúc cho máy tìm kiếm' : 'Structured data for search engines'}</div>
+        <p class="mt-1 text-xs text-slate-600">{vi ? 'File có sẵn thẻ mô tả và dữ liệu JSON-LD (ProfessionalService, bảng giá). Máy tìm kiếm chỉ đọc được sau khi bạn đăng trang lên mạng; không có gì bảo đảm thứ hạng.' : 'The file carries meta tags and JSON-LD (ProfessionalService, pricing). Search engines can read it only once the page is online; no ranking is guaranteed.'}</p>
       </div>
       <div class="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
-        <div class="text-xs font-extrabold text-indigo-900">2. ⚡ {vi ? 'Hộp Chốt Gói & Báo Giá Tức Thì' : 'Interactive Package Booking'}</div>
-        <p class="mt-1 text-xs text-slate-600">{vi ? 'Tích hợp sẵn nút "⚡ Đặt Dịch Vụ & Báo Giá Nhanh" ngay góc trang để khách chọn gói dịch vụ, điền yêu cầu và nhắn Zalo/Email.' : 'Includes a floating "⚡ Book Package & Instant Quote" widget so visitors can pick a tier and message you via WhatsApp/Email.'}</p>
+        <div class="text-xs font-extrabold text-indigo-900">2. ⚡ {vi ? 'Nút đặt dịch vụ' : 'Booking button'}</div>
+        <p class="mt-1 text-xs text-slate-600">{vi ? 'Trang có nút "Đặt dịch vụ" để khách chọn gói trong bảng giá của bạn rồi nhắn qua Zalo hoặc email bạn đã điền.' : 'The page has a "Book a package" button so visitors can pick a tier from your pricing and message you by phone or email.'}</p>
       </div>
       <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-        <div class="text-xs font-extrabold text-amber-900">3. 💳 {vi ? 'Nhận Cọc Giữ Lịch 24/7' : 'Direct Deposit & Payment Link'}</div>
-        <p class="mt-1 text-xs text-slate-600">{vi ? 'Điền Số Zalo và Link Nhận Cọc (VietQR / Momo / Calendly) ở phần thông tin để khách chuyển khoản đặt cọc ngay trên Portfolio.' : 'Add your WhatsApp and Deposit/Payment URL in the form so clients can pay a deposit and lock in your schedule.'}</p>
+        <div class="text-xs font-extrabold text-amber-900">3. 💳 {vi ? 'Khối nhận cọc (tùy chọn)' : 'Deposit block (optional)'}</div>
+        <p class="mt-1 text-xs text-slate-600">{vi ? 'Chỉ hiện khi bạn nhập ngân hàng và số tài khoản của chính mình, hoặc một link thanh toán. Để trống thì trang không có mã QR hay số tài khoản nào.' : 'Shown only when you enter your own bank and account number, or a payment link. Leave them blank and the page has no QR code or account.'}</p>
       </div>
     </div>
   </MonetizedResult>
+
+<style is:global>
+  @media (max-width: 639px) {
+    /* Ô nhập dưới 16px làm iOS Safari tự phóng to trang khi chạm vào (mob-7). */
+    [data-tool="portfolio"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]),
+    [data-tool="portfolio"] select,
+    [data-tool="portfolio"] textarea { font-size: 16px !important; }
+  }
+</style>
 </div>
 
 <script>
@@ -292,7 +358,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
   import { safeImageSrc } from '../../lib/safe-url.js';
   import { openImageEditor } from '../../lib/image-editor.js';
   import { PORTFOLIO_PRESETS, OPEN_SOURCE_THEMES, QUICK_SNIPPETS } from '../../lib/portfolio-presets.js';
-  import { gate } from '../../scripts/download-gate.js';
+  import { fieldAttrString } from '../../lib/field-attrs.js';
 
   function shrink(file: File, max = 1400): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -483,7 +549,7 @@ ${SWATCHES.map(([c, n]) => `<button type="button" data-sw="${c}" title="${escape
       const snipHtml = snips.length
         ? `<div class="mt-1 flex flex-wrap gap-1">${snips.map((s) => `<button type="button" data-snip-target="${f.name}" data-snip-val="${escapeHtml(s)}" class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-800">+ ${escapeHtml(s.length > 48 ? s.slice(0, 48) + '…' : s)}</button>`).join('')}</div>`
         : '';
-      return `<div>${label}<input id="${id}" name="${f.name}" value="${val}" class="input text-sm"${ph} />${snipHtml}</div>`;
+      return `<div>${label}<input id="${id}" name="${f.name}"${fieldAttrString(f)} value="${val}" class="input text-sm"${ph} />${snipHtml}</div>`;
     };
 
     const GROUPS = [
@@ -1235,9 +1301,29 @@ ${p.gallery.length < 8 ? `<label class="flex aspect-square cursor-pointer items-
       } else return;
       drawProjects(); render();
     });
+    // Tải file và chỉ đường đăng lên mạng miễn phí (studio-9). downloadBlob đã tự gọi gate().
+    const exportName = () => (values().name || 'portfolio').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'portfolio';
+    const exportHtml = () => liveEditedHtml || html();
+    const publishBox = root.querySelector<HTMLDetailsElement>('[data-pf-publish]');
+    const afterDl = root.querySelector<HTMLElement>('[data-pf-after-dl]');
+    const gotoPublish = () => {
+      if (!publishBox) return;
+      publishBox.open = true;
+      publishBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     q('[data-pf-download]').addEventListener('click', () => {
-      const name = (values().name || 'portfolio').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
-      gate(() => downloadBlob(`${name}-portfolio.html`, new Blob([liveEditedHtml || html()], { type: 'text/html;charset=utf-8' })));
+      downloadBlob(`${exportName()}-portfolio.html`, new Blob([exportHtml()], { type: 'text/html;charset=utf-8' }));
+      if (afterDl) afterDl.hidden = false;
+      if (publishBox) publishBox.open = true;
+    });
+    root.querySelector<HTMLElement>('[data-pf-goto-publish]')?.addEventListener('click', gotoPublish);
+    root.querySelector<HTMLElement>('[data-pf-dl-index]')?.addEventListener('click', () => {
+      downloadBlob('index.html', new Blob([exportHtml()], { type: 'text/html;charset=utf-8' }));
+    });
+    root.querySelector<HTMLElement>('[data-pf-dl-zip]')?.addEventListener('click', async () => {
+      const { zipSync, strToU8 } = await import('fflate');
+      const zipped = zipSync({ 'index.html': strToU8(exportHtml()) }, { level: 6 });
+      downloadBlob(`${exportName()}-portfolio.zip`, new Blob([zipped], { type: 'application/zip' }));
     });
     window.addEventListener('resize', fit);
 
@@ -1274,10 +1360,10 @@ ${p.gallery.length < 8 ? `<label class="flex aspect-square cursor-pointer items-
       if (pfMoreBtn) {
         pfMoreBtn.classList.toggle('hidden', !!activeField || matching.length <= 12);
 
-        pfMoreBtn.textContent = pfExpanded ? L('↑ Thu gọn danh sách mẫu', '↑ Show fewer templates') : L(`Xem tất cả ${matching.length} mẫu Portfolio độc bản (+${matching.length - 12})`, `Show all ${matching.length} unique templates (+${matching.length - 12})`);
+        pfMoreBtn.textContent = pfExpanded ? L('↑ Thu gọn danh sách mẫu', '↑ Show fewer templates') : L(`Xem tất cả ${matching.length} mẫu Portfolio (+${matching.length - 12})`, `Show all ${matching.length} templates (+${matching.length - 12})`);
 
         pfMoreBtn.classList.toggle('hidden', !!activeField || matching.length <= 12);
-        pfMoreBtn.textContent = pfExpanded ? L('↑ Thu gọn danh sách mẫu', '↑ Show fewer templates') : L(`Xem tất cả ${matching.length} mẫu Portfolio độc bản (+${matching.length - 12})`, `Show all ${matching.length} unique templates (+${matching.length - 12})`);
+        pfMoreBtn.textContent = pfExpanded ? L('↑ Thu gọn danh sách mẫu', '↑ Show fewer templates') : L(`Xem tất cả ${matching.length} mẫu Portfolio (+${matching.length - 12})`, `Show all ${matching.length} templates (+${matching.length - 12})`);
 
 
       }
@@ -1497,7 +1583,8 @@ ${p.gallery.length < 8 ? `<label class="flex aspect-square cursor-pointer items-
     let diceIdx = 0;
     const diceStyles = ['notionists', 'lorelei', 'croodles', 'adventurer', 'open-peeps', 'micah'];
     root.querySelector<HTMLElement>('[data-os-avatar]')?.addEventListener('click', () => {
-      const seed = encodeURIComponent((values().name || 'Artist') + '-' + diceIdx);
+      // Hạt giống ngẫu nhiên: không gửi tên người dùng tới DiceBear.
+      const seed = Math.random().toString(36).slice(2, 10);
       const st = diceStyles[diceIdx % diceStyles.length];
       diceIdx++;
       avatar = `https://api.dicebear.com/9.x/${st}/svg?seed=${seed}&backgroundColor=fbf7ef,f6efe2,ffd5dc,ffdfbf,d1d4f9`;
