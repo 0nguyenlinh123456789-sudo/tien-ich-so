@@ -13,6 +13,18 @@ export const BMI_BANDS = [
 // ("should not fall below 1,200 a day in women or 1,500 a day in men, except under the supervision of a health professional").
 export const MIN_KCAL = { f: 1200, m: 1500 };
 
+// The adult cut-offs above (and the calorie targets below) apply from 19 years of age. Children and adolescents
+// aged 5–19 are assessed with BMI-for-age z-scores (WHO Growth Reference 2007), under-5s with the WHO Child Growth
+// Standards. Viện Dinh dưỡng (Bộ Y tế), "Hướng dẫn tự quản lý thừa cân, béo phì tại hộ gia đình" (viendinhduong.vn):
+// "BMI theo tuổi z-score ≥1SD ở trẻ 5-19 tuổi và BMI ≥25 ở người trưởng thành"; "Đối với trẻ em dưới 19 tuổi …
+// cần có bảng tra". The WHO LMS tables are not shipped with the site, so under-19s get no classification here.
+export const ADULT_MIN_AGE = 19;
+/** true when the adult BMI bands may be applied; a blank or invalid age counts as adult (the tool's default). */
+export const isAdultAge = (age) => {
+  const a = Number(age);
+  return !(Number.isFinite(a) && a > 0) || a >= ADULT_MIN_AGE;
+};
+
 /** BMI from height in cm and weight in kg. */
 export const bmiOf = (hCm, w) => w / ((hCm / 100) * (hCm / 100));
 

@@ -1,63 +1,127 @@
 ---
+import { toolUrl } from '../../data/tools.js';
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
 // Record pages pass { cycle } so the calculator opens on the page's own cycle length (21–45 days).
 const cp = Number(preset.cycle ?? preset.c);
 const c0 = cp >= 21 && cp <= 45 ? Math.trunc(cp) : 28;
+const methods = vi
+  ? [['lmp', 'Ngày đầu kỳ kinh cuối'], ['due', 'Ngày dự sinh bác sĩ đã cho'], ['us', 'Kết quả siêu âm (tuổi thai)'], ['conception', 'Ngày thụ thai'], ['ivf', 'Ngày chuyển phôi (IVF)']]
+  : [['lmp', 'First day of last period'], ['due', 'Due date from my doctor'], ['us', 'Ultrasound (gestational age)'], ['conception', 'Conception date'], ['ivf', 'Embryo transfer date (IVF)']];
 ---
-<div data-tool="pregnancy" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
+<div data-tool="pregnancy" data-lang={lang} data-maternity-url={toolUrl('maternity', lang)} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><circle cx="28" cy="28" r="22" fill="#fce7f3"/><path d="M28 40s-12-7-12-15a7 7 0 0 1 12-4 7 7 0 0 1 12 4c0 8-12 15-12 15z" fill="#ec4899"/><path d="M62 28h16" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/><rect x="88" y="10" width="64" height="40" rx="6" fill="#fff" stroke="#2f6bff" stroke-width="2.5"/><rect x="88" y="10" width="64" height="11" rx="5" fill="#2f6bff"/><path d="M102 6v8M138 6v8" stroke="#1a45b8" stroke-width="3" stroke-linecap="round"/><circle cx="120" cy="35" r="7" fill="#f5b83d"/><rect x="164" y="24" width="20" height="8" rx="4" fill="#93b8ff"/><rect x="186" y="24" width="20" height="8" rx="4" fill="#2f6bff"/><rect x="208" y="24" width="26" height="8" rx="4" fill="#ec4899"/></svg>
-    <div><label class="label">{vi ? 'Ngày đầu kỳ kinh gần nhất' : 'First day of last period'}</label><input class="input" name="lmp" type="date" /></div>
-    <div><label class="label">{vi ? 'Độ dài chu kỳ (ngày)' : 'Cycle length (days)'}</label><input class="input" name="c" type="number" min="21" max="45" value={String(c0)} /></div>
-    <p class="text-xs text-slate-500">{vi ? 'Ngày dự sinh theo quy tắc Naegele (kỳ kinh cuối + 280 ngày, chỉnh theo chu kỳ). Rụng trứng ước tính 14 ngày trước kỳ kinh sau. Chỉ để tham khảo, siêu âm và bác sĩ cho kết quả chính xác hơn.' : 'Due date by Naegele’s rule (LMP + 280 days, adjusted for cycle). Ovulation ≈ 14 days before the next period. Reference only.'}</p>
+    <div><label class="label" for="preg-m">{vi ? 'Tính theo' : 'Calculate from'}</label><select class="input" id="preg-m" name="m">{methods.map(([v, l]) => <option value={v}>{l}</option>)}</select></div>
+    <div><label class="label" for="preg-d" data-dlabel>{methods[0][1]}</label><input class="input" id="preg-d" name="d" type="date" /></div>
+    <div data-only="lmp"><label class="label" for="preg-c">{vi ? 'Độ dài chu kỳ (ngày)' : 'Cycle length (days)'}</label><input class="input" id="preg-c" name="c" type="number" inputmode="numeric" min="21" max="45" value={String(c0)} /></div>
+    <div data-only="us" hidden class="grid grid-cols-2 gap-2">
+      <div><label class="label" for="preg-gw">{vi ? 'Tuổi thai hôm siêu âm: tuần' : 'Age at the scan: weeks'}</label><input class="input" id="preg-gw" name="gw" type="number" inputmode="numeric" min="4" max="42" value="12" /></div>
+      <div><label class="label" for="preg-gd">{vi ? '+ ngày' : '+ days'}</label><input class="input" id="preg-gd" name="gd" type="number" inputmode="numeric" min="0" max="6" value="0" /></div>
+    </div>
+    <div data-only="ivf" hidden><label class="label" for="preg-e">{vi ? 'Tuổi phôi khi chuyển' : 'Embryo age at transfer'}</label><select class="input" id="preg-e" name="e"><option value="3">{vi ? 'Phôi ngày 3' : 'Day-3 embryo'}</option><option value="5" selected>{vi ? 'Phôi ngày 5' : 'Day-5 embryo'}</option><option value="6">{vi ? 'Phôi ngày 6' : 'Day-6 embryo'}</option></select></div>
+    <p class="text-xs text-slate-500">{vi ? 'Ngày dự sinh = ngày đầu kỳ kinh cuối + 280 ngày (quy tắc Naegele, chỉnh theo chu kỳ), tức ngày thụ thai + 266 ngày; với IVF trừ thêm tuổi phôi. Khi đã có kết quả siêu âm 3 tháng đầu, hãy dùng ngày dự sinh bác sĩ ghi. Chỉ để tham khảo.' : 'Due date = first day of last period + 280 days (Naegele’s rule, adjusted for cycle), i.e. conception + 266 days; for IVF the embryo age is subtracted. Once you have a first-trimester scan, use the due date your doctor gave. Reference only.'}</p>
   </form>
-  <div class="card min-w-0" data-out></div>
+  <div class="card min-w-0" data-out aria-live="polite"></div>
 </div>
 
 <script>
   import { progress, timeline } from '../../lib/viz.js';
+  import { escapeHtml } from '../../lib/format.js';
+  import { bindToolForm } from '../../scripts/form-state.js';
+  import { dueDate, gestation, keyDates, weekStarts, ovulation, addDays, localYmd, dayNumber, clampCycle } from '../../lib/pregnancy.js';
+
   document.querySelectorAll<HTMLElement>('[data-tool="pregnancy"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
-    const lmpIn = form.elements.namedItem('lmp') as HTMLInputElement;
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    if (!lmpIn.value) { const d = new Date(today); d.setDate(d.getDate() - 14); lmpIn.value = d.toISOString().slice(0, 10); }
-    const add = (d: Date, k: number) => { const x = new Date(d); x.setDate(x.getDate() + k); return x; };
-    const f = (d: Date) => d.toLocaleDateString(vi ? 'vi-VN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
+    const el = (k: string) => form.elements.namedItem(k) as HTMLInputElement;
+    const dIn = el('d'), mIn = el('m');
+    const dLabel = root.querySelector<HTMLElement>('[data-dlabel]')!;
+    const today = localYmd();
+    // Default: a period that started 14 days ago, built from the local calendar date.
+    if (!dIn.value) dIn.value = addDays(today, -14);
+    const f = (ymd: string, weekday = true) => new Date(ymd + 'T00:00:00').toLocaleDateString(vi ? 'vi-VN' : 'en-GB', { ...(weekday ? { weekday: 'short' as const } : {}), day: 'numeric', month: 'numeric', year: 'numeric' });
+    const box = (s: string, tone = 'bg-amber-50 text-amber-800') => `<div class="mt-3 rounded-xl ${tone} p-3 text-sm">${s}</div>`;
+    const KEY: Record<string, [string, string, string, string]> = {
+      nipt: ['Từ tuần 10: có thể làm xét nghiệm NIPT', 'Nếu chọn sàng lọc bằng NIPT; cần siêu âm thai trước.', 'From week 10: NIPT is possible', 'If you choose NIPT screening; an ultrasound comes first.'],
+      first: ['Tuần 11 đến 13 tuần 6 ngày: sàng lọc 3 tháng đầu', 'Siêu âm đo khoảng sáng sau gáy và xét nghiệm máu (double test).', 'Week 11 to 13 weeks 6 days: first-trimester screening', 'Nuchal translucency scan and blood test (double test).'],
+      second: ['Tuần 14 đến tuần 21: xét nghiệm máu 3 tháng giữa', 'Sàng lọc dị tật ống thần kinh (AFP, kết hợp siêu âm hình thái); bộ ba hoặc bộ bốn nếu chưa sàng lọc 3 tháng đầu.', 'Week 14 to week 21: second-trimester blood test', 'Neural-tube screening (AFP, with the anatomy scan); triple or quad test if not screened in the first trimester.'],
+      leave: ['Sớm nhất được bắt đầu nghỉ thai sản', 'Nghỉ trước khi sinh không quá 2 tháng (khoản 1 Điều 139 Bộ luật Lao động).', 'Earliest start of maternity leave', 'Leave before birth is at most 2 months (Labour Code Art. 139(1)).'],
+      due: ['Ngày dự sinh (40 tuần)', '', 'Due date (40 weeks)', '']
+    };
+
     const calc = () => {
-      if (!lmpIn.value) { out.innerHTML = ''; return; }
-      const lmp = new Date(lmpIn.value + 'T00:00:00');
-      const c = Math.min(45, Math.max(21, Number((form.elements.namedItem('c') as HTMLInputElement).value) || 28));
-      const due = add(lmp, 280 + (c - 28));
-      const days = Math.round((+today - +lmp) / 864e5);
-      const ov = add(lmp, c - 14);
-      const pregnant = days >= c;
-      const w = Math.floor(days / 7), d = days % 7;
-      const tri = w < 13 ? 1 : w < 27 ? 2 : 3;
-      const next = [0, 1, 2].map((k) => add(lmp, c * k + c - 14));
-      out.innerHTML = pregnant && days <= 300 ? `
+      const method = mIn.value;
+      form.querySelectorAll<HTMLElement>('[data-only]').forEach((x) => { x.hidden = x.dataset.only !== method; });
+      dLabel.textContent = mIn.selectedOptions[0]?.textContent || '';
+      if (!Number.isFinite(dayNumber(dIn.value))) { out.innerHTML = ''; return; }
+      const c = clampCycle(el('c').value);
+      const lmpDays = dayNumber(today) - dayNumber(dIn.value);
+      if (dIn.value > today && method !== 'due') {
+        out.innerHTML = box(vi ? 'Ngày bạn nhập ở tương lai. Hãy chọn một ngày đã qua, hoặc chuyển sang “Ngày dự sinh bác sĩ đã cho”.' : 'That date is in the future. Pick a past date, or switch to “Due date from my doctor”.');
+        return;
+      }
+      // Period not late yet: show ovulation and fertile days instead of a pregnancy.
+      if (method === 'lmp' && lmpDays < c) {
+        const o = ovulation(dIn.value, c)!;
+        const due0 = dueDate({ method, date: dIn.value, cycle: c })!.due;
+        out.innerHTML = `
+          <div class="text-sm text-slate-500">${vi ? 'Ngày rụng trứng dự kiến' : 'Estimated ovulation'}</div>
+          <div class="text-4xl font-extrabold text-rose-600">${f(o.ovulation)}</div>
+          <div class="mt-2 text-sm"><b>${vi ? 'Cửa sổ dễ thụ thai' : 'Fertile window'}:</b> ${f(o.fertileFrom)} – ${f(o.fertileTo)}</div>
+          <div class="mt-1 text-sm"><b>${vi ? 'Kỳ kinh tiếp theo' : 'Next period'}:</b> ${f(o.nextPeriod)}</div>
+          <div class="mt-1 text-sm"><b>${vi ? 'Nếu thụ thai, dự sinh' : 'If conceived, due'}:</b> ${f(due0)}</div>
+          <div class="mt-4 text-sm text-slate-500">${vi ? 'Rụng trứng 3 chu kỳ tới' : 'Next 3 ovulations'}: ${o.next.map((x) => f(x)).join(' · ')}</div>
+          <p class="mt-4 text-xs text-slate-500">${vi ? 'Rụng trứng ước tính 14 ngày trước kỳ kinh sau, đúng nhất với chu kỳ đều. Không dùng cách tính này để tránh thai.' : 'Ovulation ≈ 14 days before the next period; most accurate for regular cycles. Not a contraception method.'}</p>`;
+        return;
+      }
+      const r = dueDate({ method, date: dIn.value, cycle: c, gaWeeks: Number(el('gw').value), gaDays: Number(el('gd').value), embryoDay: Number(el('e').value) });
+      if (!r) { out.innerHTML = box(vi ? 'Tuổi thai chưa hợp lệ: nhập từ 0 đến 42 tuần, ngày lẻ từ 0 đến 6.' : 'Invalid gestational age: enter 0 to 42 weeks and 0 to 6 days.'); return; }
+      const g = gestation(r.due, today)!;
+      if (g.status !== 'ok') {
+        out.innerHTML = `<div class="text-sm text-slate-500">${vi ? 'Ngày dự sinh theo ngày đã nhập' : 'Due date from your input'}</div><div class="text-3xl font-extrabold text-slate-700">${f(r.due)}</div>`
+          + box(g.status === 'over'
+            ? (vi ? `Theo ngày này, tuổi thai đã hơn 42 tuần (${g.weeks} tuần). Hãy kiểm tra lại ngày đã nhập; nếu đúng là đã quá ngày dự sinh, bạn nên đi khám ngay.` : `That date gives more than 42 weeks (${g.weeks} weeks). Check the date; if you really are past your due date, see your doctor now.`)
+            : (vi ? 'Ngày dự sinh này còn hơn 40 tuần nữa, tức chưa mang thai vào hôm nay. Hãy kiểm tra lại ngày.' : 'That due date is more than 40 weeks away, so the pregnancy has not started yet. Check the date.'));
+        return;
+      }
+      const tri = g.trimester;
+      const kd = keyDates(r.due, today);
+      const weeks = weekStarts(r.due);
+      const mUrl = `${root.dataset.maternityUrl}?bd=${encodeURIComponent(r.due)}`;
+      out.innerHTML = `
         <div class="text-sm text-slate-500">${vi ? 'Ngày dự sinh' : 'Due date'}</div>
-        <div class="text-4xl font-extrabold text-brand-700">${f(due)}</div>
-        <div class="mt-2 text-lg font-semibold">${vi ? `Thai ${w} tuần ${d} ngày · Tam cá nguyệt ${tri}` : `${w} weeks ${d} days · Trimester ${tri}`}</div>
-        <div class="text-sm text-slate-500">${vi ? `Còn ${Math.max(0, Math.round((+due - +today) / 864e5))} ngày` : `${Math.max(0, Math.round((+due - +today) / 864e5))} days to go`}</div>
-        ${progress(Math.min(280, days) / 280, vi ? `Tuần ${w}/40 của thai kỳ` : `Week ${w} of 40`)}
+        <div class="text-4xl font-extrabold text-brand-700">${f(r.due)}</div>
+        <div class="mt-2 text-lg font-semibold">${vi ? `Thai ${g.weeks} tuần ${g.day} ngày · Tam cá nguyệt ${tri}` : `${g.weeks} weeks ${g.day} days · Trimester ${tri}`}</div>
+        <div class="text-sm text-slate-500">${g.daysLeft >= 0 ? (vi ? `Còn ${g.daysLeft} ngày` : `${g.daysLeft} days to go`) : (vi ? `Đã qua ngày dự sinh ${-g.daysLeft} ngày` : `${-g.daysLeft} days past the due date`)}</div>
+        ${progress(Math.min(280, g.days) / 280, vi ? `Tuần ${g.weeks}/40 của thai kỳ` : `Week ${g.weeks} of 40`)}
+        ${timeline(kd.map((k) => ({
+          date: k.to ? `${f(k.from)} – ${f(k.to)}` : f(k.from),
+          title: KEY[k.key][vi ? 0 : 2], note: KEY[k.key][vi ? 1 : 3], state: k.state
+        })), { title: vi ? 'Các mốc nên nhớ' : 'Dates to remember' })}
+        <p class="text-xs text-slate-500">${vi ? 'Mốc sàng lọc theo Hướng dẫn sàng lọc, chẩn đoán trước sinh của Bộ Y tế (Quyết định 2818/QĐ-BYT ngày 7/9/2026); bác sĩ tính tuần thai theo siêu âm nên ngày có thể lệch vài hôm. Lịch khám, siêu âm và tiêm cụ thể do bác sĩ theo dõi thai chỉ định.' : 'Screening windows follow the Ministry of Health guidance (Decision 2818/QĐ-BYT, 7 Sept 2026); doctors date the pregnancy by ultrasound, so days may shift slightly. Your own doctor sets the visit, scan and vaccine schedule.'}</p>
         ${timeline([
-          { date: `${f(lmp)} – ${f(add(lmp, 13 * 7 - 1))}`, title: vi ? 'Tam cá nguyệt 1 (tuần 1–12)' : 'Trimester 1 (weeks 1–12)', state: tri > 1 ? 'done' : 'now' },
-          { date: `${f(add(lmp, 13 * 7))} – ${f(add(lmp, 27 * 7 - 1))}`, title: vi ? 'Tam cá nguyệt 2 (tuần 13–26)' : 'Trimester 2 (weeks 13–26)', state: tri > 2 ? 'done' : tri === 2 ? 'now' : 'next' },
-          { date: `${f(add(lmp, 27 * 7))} – ${f(due)}`, title: vi ? 'Tam cá nguyệt 3 (tuần 27–40)' : 'Trimester 3 (weeks 27–40)', state: tri === 3 ? 'now' : 'next' }
-        ], { title: vi ? 'Các giai đoạn thai kỳ' : 'Pregnancy stages' })}`
-      : `
-        <div class="text-sm text-slate-500">${vi ? 'Ngày rụng trứng dự kiến' : 'Estimated ovulation'}</div>
-        <div class="text-4xl font-extrabold text-rose-600">${f(ov)}</div>
-        <div class="mt-2 text-sm"><b>${vi ? 'Cửa sổ dễ thụ thai' : 'Fertile window'}:</b> ${f(add(ov, -5))} – ${f(add(ov, 1))}</div>
-        <div class="mt-1 text-sm"><b>${vi ? 'Kỳ kinh tiếp theo' : 'Next period'}:</b> ${f(add(lmp, c))}</div>
-        <div class="mt-1 text-sm"><b>${vi ? 'Nếu thụ thai, dự sinh' : 'If conceived, due'}:</b> ${f(due)}</div>
-        <div class="mt-4 text-sm text-slate-500">${vi ? 'Rụng trứng 3 chu kỳ tới' : 'Next 3 ovulations'}: ${next.map(f).join(' · ')}</div>`;
+          { date: `${f(r.start)} – ${f(addDays(r.start, 13 * 7 - 1))}`, title: vi ? 'Tam cá nguyệt 1 (tuần 1–12)' : 'Trimester 1 (weeks 1–12)', state: tri > 1 ? 'done' : 'now' },
+          { date: `${f(addDays(r.start, 13 * 7))} – ${f(addDays(r.start, 27 * 7 - 1))}`, title: vi ? 'Tam cá nguyệt 2 (tuần 13–26)' : 'Trimester 2 (weeks 13–26)', state: tri > 2 ? 'done' : tri === 2 ? 'now' : 'next' },
+          { date: `${f(addDays(r.start, 27 * 7))} – ${f(r.due)}`, title: vi ? 'Tam cá nguyệt 3 (tuần 27–40)' : 'Trimester 3 (weeks 27–40)', state: tri === 3 ? 'now' : 'next' }
+        ], { title: vi ? 'Các giai đoạn thai kỳ' : 'Pregnancy stages' })}
+        <details class="mt-2 rounded-xl border border-slate-200">
+          <summary class="flex min-h-[44px] cursor-pointer items-center px-3 text-sm font-semibold text-slate-700">${vi ? 'Ngày tròn từng tuần thai (1–40)' : 'Date each week is completed (1–40)'}</summary>
+          <div class="table-wrap m-2"><table class="data-table"><tbody>
+            ${weeks.map((w) => `<tr${w.week === g.weeks ? ' class="bg-amber-50 font-semibold"' : ''}><td>${vi ? `Tròn ${w.week} tuần` : `${w.week} weeks`}</td><td class="num">${f(w.date, false)}</td></tr>`).join('')}
+          </tbody></table></div>
+        </details>
+        <div class="mt-4 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+          ${vi ? 'Đang đóng BHXH bắt buộc? Mẹ được nghỉ việc đi khám thai tối đa 5 lần, mỗi lần không quá 2 ngày (Điều 51 Luật BHXH 2024).' : 'On compulsory social insurance in Vietnam? Up to 5 paid antenatal visits of at most 2 days each (Art. 51, Social Insurance Law 2024).'}
+          <a class="mt-2 flex min-h-[44px] items-center font-semibold text-brand-700 underline" href="${escapeHtml(mUrl)}">${vi ? 'Tính tiền thai sản và ngày nghỉ với ngày dự sinh này →' : 'Maternity pay and leave dates for this due date →'}</a>
+        </div>`;
     };
     form.addEventListener('input', calc);
+    form.addEventListener('change', calc);
+    // Shared links such as ?m=due&d=2027-06-01 prefill the form.
+    bindToolForm(form, calc);
     calc();
   });
 </script>
