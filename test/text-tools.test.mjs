@@ -21,6 +21,23 @@ test('sentences are not split by thousand separators, TP.HCM, domains or "TP. "'
   assert.equal(countSentences('Táo, cam, v.v. Tôi thích cả hai'), 2);
   assert.equal(countSentences('Tôi sống ở TP.'), 1);
   assert.equal(countSentences(''), 0);
+  // Text pasted in NFD (e.g. from a Mac): "Đẹp." must not be read as the abbreviation "p.".
+  assert.equal(countSentences('Trời đẹp. Rồi đi.'.normalize('NFD')), 2);
+  assert.equal(countSentences('Hôm nay ấp. Ngày mai về.'), 2);
+});
+
+test('sentence count stays linear on long pasted address lists', () => {
+  const time = (s) => { const t0 = performance.now(); const n = countSentences(s); return [n, performance.now() - t0]; };
+  const lines = Array.from({ length: 3000 }, (_, i) => `Số ${i}, P. Bến Nghé, Q. 1, TP. HCM`).join('\n');
+  const [n1, ms1] = time(lines);
+  assert.equal(n1, 1);
+  assert.ok(ms1 < 100, `3.000 address lines: ${ms1.toFixed(1)} ms`);
+  const [n2, ms2] = time('p. '.repeat(30000));
+  assert.equal(n2, 1);
+  assert.ok(ms2 < 100, `"p. " x 30.000: ${ms2.toFixed(1)} ms`);
+  const [n3, ms3] = time(`a${'.'.repeat(50000)}b c.`);
+  assert.equal(n3, 1);
+  assert.ok(ms3 < 100, `a long run of dots: ${ms3.toFixed(1)} ms`);
 });
 
 test('SMS: accented Vietnamese is Unicode (70/67), plain text GSM (160/153) – 3GPP TS 23.038', () => {

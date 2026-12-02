@@ -82,7 +82,13 @@ const actions = [
       catch { ta.select(); msg.textContent = vi ? 'Nhấn Ctrl+C để sao chép' : 'Press Ctrl+C to copy'; }
       setTimeout(() => (msg.textContent = ''), 2000);
     });
-    ta.addEventListener('input', render);
+    // Long pasted text (> ~20 KB): recount once typing pauses, not on every key.
+    let timer = 0;
+    ta.addEventListener('input', () => {
+      clearTimeout(timer);
+      if (ta.value.length > 20000) timer = window.setTimeout(render, 200);
+      else render();
+    });
     render();
   });
 </script>

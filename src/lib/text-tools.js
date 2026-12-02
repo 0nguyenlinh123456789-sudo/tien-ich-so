@@ -8,18 +8,30 @@ export function stripVietnamese(s) {
 const ABBR = new Set(['tp', 'tx', 'tt', 'q', 'p', 'ths', 'ts', 'pgs', 'gs', 'bs', 'mr', 'mrs', 'ms', 'dr', 'tr', 'vd']);
 const HAS_TEXT = /[\p{L}\p{N}]/u;
 
-/** Sentences: a terminator counts only before whitespace or the end, so "15.000.000", "TP.HCM", "abc.vn" stay inside one. */
+const NEXT_WORD = /\s+\S/uy;
+
+/**
+ * Sentences: a terminator counts only before whitespace or the end, so "15.000.000", "TP.HCM", "abc.vn" stay inside one.
+ * One pass, linear in the length: every character is tested once (pasted lists of "P. …, Q. 1, TP. HCM" stay fast).
+ */
 export function countSentences(s) {
-  const t = String(s);
-  const re = /[.!?…]+["'”’»)\]]*(?=\s|$)/gu;
-  let n = 0, last = 0, m;
+  const t = String(s).normalize('NFC');
+  // The lookbehind starts a match only at the first mark of a run, so a long "....." is not re-scanned from each dot.
+  const re = /(?<![.!?…])[.!?…]+["'”’»)\]]*(?=\s|$)/gu;
+  let n = 0, pos = 0, has = false, m;
   while ((m = re.exec(t))) {
-    const word = (t.slice(last, m.index).match(/(\p{L}+)$/u) || [])[1];
-    if (m[0] === '.' && word && ABBR.has(word.toLocaleLowerCase('vi')) && /^\s+\S/u.test(t.slice(m.index + 1))) continue;
-    if (HAS_TEXT.test(t.slice(last, m.index))) n++;
-    last = m.index + m[0].length;
+    has ||= HAS_TEXT.test(t.slice(pos, m.index));
+    pos = m.index + m[0].length;
+    if (m[0] === '.') {
+      // The longest abbreviation has 3 letters, so 4 characters before the dot are enough to read it.
+      const word = (t.slice(Math.max(0, m.index - 4), m.index).match(/(?<![\p{L}\p{M}])\p{L}{1,3}$/u) || [])[0];
+      NEXT_WORD.lastIndex = pos;
+      if (word && ABBR.has(word.toLocaleLowerCase('vi')) && NEXT_WORD.test(t)) continue;
+    }
+    if (has) n++;
+    has = false;
   }
-  return n + (HAS_TEXT.test(t.slice(last)) ? 1 : 0);
+  return n + (has || HAS_TEXT.test(t.slice(pos)) ? 1 : 0);
 }
 
 // GSM 03.38 default alphabet (3GPP TS 23.038): 7-bit, 160 chars per SMS, 153 per part of a long SMS;
