@@ -1,5 +1,5 @@
 {
-  "_help": "Điền link 1 lần ở đây, toàn bộ trang sẽ tự nhận. Để trống \"\" để tắt từng mục. Offer có url rỗng sẽ không hiện. adsTxt: dán dòng ads.txt AdSense cấp, vd \"google.com, pub-XXXX, DIRECT, f08c47fec0942fa0\". downloadAdHtml: không còn dùng: bấm tải file/in là chạy ngay, không chèn quảng cáo hay đếm ngược (sau đó có thể hiện 1 dòng nhỏ 'Ủng hộ', tối đa 1 lần mỗi phiên). stickyAdHtml: thanh quảng cáo dính đáy màn hình điện thoại. Offer có \"tools\" chỉ hiện ở đúng công cụ đó.",
+  "_help": "Điền link 1 lần ở đây, toàn bộ trang sẽ tự nhận. Để trống \"\" để tắt từng mục. Offer có url rỗng sẽ không hiện. adsTxt: dán dòng ads.txt AdSense cấp, vd \"google.com, pub-XXXX, DIRECT, f08c47fec0942fa0\". Bấm tải file/in là chạy ngay, không chèn quảng cáo hay đếm ngược. stickyAdHtml: thanh quảng cáo dính đáy màn hình điện thoại. Offer có \"tools\" chỉ hiện ở đúng công cụ đó.",
   "smartLinkUrl": "",
   "smartLinkLabel": {
     "vi": "Ưu đãi từ nhà tài trợ",
@@ -612,7 +612,5 @@
       "icon": "🔮"
     }
   ],
-  "downloadAdHtml": "",
-  "downloadAdSeconds": 5,
   "stickyAdHtml": ""
 }

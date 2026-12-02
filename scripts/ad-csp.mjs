@@ -3,7 +3,7 @@
 // beacons). Once any ad snippet is configured, the four directives ads need are opened to https:.
 // AdSense additionally needs 'unsafe-eval' (Google's published CSP guidance for ad tags).
 
-const AD_FIELDS = ['bannerScriptUrl', 'inContentAdHtml', 'downloadAdHtml', 'stickyAdHtml'];
+const AD_FIELDS = ['bannerScriptUrl', 'inContentAdHtml', 'stickyAdHtml'];
 
 export const adsEnabled = (m = {}) => AD_FIELDS.some((k) => String(m[k] || '').trim() !== '');
 

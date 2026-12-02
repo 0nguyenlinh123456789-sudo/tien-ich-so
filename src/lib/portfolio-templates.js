@@ -3040,7 +3040,7 @@ function clientMagnetHtml(d, values, lang = 'vi') {
       var cl=(document.getElementById('pf-mag-client')||{}).value||'Client';
       var br=(document.getElementById('pf-mag-brief')||{}).value||'';
       var subj=encodeURIComponent('[Booking] '+selPkg+' — '+cl);
-      var body=encodeURIComponent(${vi ? "'Xin chào '" : "'Hi '"}+${JSON.stringify(values.name || '')}+',\\n\\n'+${vi ? "'Tôi muốn đặt gói dịch vụ: '" : "'I would like to book: '"}+selPkg+'\\n'+${vi ? "'Khách hàng: '" : "'Client: '"}+cl+'\\n'+${vi ? "'Chi tiết dự án: '" : "'Project brief: '"}+br);
+      var body=encodeURIComponent(${vi ? "'Xin chào '" : "'Hi '"}+${JSON.stringify(values.name || '').replace(/</g, '\\u003c')}+',\\n\\n'+${vi ? "'Tôi muốn đặt gói dịch vụ: '" : "'I would like to book: '"}+selPkg+'\\n'+${vi ? "'Khách hàng: '" : "'Client: '"}+cl+'\\n'+${vi ? "'Chi tiết dự án: '" : "'Project brief: '"}+br);
       window.location.href='mailto:${e(emailRaw)}?subject='+subj+'&body='+body;
     });
   })();</script>`;

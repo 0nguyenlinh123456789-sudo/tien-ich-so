@@ -76,15 +76,18 @@ export function resolveBankBin(bankNameOrBin) {
   const raw = String(bankNameOrBin || '').trim();
   if (/^\d{6}$/.test(raw)) return raw;
   const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!key) return '';
   if (ALIAS_BIN[key]) return ALIAS_BIN[key];
   const found = BANKS.find(([bin, name]) => bin === raw || name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(key) || key.includes(name.toLowerCase().replace(/[^a-z0-9]/g, '')));
-  return found ? found[0] : '970415';
+  // Unknown bank → '' (never guess: a QR with the right account at the wrong bank sends money astray).
+  return found ? found[0] : '';
 }
 
 export function buildVietQrSvg({ bank, bin, account, amount = 0, memo = '' } = {}) {
   const acc = String(account || '').replace(/\s+/g, '');
   if (!acc) return '';
   const bankBin = bin || resolveBankBin(bank);
+  if (!bankBin) return '';
   try {
     const payload = vietQr({ bin: bankBin, account: acc, amount, memo });
     const q = qrcode(0, 'M');
