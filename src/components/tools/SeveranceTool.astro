@@ -1,6 +1,8 @@
 ---
-// Trợ cấp thôi việc / mất việc làm / thất nghiệp. Logic: src/lib/severance.js
+// Nghỉ việc nhận được gì: trợ cấp thôi việc / mất việc làm / thất nghiệp. Logic: src/lib/severance.js
+import ShareBox from '../ShareBox.astro';
 import { MIN_WAGE_PERIODS, periodRange } from '../../lib/salary.js';
+import { toolUrl } from '../../data/tools.js';
 import { fmtNum } from '../../lib/format.js';
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {} } = Astro.props;
@@ -11,43 +13,70 @@ const periodsDesc = [...MIN_WAGE_PERIODS].reverse();
 //  - { kind: 'ui', salary }: trợ cấp thất nghiệp vùng I, tháng cuối đóng BHTN thuộc kỳ lương tối thiểu vùng mới nhất
 //    (periodsDesc[0]) như trang ghi; 12 tháng đóng BHTN (12–36 tháng đều hưởng 3 tháng, Điều 39 Luật Việc làm 74/2025/QH15).
 //  - { kind: 'years', years }: trợ cấp thôi việc, lương 10 triệu, N năm, chưa đóng BHTN – đúng ví dụ chính của trang.
-// Khi preset chọn sẵn kỳ (kind 'ui'), script không đổi kỳ lương tối thiểu theo ngày của máy (data-fixed-last). Script luôn tính ngay khi tải.
+// Khi preset chọn sẵn kỳ (kind 'ui'), script không đổi kỳ lương tối thiểu theo ngày của máy (data-fixed-last).
+// Trang công cụ (không preset) mặc định "đóng BHTN cả quá trình": đa số người làm theo hợp đồng thuộc trường hợp này,
+// nên con số đầu tiên họ thấy là trợ cấp thất nghiệp chứ không phải một khoản trợ cấp thôi việc họ không được nhận.
 const num = (v: any) => (v == null || v === '' ? NaN : Number(v));
 const uiSal = num(preset.salary), yrs = Math.trunc(num(preset.years));
 const pre = preset.kind === 'ui' && Number.isFinite(uiSal) && uiSal > 0 && uiSal <= 1e10
-  ? { mode: 'ui', avg: uiSal, total: 63, insured: 12, last: periodsDesc[0].from }
+  ? { mode: 'ui', avg: uiSal, total: 63, insured: 12, bhtn: 'all', last: periodsDesc[0].from }
   : preset.kind === 'years' && yrs >= 1 && yrs <= 60
-    ? { mode: 'sev', avg: 10e6, total: yrs * 12, insured: 0, last: '' }
+    ? { mode: 'sev', avg: 10e6, total: yrs * 12, insured: 0, bhtn: 'none', last: '' }
     : null;
-const p = pre || { mode: 'sev', avg: 10e6, total: 63, insured: 0, last: '' };
-const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
+const p = pre || { mode: 'sev', avg: 10e6, total: 63, insured: 0, bhtn: 'all', last: '' };
+const opt = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
+const reasons = [
+  ['end', vi ? 'Hết hạn hợp đồng, thỏa thuận nghỉ, hoặc xin nghỉ đúng luật' : 'Contract expired, mutual agreement or lawful resignation'],
+  ['restructure', vi ? 'Bị cắt giảm do tái cơ cấu, đổi công nghệ, sáp nhập, lý do kinh tế' : 'Laid off: restructuring, new technology, merger, economic reasons'],
+  ['unlawful', vi ? 'Tự nghỉ trái luật (không báo trước) hoặc tự ý bỏ việc từ 5 ngày' : 'Quit unlawfully (no notice) or absent 5+ days without reason'],
+  ['dismissed', vi ? 'Bị kỷ luật sa thải' : 'Dismissed for misconduct'],
+  ['pension', vi ? 'Nghỉ khi đủ điều kiện hưởng lương hưu' : 'Leaving when eligible for a pension']
+];
 ---
-<div data-tool="severance" data-lang={lang} data-fixed-last={p.last ? '1' : undefined} class="grid gap-5 lg:grid-cols-2">
-  <form class="card grid content-start gap-3 sm:grid-cols-2" data-f>
-    <svg class="viz-art sm:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="6" y="18" width="62" height="34" rx="6" fill="#2f6bff"/><path d="M26 18v-6a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v6" stroke="#1a45b8" stroke-width="4" fill="none"/><rect x="6" y="30" width="62" height="4" fill="#1a45b8"/><path d="M82 34h26m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="122" y="12" width="40" height="40" rx="6" fill="#eef6ff" stroke="#93b8ff" stroke-width="2"/><path d="M122 22h40" stroke="#93b8ff" stroke-width="2"/><path d="M132 36l6 6 12-12" stroke="#0d9488" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="38" r="14" fill="#f5b83d"/><circle cx="214" cy="24" r="14" fill="#fcd34d" stroke="#d97706" stroke-width="2"/><text x="214" y="29" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">₫</text></svg>
-    <div class="sm:col-span-2">
-      <div class="grid grid-cols-3 gap-2 text-sm">
-        <label class={opt}><input type="radio" name="mode" value="sev" class="mr-2" checked={p.mode === 'sev'} />{vi ? 'Thôi việc' : 'Severance'}</label>
-        <label class={opt}><input type="radio" name="mode" value="loss" class="mr-2" checked={p.mode === 'loss'} />{vi ? 'Mất việc làm' : 'Job loss'}</label>
-        <label class={opt}><input type="radio" name="mode" value="ui" class="mr-2" checked={p.mode === 'ui'} />{vi ? 'Thất nghiệp' : 'Unemployment'}</label>
+<div data-tool="severance" data-lang={lang} data-fixed-last={p.last ? '1' : undefined} data-remember={pre ? '0' : '1'}
+  data-lumpsum-url={toolUrl('lumpsum', lang)} data-pit-url={toolUrl('pitannual', lang)}>
+  <div class="grid gap-5 lg:grid-cols-2">
+    <form class="card grid min-w-0 content-start gap-3 sm:grid-cols-2 print:hidden" data-f>
+      <svg class="viz-art max-sm:hidden! sm:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="6" y="18" width="62" height="34" rx="6" fill="#2f6bff"/><path d="M26 18v-6a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v6" stroke="#1a45b8" stroke-width="4" fill="none"/><rect x="6" y="30" width="62" height="4" fill="#1a45b8"/><path d="M82 34h26m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="122" y="12" width="40" height="40" rx="6" fill="#eef6ff" stroke="#93b8ff" stroke-width="2"/><path d="M122 22h40" stroke="#93b8ff" stroke-width="2"/><path d="M132 36l6 6 12-12" stroke="#0d9488" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="200" cy="38" r="14" fill="#f5b83d"/><circle cx="214" cy="24" r="14" fill="#fcd34d" stroke="#d97706" stroke-width="2"/><text x="214" y="29" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">₫</text></svg>
+      <div class="flex gap-2 text-sm sm:col-span-2">
+        <label class={opt}><input type="radio" name="mode" value="sev" class="mr-2" checked={p.mode !== 'ui'} />{vi ? 'Nghỉ việc nhận được gì' : 'What you get on leaving'}</label>
+        <label class={opt}><input type="radio" name="mode" value="ui" class="mr-2" checked={p.mode === 'ui'} />{vi ? 'Chỉ tính trợ cấp thất nghiệp' : 'Unemployment benefit only'}</label>
       </div>
-      <p class="mt-1 text-xs text-slate-500">{vi ? 'Thôi việc: hết HĐ, nghỉ đúng luật · Mất việc: bị cắt giảm do tái cơ cấu' : 'Severance: contract ended, lawful resignation · Job loss: laid off due to restructuring'}</p>
-    </div>
-    <div class="sm:col-span-2"><label class="label" data-avglabel>{vi ? 'Lương bình quân 6 tháng liền kề (đồng)' : 'Average salary, last 6 months (VND)'}</label><input class="input text-lg" name="avg" data-money inputmode="numeric" value={fmtNum(Math.round(p.avg), 'vi')} /></div>
-    <div data-labor><label class="label">{vi ? 'Thời gian làm việc (tháng)' : 'Time worked (months)'}</label><input class="input" name="total" type="number" inputmode="numeric" min="0" value={String(p.total)} /><p class="mt-1 text-xs text-slate-500">{vi ? '5 năm 3 tháng = 63' : '5 years 3 months = 63'}</p></div>
-    <div><label class="label">{vi ? 'Số tháng đã đóng BHTN' : 'Months of UI contributions'}</label><input class="input" name="insured" type="number" inputmode="numeric" min="0" value={String(p.insured)} /></div>
-    <div data-labor class="sm:col-span-2"><label class="label">{vi ? 'Đã được chi trả trợ cấp trước đây (tháng)' : 'Months already compensated'}</label><input class="input" name="paid" type="number" inputmode="numeric" min="0" value="0" /></div>
-    <div data-ui hidden><label class="label">{vi ? 'Vùng lương tối thiểu' : 'Wage region'}</label><select class="input" name="region"><option value="1">{vi ? 'Vùng I' : 'Region I'}</option><option value="2">{vi ? 'Vùng II' : 'Region II'}</option><option value="3">{vi ? 'Vùng III' : 'Region III'}</option><option value="4">{vi ? 'Vùng IV' : 'Region IV'}</option></select></div>
-    <div data-ui hidden><label class="label" for="sev-last">{vi ? 'Tháng cuối cùng đóng BHTN' : 'Last month of UI contributions'}</label><select id="sev-last" class="input" name="last">{periodsDesc.map((q) => <option value={q.from} selected={q.from === p.last}>{periodRange(q, lang)} ({q.source})</option>)}</select></div>
-  </form>
-  <div class="card" data-out></div>
+      <div data-labor class="sm:col-span-2"><label class="label" for="sev-reason">{vi ? 'Lý do nghỉ việc' : 'Why the job ended'}</label>
+        <select id="sev-reason" class="input" name="reason">{reasons.map(([v, l]) => <option value={v}>{l}</option>)}</select></div>
+      <div class="sm:col-span-2"><label class="label" for="sev-avg" data-avglabel>{vi ? 'Lương bình quân 6 tháng liền kề (đồng)' : 'Average salary, last 6 months (VND)'}</label><input id="sev-avg" class="input text-lg" name="avg" data-money inputmode="numeric" value={fmtNum(Math.round(p.avg), 'vi')} /></div>
+      <div data-labor class="sm:col-span-2"><label class="label" for="sev-total">{vi ? 'Thời gian làm việc ở công ty (tháng)' : 'Time worked at the company (months)'}</label><input id="sev-total" class="input" name="total" type="number" inputmode="numeric" min="0" value={String(p.total)} /><p class="mt-1 text-xs text-slate-500">{vi ? '5 năm 3 tháng = 63' : '5 years 3 months = 63'}</p></div>
+      <fieldset data-labor class="min-w-0 sm:col-span-2">
+        <legend class="label">{vi ? 'Công ty có đóng bảo hiểm thất nghiệp (BHTN) cho bạn không?' : 'Did the company pay unemployment insurance (UI) for you?'}</legend>
+        <div class="grid grid-cols-3 gap-2 text-sm">
+          <label class={opt}><input type="radio" name="bhtn" value="all" class="mr-1" checked={p.bhtn === 'all'} />{vi ? 'Cả quá trình' : 'All the time'}</label>
+          <label class={opt}><input type="radio" name="bhtn" value="part" class="mr-1" checked={p.bhtn === 'part'} />{vi ? 'Một phần' : 'Partly'}</label>
+          <label class={opt}><input type="radio" name="bhtn" value="none" class="mr-1" checked={p.bhtn === 'none'} />{vi ? 'Không' : 'No'}</label>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">{vi ? 'Xem trên bảng lương (dòng BHTN 1%) hoặc sổ bảo hiểm xã hội. Thời gian đã đóng BHTN không được tính trợ cấp thôi việc, thay vào đó được xét trợ cấp thất nghiệp.' : 'Check your payslip (UI 1% line) or your social insurance record. UI-insured time does not count for severance; you claim unemployment benefit for it instead.'}</p>
+      </fieldset>
+      <div data-insured><label class="label" for="sev-insured">{vi ? 'Số tháng đã đóng BHTN' : 'Months of UI contributions'}</label><input id="sev-insured" class="input" name="insured" type="number" inputmode="numeric" min="0" value={String(p.insured)} /></div>
+      <div data-labor><label class="label" for="sev-paid">{vi ? 'Đã được trả trợ cấp trước đây (tháng)' : 'Months already compensated'}</label><input id="sev-paid" class="input" name="paid" type="number" inputmode="numeric" min="0" value="0" /></div>
+      <div><label class="label" for="sev-region">{vi ? 'Vùng lương tối thiểu' : 'Wage region'}</label><select id="sev-region" class="input" name="region"><option value="1">{vi ? 'Vùng I' : 'Region I'}</option><option value="2">{vi ? 'Vùng II' : 'Region II'}</option><option value="3">{vi ? 'Vùng III' : 'Region III'}</option><option value="4">{vi ? 'Vùng IV' : 'Region IV'}</option></select></div>
+      <div><label class="label" for="sev-last">{vi ? 'Tháng cuối cùng đóng BHTN' : 'Last month of UI contributions'}</label><select id="sev-last" class="input" name="last">{periodsDesc.map((q) => <option value={q.from} selected={q.from === p.last}>{periodRange(q, lang)} ({q.source})</option>)}</select></div>
+      <p class="flex flex-wrap items-center gap-x-2 text-xs text-slate-500 sm:col-span-2">
+        <span>{pre
+          ? (vi ? 'Số bạn nhập nằm trong đường dẫn để chia sẻ.' : 'Your inputs are kept in the link for sharing.')
+          : (vi ? 'Số bạn nhập được nhớ trên trình duyệt này và nằm trong đường dẫn để chia sẻ.' : 'Your inputs are remembered in this browser and kept in the link for sharing.')}</span>
+        <button type="button" data-reset class="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">{vi ? 'Đặt lại' : 'Reset'}</button>
+      </p>
+    </form>
+    <div class="card print-area min-w-0" data-out></div>
+  </div>
+  <div class="print:hidden"><ShareBox lang={lang} /></div>
 </div>
 
 <script>
-  import { severance, jobLoss, unemployment, countedMonths } from '../../lib/severance.js';
+  import { severance, jobLoss, unemployment, countedMonths, terminationOutcome } from '../../lib/severance.js';
   import { minWagePeriod } from '../../lib/salary.js';
   import { escapeHtml } from '../../lib/format.js';
   import { flow, statCards } from '../../lib/viz.js';
+  import { bindLiveForm } from '../../scripts/live-form.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="severance"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -56,80 +85,123 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
     const n = (x: number) => (Number.isFinite(x) ? Math.round(x) : 0).toLocaleString('vi-VN');
     const yr = (x: number) => x.toLocaleString(vi ? 'vi-VN' : 'en-US');
     const d = vi ? ' đ' : ' VND';
+    const el = (k: string) => form.elements.namedItem(k) as HTMLInputElement;
     // Khoản 1 Điều 39 Luật Việc làm 74/2025/QH15: trần theo lương tối thiểu vùng của tháng cuối cùng đóng BHTN.
     // Mặc định: kỳ đang áp dụng theo ngày trên máy người dùng (tự chuyển sang NĐ 399/2026 từ 01/01/2027).
-    if (root.dataset.fixedLast !== '1') (form.elements.namedItem('last') as HTMLSelectElement).value = minWagePeriod(new Date()).from;
-    const avgIn = form.elements.namedItem('avg') as HTMLInputElement;
+    const setLast = () => { if (root.dataset.fixedLast !== '1') (form.elements.namedItem('last') as HTMLSelectElement).value = minWagePeriod(new Date()).from; };
+    setLast();
+    const avgIn = el('avg');
     avgIn.addEventListener('input', () => { const v = avgIn.value.replace(/\D/g, '').slice(0, 15); avgIn.value = v ? Number(v).toLocaleString('vi-VN') : ''; });
-    const big = (label: string, v: string, sub = '') => `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold text-brand-700">${v}</div>${sub ? `<div class="mt-1 text-sm text-slate-600">${sub}</div>` : ''}`;
+    const big = (label: string, v: string, sub = '') => `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold text-brand-700 break-words">${v}</div>${sub ? `<div class="mt-1 text-sm text-slate-600">${sub}</div>` : ''}`;
     const note = (s: string) => `<p class="mt-4 text-xs text-slate-500">${s}</p>`;
     const basis = (s: string) => `<details class="mt-3 text-xs text-slate-500"><summary class="cursor-pointer">${vi ? 'Căn cứ pháp lý' : 'Legal basis'}</summary><p class="mt-1">${s}</p></details>`;
+    const printBtn = `<button type="button" data-print class="btn-ghost mt-3 min-h-10 py-2 text-sm print:hidden">${vi ? 'In / lưu PDF' : 'Print / save PDF'}</button>`;
+    const block = (title: string, value: string, text: string) => `<div class="mt-3 rounded-xl border border-slate-200 p-3"><div class="flex flex-wrap items-baseline justify-between gap-x-3"><span class="min-w-0 font-semibold text-slate-900">${title}</span><b class="whitespace-nowrap text-brand-700">${value}</b></div><p class="mt-1 text-sm text-slate-600">${text}</p></div>`;
 
     const calc = () => {
       const f = new FormData(form);
       const g = (k: string) => { const v = Number(f.get(k)); return Number.isFinite(v) && v > 0 ? Math.min(v, 1200) : 0; };
       const avg = Number(String(f.get('avg') ?? '').replace(/\D/g, '')) || 0;
-      const mode = String(f.get('mode'));
-      const ui = mode === 'ui';
+      const ui = String(f.get('mode')) === 'ui';
+      const bhtn = String(f.get('bhtn') || 'all');
       root.querySelectorAll<HTMLElement>('[data-labor]').forEach((e) => (e.hidden = ui));
-      root.querySelectorAll<HTMLElement>('[data-ui]').forEach((e) => (e.hidden = !ui));
+      root.querySelector<HTMLElement>('[data-insured]')!.hidden = !ui && bhtn !== 'part';
       root.querySelector<HTMLElement>('[data-avglabel]')!.textContent = ui
         ? (vi ? 'Lương đóng BHTN bình quân 6 tháng gần nhất (đồng)' : 'Average insured salary, last 6 months (VND)')
         : (vi ? 'Lương bình quân 6 tháng liền kề (đồng)' : 'Average salary, last 6 months (VND)');
+      const region = String(f.get('region')), last = String(f.get('last') ?? '');
 
       if (ui) {
-        const r = unemployment(avg, g('insured'), String(f.get('region')), String(f.get('last') ?? ''));
+        const r = unemployment(avg, g('insured'), region, last);
         const src = escapeHtml(r.period.source);
-        out.innerHTML = !r.eligible
+        out.innerHTML = (!r.eligible
           ? big(vi ? 'Tổng trợ cấp thất nghiệp' : 'Total unemployment benefit', `0${d}`, vi ? 'Chưa đủ 12 tháng đóng BHTN' : 'Less than 12 months of UI contributions')
           : big(vi ? 'Tổng trợ cấp thất nghiệp' : 'Total unemployment benefit', `${n(r.total)}${d}`, vi ? `${n(r.monthly)} đ/tháng × ${r.duration} tháng` : `${n(r.monthly)} VND/month × ${r.duration} months`)
-            + note(vi ? `Mức tháng = 60% × ${n(avg)}${r.capped ? `, vượt trần nên lấy 5 × lương tối thiểu vùng = ${n(r.cap)} đ` : ''}; 12–36 tháng đóng được 3 tháng, mỗi 12 tháng thêm +1, tối đa 12.` : `Monthly = 60% of average${r.capped ? `, capped at 5 × regional minimum wage = ${n(r.cap)} VND` : ''}; 12–36 months → 3 months, +1 per extra 12, max 12.`);
-        out.innerHTML += (r.eligible ? note(vi ? `Trần ${n(r.cap)} đ = 5 × ${n(r.minWage)} đ (lương tối thiểu vùng theo ${src}, áp dụng cho tháng cuối cùng đóng BHTN).` : `Cap ${n(r.cap)} VND = 5 × ${n(r.minWage)} VND (regional minimum wage per ${src}, for the last month of contributions).`) : '')
-          + note(vi ? 'Điều kiện: đóng BHTN đủ 12 tháng trong 24 tháng trước khi nghỉ việc.' : 'Requires 12 months of contributions in the 24 months before leaving.')
-          + basis(vi ? `Điều 38, 39 Luật Việc làm 74/2025/QH15 (từ 01/01/2026); trần theo lương tối thiểu vùng tại tháng cuối cùng đóng BHTN (khoản 1 Điều 39): ${src}.` : `Employment Law 74/2025/QH15, Art. 38–39 (from 01/01/2026); cap uses the regional minimum wage of the last contribution month (Art. 39(1)): ${src}.`);
+            + note(vi ? `Mức tháng = 60% × ${n(avg)}${r.capped ? `, vượt trần nên lấy 5 × lương tối thiểu vùng = ${n(r.cap)} đ` : ''}; 12–36 tháng đóng được 3 tháng, mỗi 12 tháng thêm +1, tối đa 12.` : `Monthly = 60% of average${r.capped ? `, capped at 5 × regional minimum wage = ${n(r.cap)} VND` : ''}; 12–36 months → 3 months, +1 per extra 12, max 12.`))
+          + (r.eligible ? note(vi ? `Trần ${n(r.cap)} đ = 5 × ${n(r.minWage)} đ (lương tối thiểu vùng theo ${src}, áp dụng cho tháng cuối cùng đóng BHTN).` : `Cap ${n(r.cap)} VND = 5 × ${n(r.minWage)} VND (regional minimum wage per ${src}, for the last month of contributions).`) : '')
+          + note(vi ? 'Điều kiện: đóng BHTN đủ 12 tháng trong 24 tháng trước khi nghỉ việc; nộp hồ sơ trong 3 tháng kể từ ngày chấm dứt hợp đồng.' : 'Requires 12 months of contributions in the 24 months before leaving; apply within 3 months of the end of the contract.')
+          + basis(vi ? `Điều 38, 39 Luật Việc làm 74/2025/QH15 (từ 01/01/2026); trần theo lương tối thiểu vùng tại tháng cuối cùng đóng BHTN (khoản 1 Điều 39): ${src}.` : `Employment Law 74/2025/QH15, Art. 38–39 (from 01/01/2026); cap uses the regional minimum wage of the last contribution month (Art. 39(1)): ${src}.`)
+          + printBtn;
         return;
       }
+
       const total = g('total');
-      const months = countedMonths(total, g('insured'), g('paid'));
-      const loss = mode === 'loss';
-      const r = loss ? jobLoss(avg, months, total) : severance(avg, months, total);
+      const insured = bhtn === 'all' ? total : bhtn === 'none' ? 0 : Math.min(g('insured'), total);
+      const paid = g('paid');
+      const months = countedMonths(total, insured, paid);
+      const o = terminationOutcome(String(f.get('reason')));
+      const loss = o.pay === 'loss';
+      const r = o.pay === 'none' ? null : loss ? jobLoss(avg, months, total) : severance(avg, months, total);
+      const u = unemployment(avg, insured, region, last);
+      const uiOk = o.unemployment && u.eligible;
+      const payAmt = r && r.eligible ? r.amount : 0;
       const label = loss ? (vi ? 'Trợ cấp mất việc làm' : 'Job-loss allowance') : (vi ? 'Trợ cấp thôi việc' : 'Severance pay');
-      const lb = basis(loss
-        ? (vi ? 'Điều 47 Bộ luật Lao động 2019 (mỗi năm 1 tháng lương, ít nhất 2 tháng); khoản 3 Điều 8 NĐ 145/2020/NĐ-CP (làm tròn thời gian).' : 'Labor Code 2019, Art. 47 (1 month per year, minimum 2 months); Decree 145/2020/ND-CP, Art. 8(3) (rounding).')
-        : (vi ? 'Điều 46 Bộ luật Lao động 2019 (mỗi năm ½ tháng lương, không tính thời gian đã đóng BHTN); khoản 3 Điều 8 NĐ 145/2020/NĐ-CP (làm tròn thời gian).' : 'Labor Code 2019, Art. 46 (½ month per year, UI-insured time excluded); Decree 145/2020/ND-CP, Art. 8(3) (rounding).'));
-      if (!r.eligible) {
-        out.innerHTML = big(label, `0${d}`, vi ? 'Chưa đủ 12 tháng làm việc' : 'Less than 12 months of work') + lb;
-        return;
-      }
-      if ((r as any).coveredByUI) {
-        out.innerHTML = big(label, `0${d}`, vi ? 'Thời gian đã đóng BHTN được bù bằng trợ cấp thất nghiệp' : 'UI-insured time is covered by unemployment benefit') + lb;
-        return;
-      }
-      const formula = loss
+      const formula = !r ? '' : loss
         ? (vi ? `${yr(r.years)} năm × ${n(avg)}${(r as any).floored ? ' → tối thiểu 2 tháng lương' : ''}` : `${yr(r.years)} years × ${n(avg)}${(r as any).floored ? ' → minimum 2 months' : ''}`)
         : (vi ? `${yr(r.years)} năm × ½ × ${n(avg)}` : `${yr(r.years)} years × ½ × ${n(avg)}`);
-      out.innerHTML = big(label, `${n(r.amount)}${d}`, formula)
+      // Vì sao được / không được trợ cấp thôi việc, mất việc: Điều 34, 36, 40, 46, 47 BLLĐ 2019.
+      const payText = o.reason === 'unlawful'
+        ? (vi ? 'Đơn phương chấm dứt hợp đồng trái pháp luật thì không được trợ cấp thôi việc (khoản 1 Điều 40 BLLĐ 2019); tự ý bỏ việc từ 5 ngày làm việc liên tục không có lý do chính đáng cũng không được (khoản 1 Điều 46).' : 'An employee who ends the contract unlawfully gets no severance (Labour Code 2019 Art. 40(1)); the same applies to absence of 5+ consecutive working days without a valid reason (Art. 46(1)).')
+        : o.reason === 'dismissed'
+          ? (vi ? 'Bị kỷ luật sa thải (khoản 8 Điều 34) không nằm trong các trường hợp được trợ cấp thôi việc của khoản 1 Điều 46 BLLĐ 2019.' : 'Disciplinary dismissal (Art. 34(8)) is not among the cases that qualify for severance under Labour Code 2019 Art. 46(1).')
+          : o.reason === 'pension'
+            ? (vi ? 'Người đủ điều kiện hưởng lương hưu không được trợ cấp thôi việc (khoản 1 Điều 46 BLLĐ 2019).' : 'An employee who qualifies for a pension gets no severance (Labour Code 2019 Art. 46(1)).')
+            : !r!.eligible
+              ? (vi ? 'Chưa làm việc thường xuyên đủ 12 tháng nên chưa có trợ cấp này.' : 'Less than 12 months of regular work, so this allowance does not apply.')
+              : months === 0
+                ? (vi ? `Thời gian tính trợ cấp = ${total} tháng làm việc − ${insured} tháng đã đóng BHTN − ${paid} tháng đã được trả = 0. Thời gian đã đóng BHTN được bù bằng trợ cấp thất nghiệp.` : `Counted time = ${total} months worked − ${insured} UI-insured − ${paid} already paid = 0. UI-insured time is covered by unemployment benefit instead.`)
+                : (vi ? `${formula} = ${n(payAmt)}${d}. Thời gian tính: ${total} − ${insured} (đã đóng BHTN) − ${paid} (đã được trả) = ${months} tháng → ${yr(r!.years)} năm (lẻ 1–6 tháng tính ½ năm, trên 6 tháng tính 1 năm).` : `${formula} = ${n(payAmt)}${d}. Counted time: ${total} − ${insured} (UI-insured) − ${paid} (already paid) = ${months} months → ${yr(r!.years)} years (1–6 odd months = ½ year, 7+ = 1 year).`);
+      // Trợ cấp thất nghiệp: điểm a, b khoản 1 Điều 38, Điều 39 Luật Việc làm 74/2025/QH15.
+      const uiText = !o.unemployment
+        ? (o.reason === 'pension'
+          ? (vi ? 'Nghỉ việc khi đủ điều kiện hưởng lương hưu thì không hưởng trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Leaving when eligible for a pension gives no unemployment benefit (Employment Law 74/2025/QH15 Art. 38(1)(a)).')
+          : (vi ? 'Đơn phương chấm dứt hợp đồng trái pháp luật thì không hưởng trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Ending the contract unlawfully gives no unemployment benefit (Employment Law 74/2025/QH15 Art. 38(1)(a)).'))
+        : !u.eligible
+          ? (insured === 0 ? (vi ? 'Không đóng BHTN nên không có trợ cấp thất nghiệp.' : 'No UI contributions, so no unemployment benefit.') : (vi ? 'Chưa đủ 12 tháng đóng BHTN.' : 'Less than 12 months of UI contributions.'))
+          : (vi
+            ? `${n(u.monthly)} đ/tháng × ${u.duration} tháng (60% lương đóng BHTN bình quân 6 tháng cuối${u.capped ? `, đã áp trần 5 × lương tối thiểu vùng = ${n(u.cap)} đ` : ''}). Ước tính theo mức lương bạn nhập; cần đóng đủ 12 tháng trong 24 tháng trước khi nghỉ.`
+            : `${n(u.monthly)} VND/month × ${u.duration} months (60% of the average insured salary of the last 6 months${u.capped ? `, capped at 5 × regional minimum wage = ${n(u.cap)} VND` : ''}). Estimated from the salary you entered; requires 12 months of contributions in the 24 months before leaving.`);
+      const uiAmt = uiOk ? u.total : 0;
+      const tips = [
+        ...(uiOk ? [vi ? 'Nộp hồ sơ hưởng trợ cấp thất nghiệp trong 3 tháng kể từ ngày chấm dứt hợp đồng (điểm c khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Apply for unemployment benefit within 3 months of the end of the contract (Employment Law 74/2025/QH15 Art. 38(1)(c)).'] : []),
+        vi ? 'Công ty phải thanh toán đủ các khoản trong 14 ngày làm việc kể từ ngày chấm dứt hợp đồng; một số trường hợp đặc biệt được kéo dài nhưng không quá 30 ngày (khoản 1 Điều 48 BLLĐ 2019).' : 'The employer must settle everything within 14 working days of the end of the contract; special cases may take longer, up to 30 days (Labour Code 2019 Art. 48(1)).',
+        vi ? 'Ngày phép năm chưa nghỉ được trả bằng tiền (khoản 3 Điều 113 BLLĐ 2019); khoản này được miễn thuế TNCN từ kỳ tính thuế 2026 (khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15).' : 'Unused annual leave is paid out (Labour Code 2019 Art. 113(3)) and is PIT-exempt from tax period 2026 (PIT Law 109/2025/QH15 Art. 4(8)).',
+        vi ? 'Trợ cấp thôi việc, mất việc làm, trợ cấp thất nghiệp không tính vào thu nhập chịu thuế TNCN (điểm h khoản 3 Điều 8 NĐ 253/2026/NĐ-CP).' : 'Severance, job-loss allowance and unemployment benefit are not taxable income (Decree 253/2026/ND-CP Art. 8(3)(h)).'
+      ];
+      const link = (href: string | undefined, text: string) => (href ? `<a href="${escapeHtml(href)}" class="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">${text}</a>` : '');
+      out.innerHTML = big(vi ? 'Ước tính nhận được khi nghỉ việc' : 'Estimated amount on leaving', `${n(payAmt + uiAmt)}${d}`, vi ? `${label} ${n(payAmt)} đ + trợ cấp thất nghiệp ${n(uiAmt)} đ` : `${label} ${n(payAmt)} VND + unemployment benefit ${n(uiAmt)} VND`)
         + `<div class="mt-4">${statCards([
-          { label: vi ? 'Số tiền nhận' : 'Amount', value: `${n(r.amount)}${d}`, tone: 'green' },
-          { label: vi ? 'Thời gian tính' : 'Counted time', value: vi ? `${months} tháng → ${yr(r.years)} năm` : `${months} mo → ${yr(r.years)} y`, tone: 'brand' },
+          { label, value: `${n(payAmt)}${d}`, tone: payAmt > 0 ? 'green' : 'amber' },
+          { label: vi ? 'Trợ cấp thất nghiệp' : 'Unemployment benefit', value: `${n(uiAmt)}${d}`, tone: uiAmt > 0 ? 'green' : 'amber' },
           { label: vi ? 'Lương bình quân' : 'Average salary', value: `${n(avg)}${d}`, tone: 'sky' }
         ])}</div>`
-        + flow([
+        + block(`${label} (${vi ? 'công ty trả' : 'paid by the employer'})`, `${n(payAmt)}${d}`, payText)
+        + block(vi ? 'Trợ cấp thất nghiệp (quỹ BHTN trả)' : 'Unemployment benefit (paid by the UI fund)', `${n(uiAmt)}${d}`, uiText)
+        + (r && r.eligible && months > 0 ? flow([
           { title: vi ? 'Tổng thời gian làm việc' : 'Total time worked', text: vi ? `${total} tháng` : `${total} months` },
-          { title: vi ? 'Trừ thời gian đã đóng BHTN, đã được chi trả' : 'Minus UI-insured and already-paid time', text: vi ? `${total} − ${g('insured')} − ${g('paid')} = ${months} tháng` : `${total} − ${g('insured')} − ${g('paid')} = ${months} months` },
+          { title: vi ? 'Trừ thời gian đã đóng BHTN, đã được chi trả' : 'Minus UI-insured and already-paid time', text: vi ? `${total} − ${insured} − ${paid} = ${months} tháng` : `${total} − ${insured} − ${paid} = ${months} months` },
           { title: vi ? 'Làm tròn theo năm' : 'Round to years', text: vi ? `${months} tháng → ${yr(r.years)} năm (lẻ 1–6 tháng = ½ năm, trên 6 = 1 năm)` : `${months} months → ${yr(r.years)} years (1–6 odd months = ½, 7+ = 1)` },
-          { title: vi ? 'Nhân với lương' : 'Multiply by salary', text: `${formula} = ${n(r.amount)}${d}` }
-        ], { title: vi ? 'Cách tính' : 'How it is calculated' })
-        + note(vi ? `Thời gian tính: ${months} tháng (tổng − đã đóng BHTN − đã được chi trả); tháng lẻ 1–6 tính ½ năm, trên 6 tính 1 năm.` : `Counted: ${months} months (total − UI-insured − already paid); odd 1–6 months = ½ year, 7+ = 1 year.`)
-        + lb;
+          { title: vi ? 'Nhân với lương' : 'Multiply by salary', text: `${formula} = ${n(payAmt)}${d}` }
+        ], { title: vi ? `Cách tính ${label.toLowerCase()}` : `How the ${label.toLowerCase()} is calculated` }) : '')
+        + `<div class="mt-4 text-sm"><div class="font-semibold text-slate-900">${vi ? 'Đừng quên' : 'Also remember'}</div><ul class="mt-1 list-disc space-y-1 pl-5 text-slate-700">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>
+          <div class="mt-1 flex flex-wrap gap-x-4 print:hidden">${link(root.dataset.lumpsumUrl, vi ? 'Tính BHXH một lần' : 'Lump-sum social insurance')}${link(root.dataset.pitUrl, vi ? 'Quyết toán thuế TNCN' : 'PIT finalisation')}</div></div>`
+        + basis(vi
+          ? 'Bộ luật Lao động 45/2019/QH14: Điều 34 (các trường hợp chấm dứt hợp đồng), Điều 40, Điều 46 (trợ cấp thôi việc: mỗi năm ½ tháng lương, không tính thời gian đã đóng BHTN), Điều 47 (trợ cấp mất việc làm: mỗi năm 1 tháng lương, ít nhất 2 tháng), Điều 48, Điều 113; khoản 3 Điều 8 NĐ 145/2020/NĐ-CP (làm tròn thời gian); Điều 38, 39 Luật Việc làm 74/2025/QH15 (trợ cấp thất nghiệp, từ 01/01/2026).'
+          : 'Labour Code 45/2019/QH14: Art. 34 (termination cases), Art. 40, Art. 46 (severance: ½ month per year, UI-insured time excluded), Art. 47 (job-loss allowance: 1 month per year, minimum 2 months), Art. 48, Art. 113; Decree 145/2020/ND-CP Art. 8(3) (rounding); Employment Law 74/2025/QH15 Art. 38–39 (unemployment benefit, from 01/01/2026).')
+        + `<p class="mt-3 text-xs font-semibold text-amber-700">${vi ? 'Kết quả ước tính; số chính thức do công ty và cơ quan bảo hiểm xã hội xác định.' : 'Estimate only; the official amounts are set by the employer and the social insurance agency.'}</p>`
+        + printBtn;
     };
+
+    const live = bindLiveForm(form, { key: `severance-${vi ? 'vi' : 'en'}`, remember: root.dataset.remember !== '0' });
     form.addEventListener('input', calc);
     // Switching to unemployment with no UI months entered: assume the whole working time was insured.
     form.querySelectorAll<HTMLInputElement>('input[name="mode"]').forEach((r) => r.addEventListener('change', () => {
-      const ins = form.elements.namedItem('insured') as HTMLInputElement;
-      if (r.value === 'ui' && !Number(ins.value)) ins.value = (form.elements.namedItem('total') as HTMLInputElement).value;
+      const ins = el('insured');
+      if (r.value === 'ui' && r.checked && !Number(ins.value)) ins.value = el('total').value;
     }));
     form.addEventListener('change', calc);
+    form.querySelector('[data-reset]')?.addEventListener('click', () => { live.reset(); setLast(); calc(); });
+    out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-print]')) window.print(); });
     calc();
   });
 </script>

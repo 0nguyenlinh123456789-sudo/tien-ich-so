@@ -1,52 +1,96 @@
 ---
 // Quyết toán thuế TNCN năm & thuế thưởng Tết. Logic: src/lib/pit-annual.js
-// Căn cứ: Luật Thuế TNCN 109/2025/QH15 (biểu 5 bậc; k8 Đ4 miễn thuế tiền làm đêm, làm thêm giờ, tiền phép chưa nghỉ),
-// NĐ 253/2026/NĐ-CP Điều 26 (điều kiện miễn; phần vượt giới hạn chịu thuế), NQ 110/2025/UBTVQH15 (giảm trừ gia cảnh).
+// Căn cứ: Luật Thuế TNCN 109/2025/QH15 (biểu 5 bậc; k8 Đ4 miễn thuế tiền làm đêm, làm thêm giờ, tiền phép chưa nghỉ;
+// Đ11 giảm trừ từ thiện, y tế, giáo dục), NĐ 253/2026/NĐ-CP (Đ26 điều kiện miễn; Đ46, Đ49 các khoản giảm trừ và mức trần;
+// Đ48 hạn đăng ký người phụ thuộc; Đ51 ủy quyền hay tự quyết toán), NĐ 252/2026/NĐ-CP (k7 Đ3, k5 Đ10 hạn nộp hồ sơ;
+// k2 Đ32 miễn số thuế nộp thêm nhỏ), NQ 110/2025/UBTVQH15 (giảm trừ gia cảnh).
+import ShareBox from '../ShareBox.astro';
+import { TAX_CONFIG } from '../../lib/salary.js';
+import { OTHER_DEDUCTION_CAPS as CAPS, SIDE_INCOME_MONTHLY_LIMIT } from '../../lib/pit-annual.js';
+import { toolUrl } from '../../data/tools.js';
+import { fmtNum } from '../../lib/format.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
 const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
+const taxYear = Number(String(TAX_CONFIG.effectiveFrom).slice(0, 4));
+const f = (v: number) => fmtNum(v, lang);
+const side = f(SIDE_INCOME_MONTHLY_LIMIT / 1e6);
 ---
-<div data-tool="pitannual" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
-  <form class="card grid min-w-0 content-start gap-3" data-f>
-    <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M8 4h40l8 8v40H8z" fill="#fff" stroke="#2f6bff" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 4v8h8" fill="#d9eaff" stroke="#2f6bff" stroke-width="2"/><path d="M16 20h28M16 28h28M16 36h18" stroke="#93b8ff" stroke-width="3" stroke-linecap="round"/><text x="44" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#1a45b8">12</text><path d="M68 30h18m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="96" y="8" width="44" height="44" rx="6" fill="#1e293b"/><rect x="102" y="13" width="32" height="10" rx="2" fill="#a7f3d0"/><g fill="#94a3b8"><rect x="102" y="28" width="8" height="7" rx="1.5"/><rect x="114" y="28" width="8" height="7" rx="1.5"/><rect x="126" y="28" width="8" height="7" rx="1.5"/><rect x="102" y="39" width="8" height="7" rx="1.5"/><rect x="114" y="39" width="8" height="7" rx="1.5"/></g><rect x="126" y="39" width="8" height="7" rx="1.5" fill="#d97706"/><path d="M150 30h18m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="190" cy="30" r="16" fill="#0d9488"/><path d="m182 30 6 6 10-12" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="224" cy="30" r="12" fill="#f5b83d"/><text x="224" y="35" text-anchor="middle" font-size="13" font-weight="800" fill="#7c2d12">đ</text></svg>
-    <div class="flex gap-2">
-      <label class={opt}><input type="radio" name="mode" value="annual" class="mr-2" checked />{vi ? 'Quyết toán năm' : 'Annual finalization'}</label>
-      <label class={opt}><input type="radio" name="mode" value="bonus" class="mr-2" />{vi ? 'Thuế thưởng Tết' : 'Tết bonus tax'}</label>
-    </div>
-    <div data-m="annual" class="grid gap-3">
-      <div><label class="label">{vi ? 'Tổng lương, thưởng cả năm, gồm cả tiền tăng ca (trước thuế, đồng)' : 'Total salary and bonuses for the year, overtime included (pre-tax, VND)'}</label><input class="input text-lg" name="income" data-money inputmode="numeric" value="240.000.000" /></div>
-      <div><label class="label">{vi ? 'Trong đó: tiền làm thêm giờ, làm việc ban đêm trong giới hạn luật (đồng)' : 'Of which: overtime and night-work pay within legal limits (VND)'}</label><input class="input" name="ot" data-money inputmode="numeric" value="" placeholder="0" /></div>
-      <div><label class="label">{vi ? 'Trong đó: tiền phép năm chưa nghỉ được trả khi thôi việc, mất việc (đồng)' : 'Of which: pay for unused annual leave on leaving the job (VND)'}</label><input class="input" name="leave" data-money inputmode="numeric" value="" placeholder="0" /></div>
-      <p class="text-xs text-slate-500">{vi
-        ? 'Hai khoản trên được miễn thuế toàn bộ, không chỉ phần trả cao hơn ngày thường: tiền làm thêm giờ, làm ban đêm đúng điều kiện và thời gian của pháp luật lao động (làm thêm tối đa 40 giờ/tháng, 200 giờ/năm, một số ngành 300 giờ/năm); tiền phép năm chưa nghỉ khi thôi việc, mất việc (khoản 3 Điều 113 BLLĐ 2019). Phần vượt giới hạn vẫn chịu thuế, cứ để trong tổng thu nhập. Căn cứ: khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15, Điều 26 NĐ 253/2026/NĐ-CP. Số liệu xem trên bảng lương hoặc bảng kê làm đêm, làm thêm giờ của công ty.'
-        : 'Both amounts are fully exempt, not just the premium: overtime and night-work pay that meets the Labour Code conditions and limits (max 40 OT hours/month, 200/year, 300 in some sectors), and unused-leave pay on leaving the job (Labour Code Art. 113(3)). Any part over the limits stays taxable, so leave it in the total. Basis: PIT Law 109/2025/QH15 Art. 4(8); Decree 253/2026/ND-CP Art. 26.'}</p>
-      <div><label class="label">{vi ? 'Bảo hiểm bắt buộc đã đóng cả năm (đồng)' : 'Compulsory insurance paid in the year (VND)'}</label><input class="input" name="ins" data-money inputmode="numeric" value="25.200.000" /></div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="label">{vi ? 'Số người phụ thuộc' : 'Dependents'}</label><input class="input" name="deps" type="number" inputmode="numeric" min="0" max="20" value="0" /></div>
-        <div><label class="label">{vi ? 'Số tháng/người' : 'Months each'}</label><input class="input" name="depm" type="number" inputmode="numeric" min="0" max="12" value="12" /></div>
+<div data-tool="pitannual" data-lang={lang} data-tax-year={taxYear} data-holidays-url={toolUrl('holidays', lang)}>
+  <div class="grid gap-5 lg:grid-cols-2">
+    <form class="card grid min-w-0 content-start gap-3 print:hidden" data-f>
+      <svg class="viz-art max-sm:hidden!" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M8 4h40l8 8v40H8z" fill="#fff" stroke="#2f6bff" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 4v8h8" fill="#d9eaff" stroke="#2f6bff" stroke-width="2"/><path d="M16 20h28M16 28h28M16 36h18" stroke="#93b8ff" stroke-width="3" stroke-linecap="round"/><text x="44" y="48" text-anchor="middle" font-size="11" font-weight="800" fill="#1a45b8">12</text><path d="M68 30h18m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="96" y="8" width="44" height="44" rx="6" fill="#1e293b"/><rect x="102" y="13" width="32" height="10" rx="2" fill="#a7f3d0"/><g fill="#94a3b8"><rect x="102" y="28" width="8" height="7" rx="1.5"/><rect x="114" y="28" width="8" height="7" rx="1.5"/><rect x="126" y="28" width="8" height="7" rx="1.5"/><rect x="102" y="39" width="8" height="7" rx="1.5"/><rect x="114" y="39" width="8" height="7" rx="1.5"/></g><rect x="126" y="39" width="8" height="7" rx="1.5" fill="#d97706"/><path d="M150 30h18m-6-6 6 6-6 6" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="190" cy="30" r="16" fill="#0d9488"/><path d="m182 30 6 6 10-12" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="224" cy="30" r="12" fill="#f5b83d"/><text x="224" y="35" text-anchor="middle" font-size="13" font-weight="800" fill="#7c2d12">đ</text></svg>
+      <div class="flex gap-2">
+        <label class={opt}><input type="radio" name="mode" value="annual" class="mr-2" checked />{vi ? 'Quyết toán năm' : 'Annual finalization'}</label>
+        <label class={opt}><input type="radio" name="mode" value="bonus" class="mr-2" />{vi ? 'Thuế thưởng Tết' : 'Tết bonus tax'}</label>
       </div>
-      <div><label class="label">{vi ? 'Thuế đã bị khấu trừ trong năm (đồng)' : 'Tax already withheld (VND)'}</label><input class="input" name="withheld" data-money inputmode="numeric" value="2.000.000" /></div>
-    </div>
-    <div data-m="bonus" class="grid gap-3" hidden>
-      <div><label class="label">{vi ? 'Lương gross tháng nhận thưởng (đồng)' : 'Gross salary of the bonus month (VND)'}</label><input class="input text-lg" name="gross" data-money inputmode="numeric" value="20.000.000" /></div>
-      <div><label class="label">{vi ? 'Tiền thưởng / lương tháng 13 (đồng)' : 'Bonus / 13th-month pay (VND)'}</label><input class="input text-lg" name="bonus" data-money inputmode="numeric" value="20.000.000" /></div>
-      <div><label class="label">{vi ? 'Bảo hiểm bắt buộc tháng đó (đồng)' : 'Compulsory insurance that month (VND)'}</label><input class="input" name="bins" data-money inputmode="numeric" value="2.100.000" /></div>
-      <div><label class="label">{vi ? 'Số người phụ thuộc' : 'Dependents'}</label><input class="input" name="bdeps" type="number" inputmode="numeric" min="0" max="20" value="0" /></div>
-    </div>
-  </form>
-  <div class="card min-w-0" data-out></div>
+      <div data-m="annual" class="grid gap-3">
+        <div><label class="label" for="pa-income">{vi ? 'Tổng lương, thưởng cả năm, gồm cả tiền tăng ca (trước thuế, đồng)' : 'Total salary and bonuses for the year, overtime included (pre-tax, VND)'}</label><input id="pa-income" class="input text-lg" name="income" data-money inputmode="numeric" value="240.000.000" /></div>
+        <div><label class="label" for="pa-ot">{vi ? 'Trong đó: tiền làm thêm giờ, làm việc ban đêm trong giới hạn luật (đồng)' : 'Of which: overtime and night-work pay within legal limits (VND)'}</label><input id="pa-ot" class="input" name="ot" data-money inputmode="numeric" value="" placeholder="0" /></div>
+        <div><label class="label" for="pa-leave">{vi ? 'Trong đó: tiền phép năm chưa nghỉ được trả khi thôi việc, mất việc (đồng)' : 'Of which: pay for unused annual leave on leaving the job (VND)'}</label><input id="pa-leave" class="input" name="leave" data-money inputmode="numeric" value="" placeholder="0" /></div>
+        <p class="text-xs text-slate-500">{vi
+          ? 'Hai khoản trên được miễn thuế toàn bộ, không chỉ phần trả cao hơn ngày thường: tiền làm thêm giờ, làm ban đêm đúng điều kiện và thời gian của pháp luật lao động (làm thêm tối đa 40 giờ/tháng, 200 giờ/năm, một số ngành 300 giờ/năm); tiền phép năm chưa nghỉ khi thôi việc, mất việc (khoản 3 Điều 113 BLLĐ 2019). Phần vượt giới hạn vẫn chịu thuế, cứ để trong tổng thu nhập. Căn cứ: khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15, Điều 26 NĐ 253/2026/NĐ-CP. Số liệu xem trên bảng lương hoặc bảng kê làm đêm, làm thêm giờ của công ty.'
+          : 'Both amounts are fully exempt, not just the premium: overtime and night-work pay that meets the Labour Code conditions and limits (max 40 OT hours/month, 200/year, 300 in some sectors), and unused-leave pay on leaving the job (Labour Code Art. 113(3)). Any part over the limits stays taxable, so leave it in the total. Basis: PIT Law 109/2025/QH15 Art. 4(8); Decree 253/2026/ND-CP Art. 26.'}</p>
+        <div><label class="label" for="pa-ins">{vi ? 'Bảo hiểm bắt buộc đã đóng cả năm (đồng)' : 'Compulsory insurance paid in the year (VND)'}</label><input id="pa-ins" class="input" name="ins" data-money inputmode="numeric" value="25.200.000" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label" for="pa-deps">{vi ? 'Số người phụ thuộc' : 'Dependents'}</label><input id="pa-deps" class="input" name="deps" type="number" inputmode="numeric" min="0" max="20" value="0" /></div>
+          <div><label class="label" for="pa-depm">{vi ? 'Số tháng/người' : 'Months each'}</label><input id="pa-depm" class="input" name="depm" type="number" inputmode="numeric" min="0" max="12" value="12" /></div>
+        </div>
+        <details class="rounded-xl border border-slate-200 bg-slate-50/60 px-3" data-other>
+          <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-800">{vi ? `Giảm trừ mới từ ${taxYear}: y tế, học phí, từ thiện, bảo hiểm hưu trí` : `New from ${taxYear}: medical, tuition, charity and pension deductions`}</summary>
+          <div class="grid gap-3 pb-3">
+            <div><label class="label" for="pa-med">{vi ? `Chi khám, chữa bệnh của bạn và người phụ thuộc (tối đa ${f(CAPS.medicalYear)} đ/năm)` : `Medical costs for you and your dependents (max ${f(CAPS.medicalYear)} VND/year)`}</label><input id="pa-med" class="input" name="med" data-money inputmode="numeric" value="" placeholder="0" /></div>
+            <div><label class="label" for="pa-edu">{vi ? `Học phí của bạn và người phụ thuộc (tối đa ${f(CAPS.educationYear)} đ/năm)` : `Tuition for you and your dependents (max ${f(CAPS.educationYear)} VND/year)`}</label><input id="pa-edu" class="input" name="edu" data-money inputmode="numeric" value="" placeholder="0" /></div>
+            <div><label class="label" for="pa-cha">{vi ? 'Đóng góp từ thiện, nhân đạo, khuyến học (đồng/năm)' : 'Charity, humanitarian and study-promotion donations (VND/year)'}</label><input id="pa-cha" class="input" name="cha" data-money inputmode="numeric" value="" placeholder="0" /></div>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="col-span-2 min-w-0"><label class="label" for="pa-pen">{vi ? 'Bảo hiểm hưu trí bổ sung, hưu trí tự nguyện, nhân thọ đã đóng (đồng/năm)' : 'Supplementary or voluntary pension and life insurance paid (VND/year)'}</label><input id="pa-pen" class="input" name="pen" data-money inputmode="numeric" value="" placeholder="0" /></div>
+              <div class="min-w-0 self-end"><label class="label" for="pa-penm">{vi ? 'Số tháng đóng' : 'Months paid'}</label><input id="pa-penm" class="input" name="penm" type="number" inputmode="numeric" min="1" max="12" value="12" /></div>
+            </div>
+            <p class="text-xs text-slate-500">{vi
+              ? `Y tế: khám, chữa bệnh tại cơ sở y tế trong nước, thuộc phạm vi danh mục bảo hiểm y tế chi trả. Học phí: mầm non, phổ thông, giáo dục nghề nghiệp, đại học và kỹ năng chuyên môn tại cơ sở giáo dục, đào tạo trong nước. Chỉ nhập phần bạn tự trả (không tính phần bảo hiểm, công ty hay ngân sách đã chi), có hóa đơn, chứng từ ghi thông tin của bạn hoặc người phụ thuộc; chi phí y tế cần thêm bảng kê chi phí khám, chữa bệnh. Từ thiện: đóng vào tổ chức, quỹ được phép thành lập, có chứng từ thu hoặc chứng từ chuyển khoản. Bảo hiểm hưu trí, nhân thọ: tối đa ${f(CAPS.pensionLifeMonth)} đ/tháng, tính cả phần công ty đóng cho bạn. Khoản chi của năm nào trừ vào thu nhập năm đó, không chuyển sang năm sau. Căn cứ: Điều 11 Luật Thuế TNCN 109/2025/QH15; Điều 46, Điều 49 NĐ 253/2026/NĐ-CP, áp dụng từ kỳ tính thuế ${taxYear}.`
+              : `Medical: treatment at healthcare facilities in Vietnam within the list covered by health insurance. Tuition: preschool, general, vocational and university education and professional skills at institutions in Vietnam. Enter only what you paid yourself (not amounts covered by insurance, your employer or the State), supported by invoices naming you or a dependent; medical costs also need the statement of treatment costs. Charity: donations to licensed organisations and funds, with a receipt or bank transfer record. Pension and life insurance: up to ${f(CAPS.pensionLifeMonth)} VND/month, employer-paid part included. Costs are deducted in the year they arise and cannot be carried forward. Basis: PIT Law 109/2025/QH15 Art. 11; Decree 253/2026/ND-CP Art. 46 and 49, from tax period ${taxYear}.`}</p>
+          </div>
+        </details>
+        <div><label class="label" for="pa-withheld">{vi ? 'Thuế đã bị khấu trừ trong năm (đồng)' : 'Tax already withheld (VND)'}</label><input id="pa-withheld" class="input" name="withheld" data-money inputmode="numeric" value="2.000.000" /></div>
+        <div><label class="label" for="pa-src">{vi ? `Năm ${taxYear} bạn nhận lương từ đâu?` : `Where did your ${taxYear} salary come from?`}</label>
+          <select id="pa-src" class="input" name="src">
+            <option value="one">{vi ? 'Một công ty, hợp đồng từ 3 tháng, hiện vẫn làm ở đó' : 'One employer, contract of 3+ months, still working there'}</option>
+            <option value="onePlus">{vi ? `Như trên, thêm thu nhập nơi khác bình quân không quá ${side} triệu/tháng đã khấu trừ 10%` : `As above, plus other income averaging up to VND ${side}m/month with 10% withheld`}</option>
+            <option value="multi">{vi ? 'Từ hai công ty trở lên, đã đổi việc hoặc đã nghỉ việc' : 'Two or more employers, changed jobs or no longer employed'}</option>
+          </select>
+        </div>
+      </div>
+      <div data-m="bonus" class="grid gap-3" hidden>
+        <div><label class="label" for="pa-gross">{vi ? 'Lương gross tháng nhận thưởng (đồng)' : 'Gross salary of the bonus month (VND)'}</label><input id="pa-gross" class="input text-lg" name="gross" data-money inputmode="numeric" value="20.000.000" /></div>
+        <div><label class="label" for="pa-bonus">{vi ? 'Tiền thưởng / lương tháng 13 (đồng)' : 'Bonus / 13th-month pay (VND)'}</label><input id="pa-bonus" class="input text-lg" name="bonus" data-money inputmode="numeric" value="20.000.000" /></div>
+        <div><label class="label" for="pa-bins">{vi ? 'Bảo hiểm bắt buộc tháng đó (đồng)' : 'Compulsory insurance that month (VND)'}</label><input id="pa-bins" class="input" name="bins" data-money inputmode="numeric" value="2.100.000" /></div>
+        <div><label class="label" for="pa-bdeps">{vi ? 'Số người phụ thuộc' : 'Dependents'}</label><input id="pa-bdeps" class="input" name="bdeps" type="number" inputmode="numeric" min="0" max="20" value="0" /></div>
+      </div>
+      <p class="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+        <span>{vi ? 'Số bạn nhập được nhớ trên trình duyệt này và nằm trong đường dẫn để chia sẻ.' : 'Your inputs are remembered in this browser and kept in the link for sharing.'}</span>
+        <button type="button" data-reset class="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">{vi ? 'Đặt lại' : 'Reset'}</button>
+      </p>
+    </form>
+    <div class="card print-area min-w-0" data-out></div>
+  </div>
+  <div class="print:hidden"><ShareBox lang={lang} /></div>
 </div>
 
 <script>
-  import { annualSettlement, bonusTax } from '../../lib/pit-annual.js';
+  import { annualSettlement, bonusTax, settlementDeadlines, filingAdvice, SMALL_TAX_EXEMPT } from '../../lib/pit-annual.js';
   import { TAX_CONFIG } from '../../lib/salary.js';
+  import { escapeHtml } from '../../lib/format.js';
   import { flow, statCards } from '../../lib/viz.js';
+  import { bindLiveForm } from '../../scripts/live-form.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="pitannual"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
+    const lang = vi ? 'vi' : 'en';
+    const taxYear = Number(root.dataset.taxYear) || 2026;
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
+    const other = root.querySelector<HTMLDetailsElement>('[data-other]')!;
     const n = (x: number) => (Number.isFinite(x) ? Math.round(x) : 0).toLocaleString('vi-VN');
     const pct = (x: number) => (x * 100).toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) + '%';
     const money = (k: string) => Number(String(new FormData(form).get(k) ?? '').replace(/\D/g, '').slice(0, 15)) || 0;
@@ -55,13 +99,60 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
     form.querySelectorAll<HTMLInputElement>('[data-money]').forEach((el) => el.addEventListener('input', () => { const d = el.value.replace(/\D/g, '').slice(0, 15); el.value = d ? Number(d).toLocaleString('vi-VN') : ''; }));
     const note = (s: string) => `<p class="mt-3 text-xs text-slate-500">${s}</p>`;
     const row = (l: string, v: string, b = false) => `<div class="flex justify-between gap-3 py-1 text-sm ${b ? 'font-semibold' : ''}"><span class="min-w-0 break-words">${l}</span><span class="shrink-0 whitespace-nowrap">${v}</span></div>`;
+    const callout = (s: string, tone: 'amber' | 'sky' = 'amber') => `<div class="mt-3 rounded-lg border ${tone === 'amber' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900'} p-3 text-sm">${s}</div>`;
     const d = vi ? ' đ' : ' VND';
+    const dmy = (iso: string) => iso.split('-').reverse().join('/');
     const basis = `<details class="mt-3 text-xs text-slate-500"><summary class="cursor-pointer">${vi ? 'Căn cứ pháp lý' : 'Legal basis'}</summary><p class="mt-1">${vi
-      ? `Luật Thuế TNCN 109/2025/QH15 (biểu lũy tiến 5 bậc; khoản 8 Điều 4 miễn thuế tiền làm đêm, làm thêm giờ, tiền phép chưa nghỉ; quy định về tiền lương áp dụng từ kỳ tính thuế 2026 theo khoản 2 Điều 29); Điều 26 NĐ 253/2026/NĐ-CP; NQ 110/2025/UBTVQH15 (giảm trừ ${n(TAX_CONFIG.personalDeduction)} đ/tháng bản thân, ${n(TAX_CONFIG.dependentDeduction)} đ/tháng mỗi người phụ thuộc).`
-      : `PIT Law 109/2025/QH15 (5-bracket schedule; Art. 4(8) exempts night-work, overtime and unused-leave pay; salary rules apply from tax period 2026 per Art. 29(2)); Decree 253/2026/ND-CP Art. 26; Resolution 110/2025/UBTVQH15 (deductions ${n(TAX_CONFIG.personalDeduction)} VND/month self, ${n(TAX_CONFIG.dependentDeduction)} VND/month per dependent).`}</p></details>`;
+      ? `Luật Thuế TNCN 109/2025/QH15 (biểu lũy tiến 5 bậc; khoản 8 Điều 4 miễn thuế tiền làm đêm, làm thêm giờ, tiền phép chưa nghỉ; Điều 11 giảm trừ từ thiện, y tế, giáo dục; quy định về tiền lương áp dụng từ kỳ tính thuế 2026 theo khoản 2 Điều 29); NĐ 253/2026/NĐ-CP (Điều 26, 46, 49, 51); NĐ 252/2026/NĐ-CP (Điều 3, 10, 32: hạn nộp hồ sơ quyết toán); NQ 110/2025/UBTVQH15 (giảm trừ ${n(TAX_CONFIG.personalDeduction)} đ/tháng bản thân, ${n(TAX_CONFIG.dependentDeduction)} đ/tháng mỗi người phụ thuộc).`
+      : `PIT Law 109/2025/QH15 (5-bracket schedule; Art. 4(8) exempts night-work, overtime and unused-leave pay; Art. 11 charity, medical and education deductions; salary rules apply from tax period 2026 per Art. 29(2)); Decree 253/2026/ND-CP (Art. 26, 46, 49, 51); Decree 252/2026/ND-CP (Art. 3, 10, 32: filing deadlines); Resolution 110/2025/UBTVQH15 (deductions ${n(TAX_CONFIG.personalDeduction)} VND/month self, ${n(TAX_CONFIG.dependentDeduction)} VND/month per dependent).`}</p></details>`;
 
     const bracketRows = (detail: { from: number; to: number | null; rate: number; taxable: number; tax: number }[]) =>
       detail.filter((x) => x.taxable > 0).map((x) => row(`${pct(x.rate)} × ${n(x.taxable)}`, `${n(x.tax)}${d}`)).join('');
+
+    // Hồ sơ và hạn nộp: Điều 51 NĐ 253/2026/NĐ-CP; khoản 7 Điều 3, khoản 5 Điều 10 NĐ 252/2026/NĐ-CP.
+    const filing = (r: ReturnType<typeof annualSettlement>) => {
+      const dl = settlementDeadlines(taxYear);
+      if (!dl) return '';
+      const adv = filingAdvice({ sources: String(new FormData(form).get('src') || 'one'), claimsOther: r.mustSelfFile });
+      const now = new Date();
+      const days = (iso: string) => { const [y, m, dd] = iso.split('-').map(Number); return Math.ceil((new Date(y, m - 1, dd).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000); };
+      const left = (iso: string) => { const k = days(iso); return k > 0 ? (vi ? ` Còn <b>${k} ngày</b>.` : ` <b>${k} days</b> left.`) : k === 0 ? (vi ? ' <b>Hôm nay là hạn chót.</b>' : ' <b>Due today.</b>') : ''; };
+      const head = adv.result === 'authorize'
+        ? (vi ? 'Bạn có thể ủy quyền cho công ty quyết toán thay' : 'You can authorise your employer to finalise for you')
+        : (vi ? 'Bạn tự quyết toán với cơ quan thuế' : 'You file the finalisation yourself');
+      const why = adv.reason === 'deductions'
+        ? (vi ? 'Có khoản giảm trừ y tế, học phí hoặc từ thiện thì phải tự quyết toán, không ủy quyền cho công ty (khoản 3 Điều 51 NĐ 253/2026/NĐ-CP). Giữ hóa đơn, chứng từ và bảng kê chi phí khám, chữa bệnh.' : 'Claiming medical, tuition or charity deductions means filing yourself, not through your employer (Decree 253/2026/ND-CP Art. 51(3)). Keep the invoices and the statement of treatment costs.')
+        : adv.reason === 'sources'
+          ? (vi ? 'Trường hợp này không thuộc diện được ủy quyền (khoản 2 Điều 51 NĐ 253/2026/NĐ-CP).' : 'This case is outside the authorisation rule (Decree 253/2026/ND-CP Art. 51(2)).')
+          : (vi ? 'Điều kiện: chỉ có lương tại một nơi, hợp đồng từ 3 tháng và đang làm ở đó lúc quyết toán (khoản 2 Điều 51 NĐ 253/2026/NĐ-CP). Bạn vẫn được chọn tự quyết toán.' : 'Condition: salary from one employer under a contract of 3+ months, and you still work there at finalisation time (Decree 253/2026/ND-CP Art. 51(2)). You may still choose to file yourself.');
+      const selfLine = vi
+        ? `Tự quyết toán: hạn ${dmy(dl.self.nominal)} (điểm c khoản 5 Điều 10 NĐ 252/2026/NĐ-CP). Ngày 30/4 là ngày nghỉ lễ nên hạn lùi sang ngày làm việc liền kề sau kỳ nghỉ, sớm nhất là ${dmy(dl.self.earliest)}; có nghỉ bù thì lùi thêm (khoản 7 Điều 3).${left(dl.self.nominal)}`
+        : `Filing yourself: due ${dmy(dl.self.nominal)} (Decree 252/2026/ND-CP Art. 10(5)(c)). 30 April is a public holiday, so the deadline moves to the next working day after the holiday, ${dmy(dl.self.earliest)} at the earliest, later if a compensatory day off is announced (Art. 3(7)).${left(dl.self.nominal)}`;
+      const payerLine = vi
+        ? `Công ty quyết toán thay: hạn ${dmy(dl.payer.earliest)} (điểm a khoản 5 Điều 10 NĐ 252/2026/NĐ-CP).${left(dl.payer.earliest)}`
+        : `Employer filing: due ${dmy(dl.payer.earliest)} (Decree 252/2026/ND-CP Art. 10(5)(a)).${left(dl.payer.earliest)}`;
+      const lines = adv.result === 'authorize' ? [payerLine, selfLine] : [selfLine];
+      if (adv.result === 'self' && r.status !== 'pay') lines.push(vi
+        ? 'Không bắt buộc quyết toán nếu số thuế phải nộp nhỏ hơn số đã nộp và bạn không đề nghị hoàn thuế hay bù trừ sang kỳ sau (điểm a khoản 1 Điều 51 NĐ 253/2026/NĐ-CP).'
+        : 'Filing is not required if tax due is lower than tax paid and you do not ask for a refund or offset (Decree 253/2026/ND-CP Art. 51(1)(a)).');
+      if (r.smallExempt) lines.push(vi
+        ? `Số thuế phải nộp thêm sau quyết toán từ ${n(SMALL_TAX_EXEMPT)} đ trở xuống được miễn (điểm a khoản 2 Điều 32 NĐ 252/2026/NĐ-CP).`
+        : `Additional tax of ${n(SMALL_TAX_EXEMPT)} VND or less after finalisation is waived (Decree 252/2026/ND-CP Art. 32(2)(a)).`);
+      if (now < new Date(taxYear, 11, 31)) lines.push(vi
+        ? `Người phụ thuộc: đăng ký và nộp hồ sơ chứng minh trước ngày 31/12/${taxYear} để được tính giảm trừ cho năm ${taxYear} (điểm a khoản 2 Điều 48 NĐ 253/2026/NĐ-CP).`
+        : `Dependents: register them and submit the supporting documents before 31/12/${taxYear} to claim the deduction for ${taxYear} (Decree 253/2026/ND-CP Art. 48(2)(a)).`);
+      lines.push(vi
+        ? 'Hồ sơ và thủ tục theo quy định về quản lý thuế (khoản 4 Điều 51); có thể nộp trực tuyến qua kênh điện tử của cơ quan thuế như ứng dụng eTax Mobile.'
+        : 'Forms and procedure follow the tax administration rules (Art. 51(4)); you can file online through the tax authority\'s electronic channels such as the eTax Mobile app.');
+      const hol = escapeHtml(root.dataset.holidaysUrl || '');
+      return `<div class="mt-4 rounded-xl border border-brand-100 bg-brand-50/60 p-4">
+        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">${vi ? `Quyết toán thuế năm ${taxYear}: ủy quyền hay tự làm?` : `${taxYear} finalisation: authorise or file yourself?`}</div>
+        <div class="mt-1 text-lg font-bold text-slate-900">${head}</div>
+        <p class="mt-1 text-sm text-slate-700">${why}</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">${lines.map((x) => `<li>${x}</li>`).join('')}</ul>
+        ${hol ? `<a href="${hol}" class="mt-2 inline-flex min-h-10 items-center text-sm font-semibold text-brand-700 underline print:hidden">${vi ? `Xem lịch nghỉ lễ ${taxYear + 1}` : `See the ${taxYear + 1} public holidays`}</a>` : ''}
+      </div>`;
+    };
 
     const calc = () => {
       const mode = String(new FormData(form).get('mode'));
@@ -83,22 +174,32 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
           + `</div>`;
         h += note(vi ? 'Thưởng được cộng vào thu nhập tháng chi trả để tạm khấu trừ; quyết toán cuối năm mới ra số thuế chính xác.' : 'The bonus is added to the month paid for provisional withholding; the annual finalization determines the exact tax.');
       } else {
-        const r = annualSettlement({ totalTaxableIncome: money('income'), insurance: money('ins'), dependentMonths: int('deps', 20) * int('depm', 12), withheld: money('withheld'), exemptOvertime: money('ot'), exemptLeave: money('leave') });
+        const r = annualSettlement({
+          totalTaxableIncome: money('income'), insurance: money('ins'), dependentMonths: int('deps', 20) * int('depm', 12), withheld: money('withheld'),
+          exemptOvertime: money('ot'), exemptLeave: money('leave'),
+          medical: money('med'), education: money('edu'), charity: money('cha'), pension: money('pen'), pensionMonths: int('penm', 12) || 12
+        });
         const exOt = vi ? '− Tiền làm thêm giờ, làm đêm (miễn thuế)' : '− Overtime and night-work pay (exempt)';
         const exLeave = vi ? '− Tiền phép năm chưa nghỉ (miễn thuế)' : '− Unused-leave pay (exempt)';
         const label = r.status === 'pay' ? (vi ? 'Phải nộp thêm' : 'Additional tax due') : r.status === 'refund' ? (vi ? 'Được hoàn' : 'Refund') : (vi ? 'Không chênh lệch' : 'No difference');
         const color = r.status === 'refund' ? 'text-green-700' : 'text-brand-700';
-        h += `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold ${color}">${n(Math.abs(r.diff))}${d}</div><div class="mt-1 text-sm text-slate-600">${vi ? 'Thuế TNCN phải nộp cả năm' : 'Annual PIT'}: <b>${n(r.tax)}${d}</b></div>`;
+        const capNote = (x: { capped: boolean; cap: number; claimed: number }) => (x.capped ? (vi ? ` (bạn nhập ${n(x.claimed)}, chỉ được trừ tối đa ${n(x.cap)})` : ` (you entered ${n(x.claimed)}; the cap is ${n(x.cap)})`) : '');
+        h += `<div class="text-sm text-slate-500">${label}</div><div class="text-4xl font-extrabold ${color}">${n(Math.abs(r.diff))}${d}</div><div class="mt-1 text-sm text-slate-600">${vi ? `Thuế TNCN phải nộp cả năm ${taxYear}` : `${taxYear} annual PIT`}: <b>${n(r.tax)}${d}</b></div>`;
         h += `<div class="mt-4">${statCards([
           { label: vi ? 'Thuế cả năm' : 'Annual tax', value: `${n(r.tax)}${d}`, tone: 'brand' },
           { label: vi ? 'Đã khấu trừ' : 'Withheld', value: `${n(r.withheld)}${d}`, tone: 'sky' },
           { label, value: `${n(Math.abs(r.diff))}${d}`, tone: r.status === 'refund' ? 'green' : r.status === 'pay' ? 'amber' : 'brand' }
         ])}</div>`;
+        if (r.otherDeductions > 0) h += callout(vi
+          ? `Các khoản giảm trừ y tế, học phí, từ thiện, bảo hiểm hưu trí được trừ <b>${n(r.otherDeductions)}${d}</b>, giúp giảm <b>${n(r.otherSaving)}${d}</b> tiền thuế.${r.mustSelfFile ? ' Muốn được trừ chi phí y tế, học phí, từ thiện, bạn phải tự quyết toán, không ủy quyền cho công ty.' : ''}`
+          : `Medical, tuition, charity and pension deductions total <b>${n(r.otherDeductions)}${d}</b> and cut your tax by <b>${n(r.otherSaving)}${d}</b>.${r.mustSelfFile ? ' To claim medical, tuition or charity deductions you must file the finalisation yourself.' : ''}`, 'sky');
+        h += filing(r);
         h += flow([
           { title: vi ? 'Tổng thu nhập năm' : 'Annual income', text: `${n(r.income)}${d}` },
           ...(r.exempt > 0 ? [{ title: vi ? '− Thu nhập được miễn thuế' : '− Exempt income', text: `${n(r.exempt)}${d} → ${vi ? 'còn' : 'leaves'} ${n(r.taxableIncome)}${d}` }] : []),
           { title: vi ? '− Bảo hiểm bắt buộc' : '− Compulsory insurance', text: `${n(r.insurance)}${d}` },
-          { title: vi ? '− Giảm trừ gia cảnh' : '− Family deductions', text: `${n(r.personal + r.dependent)}${d} → ${vi ? 'TNTT' : 'assessable'} ${n(r.assessable)}${d}` },
+          { title: vi ? '− Giảm trừ gia cảnh' : '− Family deductions', text: `${n(r.personal + r.dependent)}${d}${r.otherDeductions > 0 ? '' : ` → ${vi ? 'TNTT' : 'assessable'} ${n(r.assessable)}${d}`}` },
+          ...(r.otherDeductions > 0 ? [{ title: vi ? '− Giảm trừ y tế, học phí, từ thiện, hưu trí' : '− Medical, tuition, charity, pension', text: `${n(r.otherDeductions)}${d} → ${vi ? 'TNTT' : 'assessable'} ${n(r.assessable)}${d}` }] : []),
           { title: vi ? '= Thuế năm (biểu 5 bậc)' : '= Annual tax (5 brackets)', text: `${n(r.tax)}${d}` },
           { title: vi ? 'So với đã khấu trừ' : 'Compare with withheld', text: `${n(r.tax)} − ${n(r.withheld)}` },
           { title: label, text: `${n(Math.abs(r.diff))}${d}` }
@@ -111,6 +212,10 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
           + row(vi ? '− Bảo hiểm bắt buộc' : '− Compulsory insurance', `${n(r.insurance)}${d}`)
           + row(vi ? `− Giảm trừ bản thân (${n(TAX_CONFIG.personalDeduction)} × 12)` : `− Personal deduction (${n(TAX_CONFIG.personalDeduction)} × 12)`, `${n(r.personal)}${d}`)
           + row(vi ? `− Người phụ thuộc (${n(TAX_CONFIG.dependentDeduction)} × ${r.dependentMonths} tháng-người)` : `− Dependents (${n(TAX_CONFIG.dependentDeduction)} × ${r.dependentMonths} person-months)`, `${n(r.dependent)}${d}`)
+          + (r.pension.claimed > 0 ? row((vi ? `− Bảo hiểm hưu trí, nhân thọ (${r.pension.months} tháng)` : `− Pension and life insurance (${r.pension.months} months)`) + capNote(r.pension), `${n(r.pension.allowed)}${d}`) : '')
+          + (r.medical.claimed > 0 ? row((vi ? '− Chi phí khám, chữa bệnh' : '− Medical costs') + capNote(r.medical), `${n(r.medical.allowed)}${d}`) : '')
+          + (r.education.claimed > 0 ? row((vi ? '− Học phí' : '− Tuition') + capNote(r.education), `${n(r.education.allowed)}${d}`) : '')
+          + (r.charity > 0 ? row(vi ? '− Từ thiện, nhân đạo, khuyến học' : '− Charity donations', `${n(r.charity)}${d}`) : '')
           + row(vi ? '= Thu nhập tính thuế năm' : '= Annual assessable income', `${n(r.assessable)}${d}`, true)
           + bracketRows(r.brackets)
           + row(vi ? 'Thuế cả năm' : 'Annual tax', `${n(r.tax)}${d}`, true)
@@ -118,14 +223,20 @@ const opt = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:
           + `</div>`;
         h += note(vi ? 'Biểu lũy tiến năm = ngưỡng bậc tháng × 12; người phụ thuộc × số tháng giảm trừ (tối đa 12).' : 'Annual brackets = monthly thresholds × 12; dependents × months claimed (max 12).');
         h += note(vi ? 'Tiền tăng ca, làm đêm năm 2026 đã bị khấu trừ thuế theo cách cũ (trước 01/7/2026) được điều chỉnh khi quyết toán năm 2026 (khoản 2 Điều 70 NĐ 253/2026/NĐ-CP).' : 'Tax withheld on 2026 overtime or night pay under the old rules (before 1 July 2026) is corrected in the 2026 finalization (Decree 253/2026/ND-CP Art. 70(2)).');
-        h += note(vi ? 'Hạn nộp hồ sơ quyết toán theo thông báo của cơ quan thuế (trước đây: cuối tháng thứ 4 năm sau).' : 'Filing deadline per the tax authority\'s notice (previously: end of the 4th month of the following year).');
       }
       h += basis;
       h += `<p class="mt-3 text-xs font-semibold text-amber-700">${vi ? 'Kết quả ước tính, đối chiếu với cơ quan thuế trước khi kê khai.' : 'Estimate only; confirm with the tax authority before filing.'}</p>`;
+      h += `<button type="button" data-print class="btn-ghost mt-3 min-h-10 py-2 text-sm print:hidden">${vi ? 'In / lưu PDF' : 'Print / save PDF'}</button>`;
       out.innerHTML = h;
     };
+
+    const live = bindLiveForm(form, { key: `pitannual-${lang}` });
+    const openOther = () => { if (['med', 'edu', 'cha', 'pen'].some((k) => money(k) > 0)) other.open = true; };
+    openOther();
     form.addEventListener('input', calc);
     form.addEventListener('change', calc);
+    form.querySelector('[data-reset]')?.addEventListener('click', () => { live.reset(); other.open = false; calc(); });
+    out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-print]')) window.print(); });
     calc();
   });
 </script>

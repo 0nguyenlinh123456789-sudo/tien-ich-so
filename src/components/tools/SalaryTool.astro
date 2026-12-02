@@ -5,9 +5,10 @@ import { fmtNum } from '../../lib/format.js';
 import legal from '../../data/legal-updates.json';
 
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
-const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
+const { lang = 'vi', preset = {} } = Astro.props;
 const p = { mode: 'gross', amount: 20000000, dependents: 0, region: '1', insuranceSalary: '', nonTaxable: '', ...preset };
 const vi = lang === 'vi';
+const isToolPage = Object.keys(preset).length === 0;
 const money = (v: any) => (v ? fmtNum(Number(v), 'vi') : '');
 // Minimum-wage periods, newest first. The build cannot know the visitor's date: the client script
 // selects the period in force today and relabels the region options (switch on 01/01/2027 needs no deploy).
@@ -18,25 +19,44 @@ const dmy = (iso: string) => iso.split('-').reverse().join('/');
 // (verifiedAt). Read at build time; legal-watch's deploy shows the notice until the figures are re-checked.
 const pending = pendingLegalUpdates((legal as any).items, (TAX_CONFIG as any).verifiedAt);
 const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` : `${i.code}, dated ${i.date}`)).join('; ');
+const T = TAX_CONFIG as any;
+const capSocial = T.baseSalary * T.insuranceCapMultiplier;
+const pc = (x: number) => fmtNum(x * 100, lang, x * 100 % 1 ? 1 : 0) + '%';
+const empRate = T.employee.bhxh + T.employee.bhyt + T.employee.bhtn;
+const mil = (v: number) => fmtNum(v / 1e6, lang);
+// Worker type (Vietnamese / foreign resident / non-resident). On the English page it sits in the main form
+// because expats are its audience; on the Vietnamese page it is under "Tùy chọn nâng cao".
+const workerField = { label: vi ? 'Người lao động' : 'Employee', opts: [
+  ['vn', vi ? 'Người Việt Nam' : 'Vietnamese employee'],
+  ['foreign', vi ? 'Người nước ngoài, là cá nhân cư trú (không đóng BHTN)' : 'Foreign employee, tax resident (no unemployment insurance)'],
+  ['nonres', vi ? 'Cá nhân không cư trú (thuế 20%, không giảm trừ)' : 'Non-resident: under 183 days (flat 20% tax, no deductions)']
+] };
+const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
 ---
 <div data-tool="salary" data-lang={lang}>
-  <form class="card grid gap-4 md:grid-cols-2" data-tool-form data-autorun={String(autorun)}>
-    <svg class="viz-art md:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="2" y="10" width="64" height="40" rx="8" fill="#d9eaff"/><rect x="10" y="20" width="30" height="5" rx="2.5" fill="#2f6bff"/><rect x="10" y="31" width="44" height="4" rx="2" fill="#93b8ff"/><rect x="10" y="39" width="22" height="4" rx="2" fill="#93b8ff"/><path d="M78 30h28m-6-6 6 6-6 6" stroke="#1f55e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="30" r="20" fill="#eef6ff" stroke="#2f6bff" stroke-width="7" stroke-dasharray="90 36"/><circle cx="140" cy="30" r="20" fill="none" stroke="#f5b83d" stroke-width="7" stroke-dasharray="20 106" stroke-dashoffset="-90"/><rect x="180" y="16" width="56" height="30" rx="8" fill="#0d9488"/><text x="208" y="36" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">NET</text></svg>
+  <form class="card grid gap-4 md:grid-cols-2" data-tool-form data-autorun="true">
+    <svg class="viz-art max-sm:hidden! md:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="2" y="10" width="64" height="40" rx="8" fill="#d9eaff"/><rect x="10" y="20" width="30" height="5" rx="2.5" fill="#2f6bff"/><rect x="10" y="31" width="44" height="4" rx="2" fill="#93b8ff"/><rect x="10" y="39" width="22" height="4" rx="2" fill="#93b8ff"/><path d="M78 30h28m-6-6 6 6-6 6" stroke="#1f55e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="30" r="20" fill="#eef6ff" stroke="#2f6bff" stroke-width="7" stroke-dasharray="90 36"/><circle cx="140" cy="30" r="20" fill="none" stroke="#f5b83d" stroke-width="7" stroke-dasharray="20 106" stroke-dashoffset="-90"/><rect x="180" y="16" width="56" height="30" rx="8" fill="#0d9488"/><text x="208" y="36" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">NET</text></svg>
     <div class="md:col-span-2 flex gap-2">
-      <label class="flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+      <label class={optCls}>
         <input type="radio" name="mode" value="gross" class="mr-2" checked={p.mode !== 'net'} />{vi ? 'Gross → Net' : 'Gross → Net'}
       </label>
-      <label class="flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+      <label class={optCls}>
         <input type="radio" name="mode" value="net" class="mr-2" checked={p.mode === 'net'} />{vi ? 'Net → Gross' : 'Net → Gross'}
       </label>
     </div>
     <div>
       <label class="label" for="sal-amount">{vi ? 'Mức lương (VNĐ/tháng)' : 'Salary (VND/month)'}</label>
-      <input id="sal-amount" name="amount" class="input" inputmode="numeric" data-money required value={money(p.amount)} />
+      <input id="sal-amount" name="amount" class="input text-lg" inputmode="numeric" data-money required value={money(p.amount)} />
     </div>
     <div>
       <label class="label" for="sal-dep">{vi ? 'Số người phụ thuộc' : 'Dependents'}</label>
-      <input id="sal-dep" name="dependents" type="number" min="0" max="20" class="input" value={p.dependents} />
+      <input id="sal-dep" name="dependents" type="number" inputmode="numeric" min="0" max="20" class="input" value={p.dependents} />
+    </div>
+    <div class="md:col-span-2 rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-200" data-live aria-live="polite">
+      <div class="text-xs font-medium text-emerald-900" data-live-label>{vi ? 'Thực nhận (Net)' : 'Take-home (net)'}</div>
+      <div class="text-2xl font-extrabold text-emerald-800 break-words" data-live-main>–</div>
+      <div class="mt-0.5 text-xs text-slate-600" data-live-sub></div>
+      <button type="button" data-live-more class="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-brand-700 underline">{vi ? 'Xem diễn giải chi tiết ↓' : 'See the full breakdown ↓'}</button>
     </div>
     <div>
       <label class="label" for="sal-region">{vi ? 'Vùng lương tối thiểu' : 'Minimum-wage region'}</label>
@@ -54,14 +74,34 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
         {periodsDesc.map((q) => <option value={q.from}>{periodRange(q, lang)} ({q.source})</option>)}
       </select>
     </div>
-    <div class="md:col-span-2">
-      <label class="label" for="sal-ins">{vi ? 'Lương đóng bảo hiểm (để trống = lương chính thức)' : 'Insurance salary (blank = full salary)'}</label>
-      <input id="sal-ins" name="insuranceSalary" class="input" inputmode="numeric" data-money value={money(p.insuranceSalary)} />
-    </div>
-    <div class="md:col-span-2">
-      <label class="label" for="sal-nt">{vi ? 'Phụ cấp không chịu thuế đã gồm trong lương (ăn trưa, điện thoại…)' : 'Tax-exempt allowances included (meal, phone…)'}</label>
-      <input id="sal-nt" name="nonTaxable" class="input" inputmode="numeric" data-money value={money(p.nonTaxable)} />
-    </div>
+    {!vi && (
+      <div class="md:col-span-2">
+        <label class="label" for="sal-worker">{workerField.label}</label>
+        <select id="sal-worker" name="worker" class="input">{workerField.opts.map(([v, l]) => <option value={v}>{l}</option>)}</select>
+      </div>
+    )}
+    <details class="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3" data-adv>
+      <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-slate-800">{vi ? 'Tùy chọn nâng cao: lương đóng bảo hiểm, phụ cấp, người nước ngoài' : 'Advanced: insurance salary, allowances, no insurance'}</summary>
+      <div class="grid gap-4 pb-3 md:grid-cols-2">
+        <div>
+          <label class="label" for="sal-ins">{vi ? 'Lương đóng bảo hiểm (để trống = lương chính thức)' : 'Insurance salary (blank = full salary)'}</label>
+          <input id="sal-ins" name="insuranceSalary" class="input" inputmode="numeric" data-money value={money(p.insuranceSalary)} />
+        </div>
+        <div>
+          <label class="label" for="sal-nt">{vi ? 'Phụ cấp không chịu thuế đã gồm trong lương (ăn trưa, điện thoại…)' : 'Tax-exempt allowances included (meal, phone…)'}</label>
+          <input id="sal-nt" name="nonTaxable" class="input" inputmode="numeric" data-money value={money(p.nonTaxable)} />
+        </div>
+        {vi && (
+          <div class="md:col-span-2">
+            <label class="label" for="sal-worker">{workerField.label}</label>
+            <select id="sal-worker" name="worker" class="input">{workerField.opts.map(([v, l]) => <option value={v}>{l}</option>)}</select>
+          </div>
+        )}
+        <label class="md:col-span-2 flex min-h-10 cursor-pointer items-start gap-2 text-sm"><input type="checkbox" name="noInsurance" class="mt-1" /><span>{vi
+          ? 'Không tham gia bảo hiểm bắt buộc (bảng lương không trừ BHXH, BHYT, BHTN)'
+          : 'Not covered by compulsory insurance (no social, health or unemployment insurance on the payslip)'}</span></label>
+      </div>
+    </details>
     {pending.length > 0 && (
       <div class="md:col-span-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
         {vi
@@ -79,8 +119,8 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
       <button class="btn-primary" type="submit">{vi ? 'Xem kết quả chi tiết' : 'View detailed result'}</button>
       <span class="text-xs text-slate-500">
         {vi
-          ? `Áp dụng từ ${TAX_CONFIG.effectiveFrom}: giảm trừ bản thân ${fmtNum(TAX_CONFIG.personalDeduction)} ₫, người phụ thuộc ${fmtNum(TAX_CONFIG.dependentDeduction)} ₫, biểu thuế 5 bậc. Trần đóng BHXH, BHYT ${fmtNum(TAX_CONFIG.baseSalary * TAX_CONFIG.insuranceCapMultiplier)} ₫ (20 × lương cơ sở ${fmtNum(TAX_CONFIG.baseSalary)} ₫, từ ${TAX_CONFIG.baseSalaryEffectiveFrom}); trần BHTN 20 × lương tối thiểu vùng.`
-          : `From ${TAX_CONFIG.effectiveFrom}: personal deduction ${fmtNum(TAX_CONFIG.personalDeduction, 'en')} VND, dependent ${fmtNum(TAX_CONFIG.dependentDeduction, 'en')} VND, 5 tax brackets. Social/health insurance cap ${fmtNum(TAX_CONFIG.baseSalary * TAX_CONFIG.insuranceCapMultiplier, 'en')} VND (20 × base salary, from ${TAX_CONFIG.baseSalaryEffectiveFrom}); unemployment insurance cap 20 × regional minimum wage.`}
+          ? `Áp dụng từ ${dmy(TAX_CONFIG.effectiveFrom)}: giảm trừ bản thân ${fmtNum(TAX_CONFIG.personalDeduction)} ₫, người phụ thuộc ${fmtNum(TAX_CONFIG.dependentDeduction)} ₫, biểu thuế 5 bậc. Trần đóng BHXH, BHYT ${fmtNum(capSocial)} ₫ (20 × lương cơ sở ${fmtNum(TAX_CONFIG.baseSalary)} ₫, từ ${dmy(TAX_CONFIG.baseSalaryEffectiveFrom)}); trần BHTN 20 × lương tối thiểu vùng.`
+          : `From ${dmy(TAX_CONFIG.effectiveFrom)}: personal deduction ${fmtNum(TAX_CONFIG.personalDeduction, 'en')} VND, dependent ${fmtNum(TAX_CONFIG.dependentDeduction, 'en')} VND, 5 tax brackets. Social/health insurance cap ${fmtNum(capSocial, 'en')} VND (20 × base salary, from ${dmy(TAX_CONFIG.baseSalaryEffectiveFrom)}); unemployment insurance cap 20 × regional minimum wage.`}
       </span>
     </div>
   </form>
@@ -94,13 +134,44 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
       <div data-out="employer" class="mt-6"></div>
     </div>
   </MonetizedResult>
+
+  {isToolPage && (
+    <section class="card mt-6 max-w-3xl">
+      <h2 class="text-xl font-bold">{vi ? `Cách tính lương Gross sang Net năm ${TAX_CONFIG.effectiveFrom.slice(0, 4)}` : `How gross-to-net pay is calculated in Vietnam (${TAX_CONFIG.effectiveFrom.slice(0, 4)})`}</h2>
+      <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+        <li>{vi
+          ? `Bảo hiểm người lao động đóng = ${pc(empRate)} lương đóng bảo hiểm: BHXH ${pc(T.employee.bhxh)}, BHYT ${pc(T.employee.bhyt)}, BHTN ${pc(T.employee.bhtn)}. BHXH, BHYT tính trên tối đa ${fmtNum(capSocial)} ₫ (20 lần lương cơ sở); BHTN trên tối đa 20 lần lương tối thiểu vùng.`
+          : `Employee insurance = ${pc(empRate)} of the insurance salary: social ${pc(T.employee.bhxh)}, health ${pc(T.employee.bhyt)}, unemployment ${pc(T.employee.bhtn)}. Social and health insurance are capped at ${fmtNum(capSocial, 'en')} VND of salary (20 × base salary); unemployment insurance at 20 × the regional minimum wage.`}</li>
+        <li>{vi
+          ? `Thu nhập tính thuế = Gross − bảo hiểm − ${fmtNum(T.personalDeduction)} ₫ giảm trừ bản thân − ${fmtNum(T.dependentDeduction)} ₫ × số người phụ thuộc − phụ cấp không chịu thuế.`
+          : `Assessable income = gross − insurance − ${fmtNum(T.personalDeduction, 'en')} VND personal deduction − ${fmtNum(T.dependentDeduction, 'en')} VND × dependents − tax-exempt allowances.`}</li>
+        <li>{vi
+          ? 'Thuế TNCN tính lũy tiến từng phần theo 5 bậc dưới đây: mỗi phần thu nhập chỉ chịu thuế suất của bậc đó. Net = Gross − bảo hiểm − thuế.'
+          : 'PIT is progressive over the 5 brackets below: each slice of income is taxed at its own rate. Net = gross − insurance − tax.'}</li>
+      </ol>
+      <div class="table-wrap mt-3"><table class="data-table"><thead><tr><th>{vi ? 'Bậc' : 'Bracket'}</th><th>{vi ? 'Thu nhập tính thuế/tháng' : 'Assessable income per month'}</th><th class="num">{vi ? 'Thuế suất' : 'Rate'}</th></tr></thead><tbody>
+        {T.taxBrackets.map((b: any, i: number) => {
+          const from = i === 0 ? 0 : T.taxBrackets[i - 1].upTo;
+          const range = b.upTo == null
+            ? (vi ? `Trên ${mil(from)} triệu ₫` : `Over ${mil(from)} million VND`)
+            : i === 0 ? (vi ? `Đến ${mil(b.upTo)} triệu ₫` : `Up to ${mil(b.upTo)} million VND`)
+              : (vi ? `Trên ${mil(from)} đến ${mil(b.upTo)} triệu ₫` : `Over ${mil(from)} to ${mil(b.upTo)} million VND`);
+          return <tr><td>{i + 1}</td><td>{range}</td><td class="num">{pc(b.rate)}</td></tr>;
+        })}
+      </tbody></table></div>
+      <p class="mt-3 text-xs text-slate-500">{vi
+        ? 'Căn cứ: Điều 9, Điều 10 Luật Thuế TNCN 109/2025/QH15 (biểu thuế và giảm trừ gia cảnh, áp dụng cho tiền lương từ kỳ tính thuế 2026); Điều 46 NĐ 253/2026/NĐ-CP.'
+        : 'Basis: PIT Law 109/2025/QH15 Art. 9 and 10 (brackets and family deductions, applied to salaries from tax period 2026); Decree 253/2026/ND-CP Art. 46.'}</p>
+    </section>
+  )}
 </div>
 
 <script>
   import { calcSalary, minWagePeriod } from '../../lib/salary.js';
   import { fmtMoney, fmtPct, fmtNum, escapeHtml } from '../../lib/format.js';
   import { donut, flow, statCards } from '../../lib/viz.js';
-  import { bindToolForm, showResult } from '../../scripts/form-state.js';
+  import { bindToolForm, readForm, showResult } from '../../scripts/form-state.js';
+  import { serializeForm } from '../../scripts/live-form.js';
 
   const T = {
     vi: {
@@ -112,7 +183,9 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
       erBhxh: 'BHXH (17%)', erTnld: 'Quỹ TNLĐ-BNN (0,5%)', erBhyt: 'BHYT (3%)', erBhtn: 'BHTN (1%)', erTotal: 'Tổng chi phí NSDLĐ',
       breakdown: 'Diễn giải chi tiết', effective: 'Thuế suất thực tế', takeHome: 'Tỷ lệ thực nhận', over: 'Trên', upTo: 'Đến',
       insBase: 'Lương đóng bảo hiểm', yearly: 'Thu nhập Net cả năm (12 tháng)', bhtnCap: 'Lương đóng BHTN (trần 20 × lương tối thiểu vùng', region: 'Vùng',
-      structure: 'Cơ cấu lương Gross', howTitle: 'Cách tính Gross → Net', deductions: 'Giảm trừ gia cảnh', progressive: 'Biểu lũy tiến 5 bậc'
+      structure: 'Cơ cấu lương Gross', howTitle: 'Cách tính Gross → Net', deductions: 'Giảm trừ gia cảnh', progressive: 'Biểu lũy tiến 5 bậc',
+      liveNet: 'Thực nhận (Net)', liveGross: 'Lương Gross cần thỏa thuận', flat: 'Thuế suất cố định cá nhân không cư trú',
+      nonresTitle: 'Thuế TNCN của cá nhân không cư trú'
     },
     en: {
       gross: 'Gross salary', net: 'Net salary (take-home)', tax: 'Personal income tax', ins: 'Employee insurance',
@@ -123,18 +196,24 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
       erBhxh: 'Social insurance (17%)', erTnld: 'Occupational accident fund (0.5%)', erBhyt: 'Health insurance (3%)', erBhtn: 'Unemployment insurance (1%)', erTotal: 'Total employer cost',
       breakdown: 'Detailed breakdown', effective: 'Effective tax rate', takeHome: 'Take-home ratio', over: 'Over', upTo: 'Up to',
       insBase: 'Insurance salary', yearly: 'Annual net income (12 months)', bhtnCap: 'Unemployment-insurance salary (cap 20 × regional minimum wage', region: 'Region',
-      structure: 'Gross salary breakdown', howTitle: 'How Gross → Net works', deductions: 'Family deductions', progressive: '5-bracket progressive rate'
+      structure: 'Gross salary breakdown', howTitle: 'How Gross → Net works', deductions: 'Family deductions', progressive: '5-bracket progressive rate',
+      liveNet: 'Take-home (net)', liveGross: 'Gross salary to negotiate', flat: 'Flat rate for non-residents',
+      nonresTitle: 'PIT for a non-resident'
     }
   };
 
   document.querySelectorAll<HTMLElement>('[data-tool="salary"]').forEach((root) => {
     const lang = (root.dataset.lang === 'en' ? 'en' : 'vi') as 'vi' | 'en';
+    const vi = lang === 'vi';
     const L = T[lang];
     const m = (v: number) => fmtMoney(v, lang);
     const out = (k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
     const form = root.querySelector<HTMLFormElement>('[data-tool-form]')!;
     const dateSel = form.querySelector<HTMLSelectElement>('select[name="date"]')!;
     const regionSel = form.querySelector<HTMLSelectElement>('select[name="region"]')!;
+    const adv = form.querySelector<HTMLDetailsElement>('[data-adv]')!;
+    const live = (k: string) => form.querySelector<HTMLElement>(`[data-live-${k}]`)!;
+    const callout = (s: string, tone: 'amber' | 'sky') => `<div class="mt-3 rounded-lg border ${tone === 'amber' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900'} p-3 text-sm">${s}</div>`;
     // Default to the period in force on the visitor's clock; a shared URL (?date=) overrides it in bindToolForm.
     dateSel.value = minWagePeriod(new Date()).from;
     const relabel = () => {
@@ -144,9 +223,27 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
     relabel();
     dateSel.addEventListener('change', relabel);
 
-    bindToolForm(form, (d: any) => {
+    const render = (d: any) => {
       relabel();
       const r = calcSalary(d);
+      const isNet = d.mode === 'net';
+      live('label').textContent = isNet ? L.liveGross : L.liveNet;
+      live('main').textContent = m(isNet ? r.gross : r.net);
+      live('sub').textContent = `${L.tax}: ${m(r.pit)} · ${L.ins}: ${m(r.insurance)}`;
+
+      // Lương tối thiểu tháng: mức thấp nhất cho người hưởng lương tháng làm đủ thời giờ làm việc bình thường
+      // (khoản 1 Điều 4 NĐ 399/2026/NĐ-CP; mức theo kỳ lấy từ tax-vn.json).
+      const src = escapeHtml(r.minWagePeriod.source);
+      const notes = (r.belowMinWage ? callout(vi
+          ? `Mức ${m(r.gross)} thấp hơn lương tối thiểu vùng ${escapeHtml(String(d.region || 1))} là <b>${m(r.minWage)}</b>/tháng (${src}). Lương tối thiểu tháng áp dụng cho người hưởng lương tháng làm đủ thời giờ làm việc bình thường; mức thấp hơn chỉ đúng luật khi làm không trọn thời gian hoặc ở vùng có mức tối thiểu thấp hơn.`
+          : `${m(r.gross)} is below the region ${escapeHtml(String(d.region || 1))} minimum wage of <b>${m(r.minWage)}</b>/month (${src}). The monthly minimum applies to monthly-paid employees working full normal hours; a lower figure is lawful only for part-time work or in a lower-wage region.`, 'amber') : '')
+        + (r.nonResident ? callout(vi
+          ? 'Cá nhân không cư trú: thuế TNCN = 20% × tiền lương từ công việc tại Việt Nam, không giảm trừ gia cảnh, không trừ bảo hiểm (Điều 21 Luật Thuế TNCN 109/2025/QH15; Điều 64 NĐ 253/2026/NĐ-CP). Cá nhân cư trú là người có mặt tại Việt Nam từ 183 ngày trong năm dương lịch hoặc trong 12 tháng liên tục kể từ ngày đầu đến, hoặc có nơi ở thường xuyên tại Việt Nam (khoản 2 Điều 2 Luật).'
+          : 'Non-resident: PIT = 20% of salary earned for work in Vietnam, with no family deductions and no insurance deduction (PIT Law 109/2025/QH15 Art. 21; Decree 253/2026/ND-CP Art. 64). You are a tax resident if you are in Vietnam for 183 days or more in the calendar year or in 12 consecutive months from first arrival, or have a regular residence in Vietnam (Law Art. 2(2)).', 'sky') : '')
+        + (r.worker !== 'vn' && r.insured ? callout(vi
+          ? 'Người lao động nước ngoài không thuộc đối tượng tham gia bảo hiểm thất nghiệp (khoản 1 Điều 2, Điều 31 Luật Việc làm 74/2025/QH15) nên không trừ BHTN 1%. Công ty trả thêm cùng kỳ lương một khoản tương đương phần BHTN công ty phải đóng (khoản 3 Điều 168 BLLĐ 2019); nếu có, hãy cộng vào lương Gross. Nếu bảng lương của bạn không trừ BHXH, BHYT (ví dụ hợp đồng ngắn hạn hoặc di chuyển nội bộ doanh nghiệp), chọn "Không tham gia bảo hiểm bắt buộc".'
+          : 'Foreign employees are not covered by unemployment insurance (Employment Law 74/2025/QH15 Art. 2(1) and 31), so the 1% is not withheld. Instead the employer pays you, together with salary, an amount equal to its own unemployment-insurance contribution (Labour Code 2019 Art. 168(3)); add it to your gross if it applies. If your payslip shows no social or health insurance (for example a short contract or an intra-company transfer), tick "Not covered by compulsory insurance".', 'sky') : '');
+
       out('summary').innerHTML = statCards([
           { label: L.gross, value: m(r.gross), tone: 'brand' },
           { label: L.net, value: m(r.net), tone: 'green' },
@@ -157,8 +254,9 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
           <span>${L.effective}: <b>${fmtPct(r.effectiveTaxRate, lang, 2)}</b></span>
           <span>${L.takeHome}: <b>${fmtPct(r.takeHomeRate, lang, 1)}</b></span>
           <span>${L.yearly}: <b>${m(r.net * 12)}</b></span>
-        </div>`;
+        </div>` + notes;
       const deduct = r.personalDeduction + r.dependentDeduction;
+      const taxStep = r.nonResident ? `${L.flat}: ${fmtPct(r.flatRate, lang, 0)} × ${m(r.assessable)} = ${m(r.pit)}` : `${L.progressive}: ${m(r.pit)}`;
       out('viz').innerHTML = `<div class="min-w-0">${donut([
           { label: L.net, value: r.net, color: 'var(--viz-2)' },
           { label: L.bhxh, value: r.bhxh, color: 'var(--viz-1)' },
@@ -169,8 +267,8 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
         <div class="min-w-0">${flow([
           { title: L.gross, text: m(r.gross) },
           { title: '− ' + L.ins, text: `${m(r.gross)} − ${m(r.insurance)} = ${m(r.gross - r.insurance)}` },
-          { title: '− ' + L.deductions, text: `${m(Math.max(0, r.taxableIncome - r.insurance))} − ${m(deduct)} → ${L.assessable}: ${m(r.assessable)}` },
-          { title: '− ' + L.tax, text: `${L.progressive}: ${m(r.pit)}` },
+          ...(r.nonResident ? [] : [{ title: '− ' + L.deductions, text: `${m(Math.max(0, r.taxableIncome - r.insurance))} − ${m(deduct)} → ${L.assessable}: ${m(r.assessable)}` }]),
+          { title: '− ' + L.tax, text: taxStep },
           { title: '= ' + L.net, text: m(r.net) }
         ], { title: L.howTitle })}</div>`;
 
@@ -181,20 +279,24 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
         ['– ' + L.bhyt, -r.bhyt],
         ['– ' + L.bhtn, -r.bhtn],
         [L.taxable, r.taxableIncome],
-        ['– ' + L.personal, -r.personalDeduction],
-        ['– ' + L.dependent + ` (${r.dependents})`, -r.dependentDeduction],
+        ...(r.nonResident ? [] : [
+          ['– ' + L.personal, -r.personalDeduction] as [string, number],
+          ['– ' + L.dependent + ` (${Number(r.dependents) || 0})`, -r.dependentDeduction] as [string, number]
+        ]),
         [L.assessable, r.assessable, 'font-semibold'],
         ['– ' + L.tax, -r.pit],
         [L.net, r.net, 'font-bold text-emerald-700']
       ];
       // Show the BHTN cap only when it binds (Luật Việc làm 74/2025/QH15, khoản 2 Điều 34).
-      if (r.bhtnBase < r.insBase) rows.splice(5, 0, [`${L.bhtnCap} ${m(r.minWage)}, ${escapeHtml(r.minWagePeriod.source)})`, r.bhtnBase]);
+      if (r.worker === 'vn' && r.bhtnBase < r.insBase) rows.splice(5, 0, [`${L.bhtnCap} ${m(r.minWage)}, ${src})`, r.bhtnBase]);
       out('breakdown').innerHTML = `<h3 class="mb-2 font-semibold">${L.breakdown}</h3>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>${L.item}</th><th class="num">${L.amount}</th></tr></thead><tbody>
         ${rows.map(([k, v, c]) => `<tr class="${c || ''}"><td>${k}</td><td class="num">${m(v)}</td></tr>`).join('')}
         </tbody></table></div>`;
 
-      out('brackets').innerHTML = `<h3 class="mb-2 font-semibold">${L.bracketTitle}</h3>
+      out('brackets').innerHTML = r.nonResident
+        ? `<h3 class="mb-2 font-semibold">${L.nonresTitle}</h3><p class="text-sm text-slate-700">${fmtPct(r.flatRate, lang, 0)} × ${m(r.assessable)} = <b>${m(r.pit)}</b></p>`
+        : `<h3 class="mb-2 font-semibold">${L.bracketTitle}</h3>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>${L.bracket}</th><th>${L.range}</th><th class="num">${L.rate}</th><th class="num">${L.taxAmt}</th></tr></thead><tbody>
         ${r.brackets.map((b: any, i: number) => `<tr class="${b.taxable > 0 ? '' : 'text-slate-400'}"><td>${i + 1}</td>
           <td>${b.to == null ? `${L.over} ${m(b.from)}` : `${m(b.from)} – ${m(b.to)}`}</td>
@@ -211,7 +313,25 @@ const pendingList = pending.map((i: any) => (vi ? `${i.code}, ngày ${i.date}` :
           <tr class="font-bold"><td>${L.erTotal}</td><td class="num">${m(r.employerCost)}</td></tr>
         </tbody></table></div>`;
       showResult(root);
-    });
+    };
+
+    // Submit (button or Enter) writes the URL and scrolls to the result; it also runs once on load.
+    bindToolForm(form, render);
+    // Advanced options restored from a shared link must be visible.
+    const d0: any = readForm(form);
+    if (d0.insuranceSalary || d0.nonTaxable || d0.noInsurance || (vi && d0.worker && d0.worker !== 'vn')) adv.open = true;
+    // Live result while typing: recalculate and keep the link shareable, without scrolling the page.
+    let timer: ReturnType<typeof setTimeout>;
+    const onEdit = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        render(readForm(form));
+        const qs = serializeForm(form).toString();
+        try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch { /* ignore */ }
+      }, 150);
+    };
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
+    form.querySelector('[data-live-more]')?.addEventListener('click', () => root.querySelector('[data-monetized]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   });
 </script>
-

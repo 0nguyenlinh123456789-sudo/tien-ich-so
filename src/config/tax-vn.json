@@ -27,6 +27,17 @@
       }
     }
   ],
+  "otherDeductions": {
+    "_basis": "Kỳ tính thuế 2026 (điểm a khoản 1 Điều 69 NĐ 253/2026/NĐ-CP, hiệu lực 01/7/2026; khoản 2 Điều 29 Luật Thuế TNCN 109/2025/QH15). medicalYearCap, educationYearCap: điểm a, b khoản 2 Điều 49 NĐ 253/2026/NĐ-CP (khoản 2 Điều 11 Luật 109/2025/QH15). pensionLifeMonthCap: điểm a khoản 2 Điều 46 NĐ 253/2026/NĐ-CP – tổng bảo hiểm hưu trí bổ sung, hưu trí tự nguyện, bảo hiểm nhân thọ, gồm cả phần người sử dụng lao động đóng. Đóng góp từ thiện, nhân đạo, khuyến học (khoản 1 Điều 49): nghị định không đặt mức trần. smallTaxExempt: điểm a khoản 2 Điều 32 NĐ 252/2026/NĐ-CP (hiệu lực 01/7/2026). Bản gốc: Công báo số 401, 402 ngày 16/7/2026 (congbao.chinhphu.vn).",
+    "medicalYearCap": 23000000,
+    "educationYearCap": 24000000,
+    "pensionLifeMonthCap": 3000000,
+    "smallTaxExempt": 50000
+  },
+  "nonResident": {
+    "_basis": "Điều 21 Luật Thuế TNCN 109/2025/QH15 (hiệu lực 01/7/2026); khoản 1 Điều 64 NĐ 253/2026/NĐ-CP: tiền lương, tiền công của cá nhân không cư trú × 20%, không giảm trừ gia cảnh (Điều 10 Luật chỉ áp dụng cho cá nhân cư trú).",
+    "salaryRate": 0.2
+  },
   "insuranceCapMultiplier": 20,
   "employee": {
     "bhxh": 0.08,

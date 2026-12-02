@@ -92,10 +92,22 @@ export function progressiveTax(assessable, brackets = TAX.taxBrackets) {
  * @param {Date|string} [p.date]       Salary month (Date or 'YYYY-MM[-DD]'); default today. Picks the
  *                                     regional minimum wage for the BHTN cap: 20 x the wage "tại thời điểm
  *                                     đóng" (Luật Việc làm 74/2025/QH15, khoản 2 Điều 34).
+ * @param {'vn'|'foreign'|'nonres'} [p.worker]
+ *   'vn' (default): Vietnamese employee.
+ *   'foreign': foreign employee who is a tax resident. No unemployment insurance: Luật Việc làm 74/2025/QH15
+ *     (in force 01/01/2026) defines "người lao động" as a Vietnamese citizen (khoản 1 Điều 2) and Điều 31 lists
+ *     only "người lao động" as BHTN participants. BHXH/BHYT stay unless `noInsurance` is set.
+ *   'nonres': non-resident (not meeting khoản 2 Điều 2 Luật Thuế TNCN 109/2025/QH15: 183 days or a regular
+ *     residence). PIT = 20% of taxable salary earned in Vietnam, no family deductions and no insurance deduction
+ *     (Điều 21 Luật 109/2025/QH15, in force 01/07/2026; khoản 1, 2 Điều 64 NĐ 253/2026/NĐ-CP). Rate in
+ *     tax-vn.json → nonResident.salaryRate. No BHTN either (foreign employee).
+ * @param {boolean} [p.noInsurance]    Employee outside compulsory BHXH/BHYT/BHTN (nothing withheld).
  */
-export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1, nonTaxable = 0, date }) {
+export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1, nonTaxable = 0, date, worker = 'vn', noInsurance = false }) {
   gross = Math.max(0, Number(gross) || 0);
-  const insBase = insuranceSalary && Number(insuranceSalary) > 0 ? Number(insuranceSalary) : gross;
+  const who = worker === 'foreign' || worker === 'nonres' ? worker : 'vn';
+  const insured = !(noInsurance === true || noInsurance === 'on' || noInsurance === '1');
+  const insBase = !insured ? 0 : insuranceSalary && Number(insuranceSalary) > 0 ? Number(insuranceSalary) : gross;
   const capSocial = TAX.baseSalary * TAX.insuranceCapMultiplier;
   const mw = minWagePeriod(date);
   const minWage = mw.values[String(region)] || mw.values['1'];
@@ -103,7 +115,7 @@ export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1,
 
   const bhxhBase = Math.min(insBase, capSocial);
   const bhytBase = Math.min(insBase, capSocial);
-  const bhtnBase = Math.min(insBase, capUnemployment);
+  const bhtnBase = who === 'vn' ? Math.min(insBase, capUnemployment) : 0;
 
   const bhxh = Math.round(bhxhBase * TAX.employee.bhxh);
   const bhyt = Math.round(bhytBase * TAX.employee.bhyt);
@@ -117,15 +129,24 @@ export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1,
   const employerInsurance = erBhxh + erTnld + erBhyt + erBhtn;
 
   const taxableIncome = Math.max(0, gross - Math.max(0, Number(nonTaxable) || 0));
-  const personalDeduction = TAX.personalDeduction;
-  const dependentDeduction = TAX.dependentDeduction * Math.max(0, Number(dependents) || 0);
-  const assessable = Math.max(0, taxableIncome - insurance - personalDeduction - dependentDeduction);
-  const { total, detail } = progressiveTax(assessable);
+  const nonResident = who === 'nonres';
+  const personalDeduction = nonResident ? 0 : TAX.personalDeduction;
+  const dependentDeduction = nonResident ? 0 : TAX.dependentDeduction * Math.max(0, Number(dependents) || 0);
+  const assessable = nonResident ? taxableIncome : Math.max(0, taxableIncome - insurance - personalDeduction - dependentDeduction);
+  const flatRate = nonResident ? TAX.nonResident.salaryRate : 0;
+  const { total, detail } = nonResident ? { total: assessable * flatRate, detail: [] } : progressiveTax(assessable);
   const pit = Math.round(total);
   const net = gross - insurance - pit;
 
   return {
     gross,
+    worker: who,
+    nonResident,
+    flatRate,
+    insured,
+    // Monthly minimum wage applies to monthly-paid employees working full normal hours
+    // (khoản 1 Điều 4 NĐ 399/2026/NĐ-CP); a lower figure is only lawful for part-time work.
+    belowMinWage: gross > 0 && gross < minWage,
     insBase,
     bhxhBase,
     bhtnBase,

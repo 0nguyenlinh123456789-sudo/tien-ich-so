@@ -16,6 +16,30 @@ export function roundServiceYears(months) {
 // Thời gian tính = thực tế − đã đóng BHTN − đã được chi trả trợ cấp (không âm).
 export const countedMonths = (total, insured = 0, paid = 0) => Math.max(0, safe(total) - safe(insured) - safe(paid));
 
+// Lý do chấm dứt hợp đồng → khoản tiền được xét (BLLĐ 45/2019/QH14, hiệu lực 01/01/2021; Luật Việc làm 74/2025/QH15,
+// hiệu lực 01/01/2026):
+// - 'end'         hết hạn HĐ, xong việc, hai bên thỏa thuận, một bên đơn phương chấm dứt đúng luật (khoản 1, 2, 3, 9, 10
+//                 Điều 34) → trợ cấp thôi việc (khoản 1 Điều 46).
+// - 'restructure' bị cho thôi việc do thay đổi cơ cấu, công nghệ, lý do kinh tế, chia tách, sáp nhập (khoản 11 Điều 34,
+//                 Điều 42, 43) → trợ cấp mất việc làm (khoản 1 Điều 47).
+// - 'unlawful'    người lao động đơn phương chấm dứt trái pháp luật: không được trợ cấp thôi việc (khoản 1 Điều 40);
+//                 tự ý bỏ việc từ 05 ngày làm việc liên tục cũng bị loại (điểm e khoản 1 Điều 36, khoản 1 Điều 46).
+//                 Không được trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm).
+// - 'dismissed'   bị xử lý kỷ luật sa thải (khoản 8 Điều 34) – không nằm trong các khoản được trợ cấp thôi việc của
+//                 khoản 1 Điều 46. Điểm a khoản 1 Điều 38 Luật Việc làm không loại trường hợp này khỏi trợ cấp thất nghiệp.
+// - 'pension'     đủ điều kiện hưởng lương hưu: không có trợ cấp thôi việc (khoản 1 Điều 46), không có trợ cấp thất
+//                 nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm).
+export const TERMINATION_REASONS = ['end', 'restructure', 'unlawful', 'dismissed', 'pension'];
+export function terminationOutcome(reason) {
+  switch (reason) {
+    case 'restructure': return { reason, pay: 'loss', unemployment: true };
+    case 'unlawful': return { reason, pay: 'none', unemployment: false };
+    case 'dismissed': return { reason, pay: 'none', unemployment: true };
+    case 'pension': return { reason, pay: 'none', unemployment: false };
+    default: return { reason: 'end', pay: 'sev', unemployment: true };
+  }
+}
+
 // Điều kiện chung Đ46, Đ47 BLLĐ 2019: đã làm việc thường xuyên từ đủ 12 tháng trở lên.
 export const MIN_SERVICE_MONTHS = 12;
 
