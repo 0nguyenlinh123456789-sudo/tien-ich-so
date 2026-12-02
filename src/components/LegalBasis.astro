@@ -1,0 +1,35 @@
+---
+// Small "Căn cứ số liệu · đối chiếu lần cuối dd/mm/yyyy" block (audit home-7). Renders nothing for tools
+// that have no recorded basis and check date: data comes from src/lib/legal-basis.js, never from guesses.
+import { legalBasisFor } from '../lib/legal-basis.js';
+import { getTool } from '../data/tools.js';
+
+interface Props { toolId: string; lang?: 'vi' | 'en'; compact?: boolean; class?: string; }
+const { toolId, lang = 'vi', compact = false, class: cls = '' } = Astro.props;
+const vi = lang === 'vi';
+const basis = legalBasisFor(toolId, lang, (getTool(toolId) as any)?.legal || null);
+const docs = basis ? [...new Set(basis.items.map((i) => i.doc))] : [];
+---
+{basis && compact && (
+  <p class={`text-[11px] leading-snug text-slate-500 ${cls}`} data-legal-basis>
+    {vi ? 'Căn cứ: ' : 'Basis: '}{docs.slice(0, 3).join('; ')}{docs.length > 3 ? '…' : ''} · {vi ? 'đối chiếu lần cuối' : 'last checked'} {basis.verifiedAt}
+  </p>
+)}
+{basis && !compact && (
+  <aside class={`max-w-3xl rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600 print:hidden ${cls}`} data-legal-basis>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+      <span class="font-semibold text-slate-800">📌 {vi ? 'Căn cứ số liệu' : 'Where the figures come from'}</span>
+      <span>{vi ? 'Đối chiếu lần cuối:' : 'Last checked:'} <b class="text-slate-800">{basis.verifiedAt}</b></span>
+    </div>
+    <ul class="mt-1.5 grid grid-cols-1 gap-1">
+      {basis.items.map((i) => (
+        <li class="min-w-0 break-words">{i.label}{i.value && <>: {i.value}</>} <span class="text-slate-400">·</span> <b class="font-semibold text-slate-800">{i.doc}</b></li>
+      ))}
+    </ul>
+    <p class="mt-1.5">
+      {vi
+        ? <><a href="/van-ban-moi" class="font-semibold text-brand-700 underline">Văn bản mới ảnh hưởng tới công cụ</a> · <a href="/lien-he" class="font-semibold text-brand-700 underline">Báo số liệu sai</a></>
+        : <><a href="/en/contact" class="font-semibold text-brand-700 underline">Report a wrong figure</a></>}
+    </p>
+  </aside>
+)}

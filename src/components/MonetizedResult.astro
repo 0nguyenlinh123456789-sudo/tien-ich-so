@@ -8,6 +8,8 @@
 import AffiliateCards from './AffiliateCards.astro';
 import AdSlot from './AdSlot.astro';
 import ShareBox from './ShareBox.astro';
+import LegalBasis from './LegalBasis.astro';
+import { getAllRecords } from '../lib/routes.js';
 import { MONETIZATION, hasSmartLink, donateInfo, donateUrl } from '../lib/monetize.js';
 import { TOOLS } from '../data/tools.js';
 import { t } from '../i18n/ui.js';
@@ -29,6 +31,10 @@ const hasDonate = Boolean(donateInfo() || donateUrl());
 // Only FxTool passes `tool`; the others are recognised from the page path (same rule as AffiliateCards).
 const path = Astro.url?.pathname || '';
 const toolId = tool || TOOLS.find((tl: any) => path.includes(`/${tl.slug?.vi}`) || path.includes(`/${tl.slug?.en}`))?.id || '';
+// "Căn cứ số liệu" sits right under the result (audit home-7). On a record page the path is the record's
+// slug, so the tool is looked up from the published record.
+const pageSlug = path.replace(/\.html$/, '').replace(/\/+$/, '').split('/').pop() || '';
+const basisTool = toolId || getAllRecords().find((r: any) => r.slug === pageSlug && r.lang === lang)?.tool || '';
 // The packages are listed (with their QR codes) on /ung-ho only when the bank account is configured.
 const vipTiers = donateInfo() && (toolId === 'portfolio' || toolId === 'documents') ? [
   {
@@ -50,6 +56,7 @@ const vipTiers = donateInfo() && (toolId === 'portfolio' || toolId === 'document
     <slot name="bottom" />
   </div>
 </section>
+{basisTool && <LegalBasis toolId={basisTool} lang={lang} class="mt-4" />}
 
 <div class="mt-6 space-y-5 print:hidden">
   <AffiliateCards context={context} lang={lang} tool={tool} limit={2} />

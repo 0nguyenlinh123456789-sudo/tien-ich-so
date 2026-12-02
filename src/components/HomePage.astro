@@ -3,8 +3,10 @@ import Layout from '../layouts/Layout.astro';
 import AffiliateCards from './AffiliateCards.astro';
 import ToolSearch from './ToolSearch.astro';
 import DonateBox from './DonateBox.astro';
-import { TOOLS, primaryToolsIn, secondaryToolsIn, marketBadge, toolUrl, recordUrl, getTool, VN_ONLY_TOOL_IDS } from '../data/tools.js';
+import LegalBasis from './LegalBasis.astro';
+import { TOOLS, marketBadge, toolUrl, recordUrl, getTool, toolPriority, VN_ONLY_TOOL_IDS } from '../data/tools.js';
 import { getAllRecords } from '../lib/routes.js';
+import { pickDiverse } from '../lib/record-index.js';
 import site from '../config/site.json';
 
 interface Props { lang: 'vi' | 'en'; }
@@ -12,16 +14,19 @@ const { lang } = Astro.props;
 const vi = lang === 'vi';
 
 const allLangRecords = getAllRecords().filter((r) => r.lang === lang);
-const latest = (vi
-  ? allLangRecords
-  : allLangRecords.filter((r) => !VN_ONLY_TOOL_IDS.has(r.tool))
-).slice(-6).reverse();
+// "Tra cứu nhanh" (audit home-11): one pre-computed page per tool, most wanted tools first, never four
+// near-identical loan links. Expired and noindexed records are left out by pickDiverse.
+const latest = pickDiverse(
+  vi ? allLangRecords.filter((r) => r.tool !== 'address') : allLangRecords.filter((r) => !VN_ONLY_TOOL_IDS.has(r.tool)),
+  { limit: 8, perFamily: 1, perTool: 1, toolOrder: toolPriority(lang) }
+);
 
+// Audit home-6: the Vietnamese title and description lead with what the H1 promises (địa chỉ mới, lương, lịch âm).
 const title = vi
-  ? `Tạo Portfolio, CV 108 mẫu, Tính lương Gross Net, Lịch âm – ${site.siteName}`
+  ? `Tra phường xã mới, tính lương Gross Net, lịch âm – ${site.siteName}`
   : `Portfolio Builder, 108-Style CV, FIRE & Everyday Calculators – ${site.siteNameEn}`;
 const description = vi
-  ? 'Hệ sinh thái tiện ích 1 chạm: Tạo Portfolio 108 mẫu tự dàn trang, CV & Hợp đồng 108 mẫu, Ảnh thẻ 3×4 đổi nền, Lương Gross Net 2026, Thuế TNCN, BHXH, Lịch âm.'
+  ? 'Công cụ miễn phí cho việc hằng ngày: tra phường, xã mới sau sáp nhập, tính lương Gross Net 2026, thuế TNCN, BHXH, lịch âm, tiền điện, tạo CV và mẫu đơn.'
   : '1-click visual studios & calculators: 108-template Portfolio Builder, 108-layout Resume/CV & Contracts, ID photo & KB resize, US Mortgage, FIRE, BMI & GPA.';
 const jsonLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: vi ? site.siteName : site.siteNameEn, url: site.siteUrl };
 
@@ -30,15 +35,29 @@ const fireUrl = toolUrl(getTool('fire'), lang);
 const portfolioUrl = toolUrl(getTool('portfolio'), lang);
 const cvUrl = toolUrl(getTool('documents'), lang);
 const photoUrl = toolUrl(getTool('compress'), lang);
+// Hero cards. Vietnamese edition: the three lookups people come for; Portfolio/CV/ảnh thẻ follow as plain links.
+const heroCards = vi
+  ? [
+      { id: 'address', cat: 'life', icon: '🗺️', badge: '34 tỉnh mới', name: 'Phường, xã mới', sub: 'Tên cũ nay là gì?', tone: 'border-emerald-400/40 from-emerald-500/25 to-teal-500/10 hover:border-emerald-300', pill: 'bg-emerald-400/25 text-emerald-200' },
+      { id: 'salary', cat: 'career', icon: '💵', badge: 'Gross ⇄ Net', name: 'Tính lương 2026', sub: 'Thuế TNCN, bảo hiểm', tone: 'border-sky-400/40 from-sky-500/25 to-indigo-500/10 hover:border-sky-300', pill: 'bg-sky-400/25 text-sky-200' },
+      { id: 'lunar', cat: 'life', icon: '🌙', badge: 'Hôm nay', name: 'Lịch âm', sub: 'Ngày âm, giờ tốt', tone: 'border-amber-400/40 from-amber-500/25 to-rose-500/10 hover:border-amber-300', pill: 'bg-amber-400/25 text-amber-200' }
+    ]
+  : [
+      { id: 'portfolio', cat: 'studio', icon: '🎨', badge: '108 Styles', name: 'Portfolio Studio', sub: 'Auto-layout & Booking', tone: 'border-amber-400/40 from-amber-500/25 to-rose-500/10 hover:border-amber-300', pill: 'bg-amber-400/25 text-amber-200' },
+      { id: 'documents', cat: 'studio', icon: '📄', badge: '108 Layouts', name: 'Resume & Contracts', sub: 'ATS PDF & Word', tone: 'border-sky-400/40 from-sky-500/25 to-indigo-500/10 hover:border-sky-300', pill: 'bg-sky-400/25 text-sky-200' },
+      { id: 'compress', cat: 'studio', icon: '🪪', badge: 'Exact KB', name: 'ID Photo & KB', sub: 'White/Blue Backdrop', tone: 'border-emerald-400/40 from-emerald-500/25 to-teal-500/10 hover:border-emerald-300', pill: 'bg-emerald-400/25 text-emerald-200' }
+    ];
 
 // Curated visual personas so lazy readers see only what matches their taste (9 cards default instead of 50+)
 const PERSONAS_VI = [
-  { id: 'top', icon: '🔥', label: 'Nổi bật nhất', tools: ['portfolio', 'documents', 'compress', 'salary', 'loan', 'lunar', 'qr', 'pitannual', 'tarot'] },
-  { id: 'studio', icon: '🎨', label: 'Hồ sơ, CV & Sáng tạo', tools: ['portfolio', 'documents', 'compress', 'qr', 'forms', 'moneywords', 'textcount'] },
-  { id: 'career', icon: '💵', label: 'Lương, Thuế & BHXH', tools: ['salary', 'pitannual', 'lumpsum', 'pension', 'maternity', 'severance', 'hkd', 'vat'] },
+  { id: 'top', icon: '🔥', label: 'Hay dùng nhất', tools: ['address', 'salary', 'lunar', 'electric', 'pitannual', 'lumpsum', 'loan', 'documents', 'compress'] },
+  { id: 'career', icon: '💵', label: 'Lương, Thuế & BHXH', tools: ['salary', 'pitannual', 'overtime', 'severance', 'lumpsum', 'pension', 'retireage', 'maternity', 'hkd', 'vat'] },
+  { id: 'life', icon: '🌙', label: 'Lịch âm, Nhà cửa & Đời sống', tools: ['address', 'lunar', 'goodday', 'holidays', 'countdown', 'electric', 'water', 'numerology', 'tarot'] },
   { id: 'wealth', icon: '🏦', label: 'Vay, Tiết kiệm & Đầu tư', tools: ['loan', 'savings', 'fire', 'fx', 'truocba', 'mortgage'] },
-  { id: 'life', icon: '🌙', label: 'Lịch âm, Tarot & Đời sống', tools: ['lunar', 'goodday', 'numerology', 'tarot', 'electric', 'water', 'bmi', 'address', 'countdown'] },
-  { id: 'intl', icon: '🌍', label: 'Quốc tế (US / Global)', tools: ['gpa', 'ielts', 'mortgage', 'tip', 'convert', 'fx', 'datediff', 'age', 'pregnancy', 'percent'] }
+  // Audit study-discover: students and parents get their own group (was filed under "Quốc tế").
+  { id: 'study', icon: '🎓', label: 'Học tập & Thi cử', tools: ['diemtb', 'gpa', 'ielts', 'percent', 'textcount'] },
+  { id: 'studio', icon: '🎨', label: 'Hồ sơ, CV & Văn phòng', tools: ['documents', 'forms', 'compress', 'qr', 'moneywords', 'portfolio', 'textcount'] },
+  { id: 'more', icon: '🧮', label: 'Sức khỏe & Tính nhanh', tools: ['bmi', 'pregnancy', 'age', 'datediff', 'percent', 'convert', 'area', 'tip'] }
 ];
 
 const PERSONAS_EN = [
@@ -69,7 +88,16 @@ const quickTagVi: Record<string, string> = {
   tarot: '78 lá · 1 chạm',
   numerology: 'Pitago ngày sinh',
   electric: '5 bậc EVN',
-  bmi: 'Chuẩn châu Á'
+  bmi: 'Chuẩn châu Á',
+  address: '34 tỉnh, thành mới',
+  overtime: 'Ngày thường · Lễ · Đêm',
+  severance: 'Thôi việc · Thất nghiệp',
+  holidays: 'Tết · 30/4 · 2/9',
+  hkd: 'Theo doanh thu',
+  truocba: 'Ô tô · Xe máy',
+  diemtb: 'Học kỳ · Cả năm',
+  gpa: 'Hệ 4 · Xếp loại',
+  ielts: 'Overall 4 kỹ năng'
 };
 const quickTagEn: Record<string, string> = {
   portfolio: '108 Styles · Auto Grid',
@@ -87,10 +115,13 @@ const quickTagEn: Record<string, string> = {
 };
 
 // Build deduplicated list of tools with persona memberships
-const allToolsList = TOOLS.map((tl) => {
+const order = toolPriority(lang);
+const rankOf = (id: string) => { const i = order.indexOf(id); return i < 0 ? 999 : i; };
+const allToolsList = [...TOOLS].sort((a, b) => rankOf(a.id) - rankOf(b.id)).map((tl) => {
   const cats = personas.filter((p) => p.tools.includes(tl.id)).map((p) => p.id);
-  if (!cats.length) cats.push(vi ? 'life' : 'life');
-  const tag = (vi ? quickTagVi[tl.id] : quickTagEn[tl.id]) || marketBadge(tl, lang).label;
+  if (!cats.length) cats.push(vi ? 'more' : 'life');
+  // Vietnamese cards without a quick tag show no chip (the "Đa thị trường" market badge said nothing useful there).
+  const tag = vi ? quickTagVi[tl.id] || '' : quickTagEn[tl.id] || marketBadge(tl, lang).label;
   return {
     ...tl,
     href: toolUrl(tl, lang),
@@ -102,7 +133,7 @@ const allToolsList = TOOLS.map((tl) => {
 ---
 <Layout title={title} description={description} lang={lang} alternate={vi ? '/en' : '/'} jsonLd={jsonLd}>
   <!-- COMPACT VISUAL HERO: Zero walls of text, instant action -->
-  <section class="relative overflow-hidden rounded-[2rem] bg-slate-950 px-6 py-8 text-white md:px-10 md:py-11">
+  <section class="relative overflow-hidden rounded-[2rem] bg-slate-950 px-4 py-6 text-white sm:px-6 sm:py-8 md:px-10 md:py-11">
     <div class="pointer-events-none absolute -top-32 -right-24 h-96 w-96 rounded-full bg-brand-500/35 blur-3xl"></div>
     <div class="pointer-events-none absolute -bottom-40 -left-20 h-96 w-96 rounded-full bg-violet-600/25 blur-3xl"></div>
 
@@ -110,49 +141,41 @@ const allToolsList = TOOLS.map((tl) => {
       <div>
         <div class="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-white/85">
           <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-          <span>{vi ? '⚡ Chọn 1 chạm · Không đăng ký · Tải file ngay' : '⚡ 1-Click Studio · No Sign-up · Instant Export'}</span>
+          <span>{vi ? 'Miễn phí · Không cần đăng ký' : '⚡ 1-Click Studio · No Sign-up · Instant Export'}</span>
         </div>
 
         <h1 class="mt-4 text-3xl leading-[1.12] font-black tracking-tight text-white md:text-5xl">
           {vi
-            ? <>Tra cứu & tính nhanh <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">miễn phí</span>: phường xã mới, lương, thuế, CV.</>
+            ? <>Tra cứu & tính nhanh <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">miễn phí</span>: phường xã mới, lương, thuế, lịch âm.</>
             : <>108 Bespoke <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">Portfolios, CVs</span> & Smart Calculators.</>}
         </h1>
 
-        <!-- 3 Visual Flagship Cards (Icon + Bold Name + 3-word badge) -->
-        <div class="mt-6 grid gap-3 sm:grid-cols-3">
-          <a href={portfolioUrl} data-track-tool="portfolio" data-track-cat="studio" class="group relative overflow-hidden rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/25 to-rose-500/10 p-4 transition hover:-translate-y-1 hover:border-amber-300 hover:shadow-xl hover:shadow-amber-500/20">
-            <div class="flex items-center justify-between">
-              <span class="text-2xl">🎨</span>
-              <span class="rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">108 {vi ? 'Mẫu' : 'Styles'}</span>
-            </div>
-            <div class="mt-2.5 text-base font-extrabold text-white group-hover:text-amber-200">{vi ? 'Tạo Portfolio' : 'Portfolio Studio'}</div>
-            <div class="mt-0.5 text-xs font-medium text-white/70">{vi ? 'Tải ảnh tự dàn trang' : 'Auto-layout & Booking'}</div>
-          </a>
-
-          <a href={cvUrl} data-track-tool="documents" data-track-cat="studio" class="group relative overflow-hidden rounded-2xl border border-sky-400/40 bg-gradient-to-br from-sky-500/25 to-indigo-500/10 p-4 transition hover:-translate-y-1 hover:border-sky-300 hover:shadow-xl hover:shadow-sky-500/20">
-            <div class="flex items-center justify-between">
-              <span class="text-2xl">📄</span>
-              <span class="rounded-full bg-sky-400/25 px-2 py-0.5 text-[10px] font-extrabold text-sky-200">108 {vi ? 'Mẫu' : 'Layouts'}</span>
-            </div>
-            <div class="mt-2.5 text-base font-extrabold text-white group-hover:text-sky-200">{vi ? 'CV & Hợp Đồng' : 'Resume & Contracts'}</div>
-            <div class="mt-0.5 text-xs font-medium text-white/70">{vi ? 'Chuẩn ATS · Xuất PDF' : 'ATS PDF & Word'}</div>
-          </a>
-
-          <a href={photoUrl} data-track-tool="compress" data-track-cat="studio" class="group relative overflow-hidden rounded-2xl border border-emerald-400/40 bg-gradient-to-br from-emerald-500/25 to-teal-500/10 p-4 transition hover:-translate-y-1 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-500/20">
-            <div class="flex items-center justify-between">
-              <span class="text-2xl">🪪</span>
-              <span class="rounded-full bg-emerald-400/25 px-2 py-0.5 text-[10px] font-extrabold text-emerald-200">{vi ? 'Ép đúng KB' : 'Exact KB'}</span>
-            </div>
-            <div class="mt-2.5 text-base font-extrabold text-white group-hover:text-emerald-200">{vi ? 'Ảnh Thẻ 3×4, 4×6' : 'ID Photo & KB'}</div>
-            <div class="mt-0.5 text-xs font-medium text-white/70">{vi ? 'Đổi nền Trắng/Xanh' : 'White/Blue Backdrop'}</div>
-          </a>
-        </div>
-
-        <!-- Minimal 1-line Search Bar inside Hero -->
+        <!-- Search first: most visitors arrive with one task in mind (audit home-5, home-6). -->
         <div class="mt-5">
           <ToolSearch lang={lang} id="home-tool-search" />
         </div>
+
+        <!-- 3 flagship cards: compact 3-across on phones so the calculator stays near the first screen. -->
+        <div class="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+          {heroCards.map((c) => (
+            <a href={toolUrl(c.id, lang)} data-track-tool={c.id} data-track-cat={c.cat} class={`group relative min-w-0 overflow-hidden rounded-2xl border bg-gradient-to-br p-2.5 transition hover:-translate-y-1 hover:shadow-xl sm:p-4 ${c.tone}`}>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xl sm:text-2xl" aria-hidden="true">{c.icon}</span>
+                <span class={`hidden rounded-full px-2 py-0.5 text-[10px] font-extrabold sm:inline-block ${c.pill}`}>{c.badge}</span>
+              </div>
+              <div class="mt-1.5 text-[13px] leading-tight font-extrabold text-white sm:mt-2.5 sm:text-base">{c.name}</div>
+              <div class="mt-0.5 hidden text-xs font-medium text-white/70 sm:block">{c.sub}</div>
+            </a>
+          ))}
+        </div>
+        {vi && (
+          <p class="mt-2 flex flex-wrap items-center gap-x-4 text-xs text-white/70">
+            <span class="hidden sm:inline">Hồ sơ xin việc:</span>
+            <a href={cvUrl} data-track-tool="documents" data-track-cat="studio" class="inline-flex min-h-10 items-center font-semibold text-white underline decoration-white/40">📄 Tạo CV</a>
+            <a href={photoUrl} data-track-tool="compress" data-track-cat="studio" class="inline-flex min-h-10 items-center font-semibold text-white underline decoration-white/40">🪪 Ảnh thẻ</a>
+            <a href={portfolioUrl} data-track-tool="portfolio" data-track-cat="studio" class="inline-flex min-h-10 items-center font-semibold text-white underline decoration-white/40">🎨 Portfolio</a>
+          </p>
+        )}
       </div>
 
       <!-- Right Column: Instant Live Calculator -->
@@ -161,7 +184,6 @@ const allToolsList = TOOLS.map((tl) => {
           <input type="hidden" name="mode" value="gross" />
           <div class="flex items-center justify-between">
             <h2 class="text-base font-extrabold text-slate-900">💵 Lương Gross → Net 2026</h2>
-            <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">🇻🇳 Chuẩn mới</span>
           </div>
           {/* Phones: amount on its own full-width row so "120.000.000" fits; stepper sits beside its label. */}
           <div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-[1fr_auto]">
@@ -198,6 +220,8 @@ const allToolsList = TOOLS.map((tl) => {
             </div>
           </div>
           <button class="btn-primary mt-3.5 w-full py-2.5 text-sm">Xem chi tiết bảng lương →</button>
+          {/* Audit home-7: the widget says what its figures are based on and when they were last checked. */}
+          <LegalBasis toolId="salary" lang="vi" compact class="mt-2" />
         </form>
       ) : (
         <div id="quick-global-fire" class="rounded-3xl bg-white p-5 text-slate-800 shadow-2xl md:p-6">
@@ -265,8 +289,8 @@ const allToolsList = TOOLS.map((tl) => {
   <section id="client-memory-bar" hidden class="mt-6 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/90 via-white to-amber-50/70 px-4 py-3 shadow-2xs">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-xs font-extrabold text-indigo-950">
-        <span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] text-white">✨ {vi ? 'ĐÚNG GU CỦA BẠN' : 'FOR YOU'}</span>
-        <span>{vi ? 'Lối tắt các công cụ bạn vừa quan tâm:' : 'Quick access to your recent tools:'}</span>
+        <span class="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] text-white">✨ {vi ? 'DÙNG GẦN ĐÂY' : 'FOR YOU'}</span>
+        <span>{vi ? 'Mở lại công cụ bạn vừa dùng:' : 'Quick access to your recent tools:'}</span>
       </div>
       <div id="client-memory-list" class="flex flex-wrap gap-2"></div>
     </div>
@@ -280,7 +304,7 @@ const allToolsList = TOOLS.map((tl) => {
           {vi ? '🎯 Chọn đúng việc bạn cần' : '🎯 Pick what you need'}
         </h2>
         <span class="hidden rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 sm:inline-block">
-          {vi ? 'Tự động ghi nhớ sở thích của bạn' : 'Adapts to your preference'}
+          {vi ? 'Nhớ nhóm bạn chọn lần trước' : 'Adapts to your preference'}
         </span>
       </div>
 
@@ -291,7 +315,7 @@ const allToolsList = TOOLS.map((tl) => {
     </div>
 
     <!-- Visual Persona / Taste Pills -->
-    <div class="mt-3 flex gap-2 overflow-x-auto pb-1" role="tablist">
+    <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
       {personas.map((p, idx) => (
         <button
           type="button"
@@ -330,9 +354,11 @@ const allToolsList = TOOLS.map((tl) => {
             {tl.icon}
           </span>
           <span class="min-w-0 flex-1">
-            <span class="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-extrabold text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-700">
-              {tl.tag}
-            </span>
+            {tl.tag && (
+              <span class="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-extrabold text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-700">
+                {tl.tag}
+              </span>
+            )}
             <span class="mt-1 block truncate text-base font-extrabold text-slate-900 group-hover:text-brand-700">
               {tl.title[lang]}
             </span>
