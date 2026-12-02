@@ -306,7 +306,7 @@ const groups = []; // each group = array of records of one kind (interleaved lat
   const vi = [];
   const sectors = [['goods', 'hang hoa'], ['service', 'dich vu'], ['production', 'san xuat van tai']];
   for (const r of [1.2e9, 1.5e9, 2e9, 2.5e9, 3e9]) for (const [id, txt] of sectors) {
-    vi.push({ section: 'finance', lang: 'vi', tool: 'hkd', early: true, slug: slugify(`thue ho kinh doanh doanh thu ${vnd(r)} ${txt}`), title: `Thuế hộ kinh doanh doanh thu ${vnd(r)}/năm ngành ${({ goods: 'hàng hóa', service: 'dịch vụ', production: 'sản xuất, vận tải' })[id]}`, params: { revenue: r, sector: id } });
+    vi.push({ section: 'finance', lang: 'vi', tool: 'hkd', early: true, slug: slugify(`thue ho kinh doanh doanh thu ${vnd(r)} ${txt}`), title: `Thuế hộ kinh doanh doanh thu ${vnd(r)}/năm ${({ goods: 'ngành hàng hóa', service: 'ngành dịch vụ', production: 'sản xuất, vận tải' })[id]}`, params: { revenue: r, sector: id } });
   }
   groups.push(vi);
 }
