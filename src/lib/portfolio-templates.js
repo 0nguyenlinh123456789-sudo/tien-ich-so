@@ -2146,7 +2146,7 @@ function editScript(map) {
         [].slice.call(docClone.querySelectorAll('[data-pf-sel],[data-pf-hover],[contenteditable]')).forEach(function(n){
           n.removeAttribute('data-pf-sel');n.removeAttribute('data-pf-hover');n.removeAttribute('contenteditable');
         });
-        parent.postMessage({type:'pf-dom-snapshot',html:'<!doctype html>\n'+docClone.outerHTML},'*');
+        parent.postMessage({type:'pf-dom-snapshot',html:'<!doctype html>\\n'+docClone.outerHTML},'*');
       },120);
     };
     var saveUndo=function(){
@@ -3057,10 +3057,10 @@ export function renderPortfolio(styleId, values, images, lang = 'vi', opts = {})
   let html = st.fn(d, T[lang] || T.vi, lang);
   if (opts.thumb) return html;
   const smart = smartAssetHubHtml(d, lang);
-  if (smart.top) html = html.replace('<body>', '<body>' + smart.top);
+  if (smart.top) html = html.replace('<body>', () => '<body>' + smart.top);
   if (smart.showcase) {
     const fAt = html.lastIndexOf('<footer');
-    html = fAt > 0 ? html.slice(0, fAt) + smart.showcase + html.slice(fAt) : html.replace('</body>', smart.showcase + '</body>');
+    html = fAt > 0 ? html.slice(0, fAt) + smart.showcase + html.slice(fAt) : html.replace('</body>', () => smart.showcase + '</body>');
   }
   const extraVals = st.id === 'behance' && values.sections !== ''
     ? { ...values, sections: String(values.sections || SECTION_KEYS.join(',')).split(',').filter((k) => k !== 'deepdive').join(',') }
@@ -3068,20 +3068,20 @@ export function renderPortfolio(styleId, values, images, lang = 'vi', opts = {})
   const extra = extraSections(extraVals, d, lang);
   if (extra) {
     const at = html.lastIndexOf('<footer');
-    html = at > 0 ? html.slice(0, at) + extra + html.slice(at) : html.replace('</body>', extra + '</body>');
+    html = at > 0 ? html.slice(0, at) + extra + html.slice(at) : html.replace('</body>', () => extra + '</body>');
   }
   const overlay = bespokeOverlay(values, d.c);
-  if (overlay) html = html.replace('</body>', overlay + '</body>');
+  if (overlay) html = html.replace('</body>', () => overlay + '</body>');
   const magnet = clientMagnetHtml(d, values, lang);
-  if (magnet.headSeo) html = html.replace('</head>', magnet.headSeo + '</head>');
+  if (magnet.headSeo) html = html.replace('</head>', () => magnet.headSeo + '</head>');
   if (magnet.checkoutSection) {
     const fAt = html.lastIndexOf('<footer');
-    html = fAt > 0 ? html.slice(0, fAt) + magnet.checkoutSection + html.slice(fAt) : html.replace('</body>', magnet.checkoutSection + '</body>');
+    html = fAt > 0 ? html.slice(0, fAt) + magnet.checkoutSection + html.slice(fAt) : html.replace('</body>', () => magnet.checkoutSection + '</body>');
   }
-  if (magnet.modalHtml) html = html.replace('</body>', magnet.modalHtml + '</body>');
+  if (magnet.modalHtml) html = html.replace('</body>', () => magnet.modalHtml + '</body>');
   const font = PORTFOLIO_FONTS[values.font];
   if (font && font.q) {
-    html = html.replace('</head>', `<link href="https://fonts.googleapis.com/css2?${font.q}&display=swap" rel="stylesheet"><style>body,h1,h2,h3,h4,p,a,small,b,div,span,figcaption,button{font-family:'${e(values.font)}',system-ui,sans-serif!important}</style></head>`);
+    html = html.replace('</head>', () => `<link href="https://fonts.googleapis.com/css2?${font.q}&display=swap" rel="stylesheet"><style>body,h1,h2,h3,h4,p,a,small,b,div,span,figcaption,button{font-family:'${e(values.font)}',system-ui,sans-serif!important}</style></head>`);
   }
   if (opts.edit) {
     const map = { name: values.name, role: values.role, bio: values.bio, location: values.location, manifesto: values.manifesto, availability: values.availability };
