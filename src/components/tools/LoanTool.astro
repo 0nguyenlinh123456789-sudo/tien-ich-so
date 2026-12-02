@@ -4,42 +4,86 @@ import { fmtNum } from '../../lib/format.js';
 import { t } from '../../i18n/ui.js';
 
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
-const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
-const p = { principal: 1000000000, rate: 10, months: 240, method: 'reducing', promoMonths: 12, promoRate: 7.5, ...preset };
+const { lang = 'vi', preset = {} } = Astro.props;
+const p = { principal: 1000000000, rate: 10, rateUnit: 'year', months: 240, method: 'reducing', promoMonths: 12, promoRate: 7.5, ...preset };
 const vi = lang === 'vi';
 const L = t(lang);
+const tabCls = 'min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white border-slate-300 bg-white text-slate-700';
 ---
 <div data-tool="loan" data-lang={lang}>
-  <form class="card grid gap-4 md:grid-cols-3" data-tool-form data-autorun={String(autorun)}>
-    <div>
+  <div class="mb-4 grid grid-cols-2 gap-2">
+    <button type="button" class={tabCls} data-mode="pay" aria-pressed="true">{vi ? 'Tiền trả mỗi tháng' : 'Monthly payment'}</button>
+    <button type="button" class={tabCls} data-mode="afford" aria-pressed="false">{vi ? 'Thu nhập vay được bao nhiêu' : 'How much can I borrow'}</button>
+  </div>
+
+  {/* Luôn tính ngay khi tải trang và khi gõ (bindLiveForm); nút bấm chỉ để cuộn tới bảng chi tiết. */}
+  <form class="card grid grid-cols-1 gap-4 md:grid-cols-3" data-tool-form data-panel="pay">
+    <div class="min-w-0">
       <label class="label" for="ln-p">{vi ? 'Số tiền vay (VNĐ)' : 'Loan amount (VND)'}</label>
       <input id="ln-p" name="principal" class="input" inputmode="numeric" data-money required value={fmtNum(p.principal, 'vi')} />
     </div>
-    <div>
+    <div class="min-w-0">
       <label class="label" for="ln-m">{vi ? 'Thời hạn vay (tháng)' : 'Term (months)'}</label>
-      <input id="ln-m" name="months" type="number" min="1" max="600" class="input" required value={p.months} />
+      <input id="ln-m" name="months" type="number" inputmode="numeric" min="1" max="600" class="input" required value={p.months} />
+      <p class="mt-1 text-xs text-slate-500" data-out="years"></p>
     </div>
-    <div>
-      <label class="label" for="ln-r">{vi ? 'Lãi suất sau ưu đãi (%/năm)' : 'Standard rate (%/year)'}</label>
-      <input id="ln-r" name="rate" type="number" step="0.01" min="0" max="100" class="input" required value={p.rate} />
-    </div>
-    <div>
-      <label class="label" for="ln-pm">{vi ? 'Số tháng ưu đãi' : 'Promo months'}</label>
-      <input id="ln-pm" name="promoMonths" type="number" min="0" max="600" class="input" value={p.promoMonths} />
-    </div>
-    <div>
-      <label class="label" for="ln-pr">{vi ? 'Lãi suất ưu đãi (%/năm)' : 'Promo rate (%/year)'}</label>
-      <input id="ln-pr" name="promoRate" type="number" step="0.01" min="0" max="100" class="input" value={p.promoRate} />
-    </div>
-    <div>
-      <label class="label" for="ln-me">{vi ? 'Phương thức trả' : 'Repayment method'}</label>
+    <div class="min-w-0">
+      <label class="label" for="ln-me">{vi ? 'Cách tính lãi' : 'Interest method'}</label>
       <select id="ln-me" name="method" class="input">
-        <option value="reducing" selected={p.method !== 'annuity'}>{vi ? 'Dư nợ giảm dần (gốc đều)' : 'Declining balance (equal principal)'}</option>
-        <option value="annuity" selected={p.method === 'annuity'}>{vi ? 'Niên kim (trả đều hàng tháng)' : 'Annuity (equal payments)'}</option>
+        <option value="reducing" selected={p.method !== 'annuity' && p.method !== 'flat'}>{vi ? 'Dư nợ giảm dần (gốc đều)' : 'Declining balance (equal principal)'}</option>
+        <option value="annuity" selected={p.method === 'annuity'}>{vi ? 'Dư nợ giảm dần, trả đều (niên kim)' : 'Declining balance, equal payments (annuity)'}</option>
+        <option value="flat" selected={p.method === 'flat'}>{vi ? 'Lãi phẳng (trên dư nợ ban đầu)' : 'Flat rate (on the original amount)'}</option>
       </select>
     </div>
-    <div class="md:col-span-3"><button class="btn-primary" type="submit">{vi ? 'Xem kết quả chi tiết' : 'View detailed result'}</button></div>
+    <div class="min-w-0">
+      <label class="label" for="ln-r">{vi ? 'Lãi suất (sau ưu đãi)' : 'Interest rate (after promo)'}</label>
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <input id="ln-r" name="rate" type="number" inputmode="decimal" step="0.01" min="0" max="100" class="input" required value={p.rate} />
+        <select name="rateUnit" class="input w-auto" aria-label={vi ? 'Đơn vị lãi suất' : 'Rate unit'}>
+          <option value="year" selected={p.rateUnit !== 'month'}>{vi ? '%/năm' : '%/year'}</option>
+          <option value="month" selected={p.rateUnit === 'month'}>{vi ? '%/tháng' : '%/month'}</option>
+        </select>
+      </div>
+    </div>
+    <div class="min-w-0">
+      <label class="label" for="ln-pm">{vi ? 'Số tháng ưu đãi (0 nếu không có)' : 'Promo months (0 if none)'}</label>
+      <input id="ln-pm" name="promoMonths" type="number" inputmode="numeric" min="0" max="600" class="input" value={p.promoMonths} />
+    </div>
+    <div class="min-w-0">
+      <label class="label" for="ln-pr">{vi ? 'Lãi suất ưu đãi (cùng đơn vị)' : 'Promo rate (same unit)'}</label>
+      <input id="ln-pr" name="promoRate" type="number" inputmode="decimal" step="0.01" min="0" max="100" class="input" value={p.promoRate} />
+    </div>
+    <div class="md:col-span-3"><button class="btn-primary" type="submit">{vi ? 'Xem lịch trả nợ chi tiết' : 'View full schedule'}</button></div>
   </form>
+
+  <div data-panel="afford" hidden>
+    <form class="card grid grid-cols-1 gap-4 md:grid-cols-3" data-afford-form>
+      <div class="min-w-0">
+        <label class="label" for="la-i">{vi ? 'Thu nhập mỗi tháng (VNĐ)' : 'Monthly income (VND)'}</label>
+        <input id="la-i" name="income" class="input" inputmode="numeric" data-money value="20.000.000" />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="la-d">{vi ? 'Đang trả nợ khác mỗi tháng (VNĐ)' : 'Other monthly debt payments (VND)'}</label>
+        <input id="la-d" name="debt" class="input" inputmode="numeric" data-money placeholder="0" value="" />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="la-s">{vi ? 'Phần thu nhập dành trả nợ (%)' : 'Share of income for repayments (%)'}</label>
+        <input id="la-s" name="ratio" type="number" inputmode="decimal" step="1" min="1" max="100" class="input" value="40" />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="la-r">{vi ? 'Lãi suất (%/năm)' : 'Interest rate (%/year)'}</label>
+        <input id="la-r" name="arate" type="number" inputmode="decimal" step="0.01" min="0" max="100" class="input" value="10" />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="la-m">{vi ? 'Thời hạn vay (tháng)' : 'Term (months)'}</label>
+        <input id="la-m" name="amonths" type="number" inputmode="numeric" min="1" max="600" class="input" value="240" />
+      </div>
+      <p class="text-xs text-slate-500 md:col-span-3">{vi
+        ? 'Mức 40% thu nhập là cách ước lượng nhiều ngân hàng hay dùng khi thẩm định, không phải giới hạn do pháp luật quy định. Mỗi ngân hàng có tiêu chí riêng (thu nhập chứng minh được, tài sản bảo đảm, lịch sử tín dụng), nên kết quả chỉ để tham khảo.'
+        : 'The 40% share is a rule of thumb many banks use when assessing a loan, not a legal limit. Each bank applies its own criteria (provable income, collateral, credit history), so treat the result as an estimate.'}</p>
+    </form>
+    <div class="card mt-4" data-out="afford" aria-live="polite"></div>
+  </div>
 
   <MonetizedResult context="finance" lang={lang}>
     <div data-out="summary"></div>
@@ -47,7 +91,7 @@ const L = t(lang);
     <div slot="bottom">
       <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-semibold">{vi ? 'Lịch trả nợ từng tháng' : 'Monthly repayment schedule'}</h3>
-        <button type="button" class="btn-ghost py-2 text-sm" data-action="csv">⬇ {L.exportCsv}</button>
+        <button type="button" class="btn-ghost min-h-10 py-2 text-sm" data-action="csv">⬇ {L.exportCsv}</button>
       </div>
       <div data-out="schedule" class="mt-2 max-h-[560px] overflow-y-auto"></div>
     </div>
@@ -55,47 +99,121 @@ const L = t(lang);
 </div>
 
 <script>
-  import { loanSchedule, compareLoans } from '../../lib/loan.js';
+  import { loanSchedule, compareLoans, affordability, toAnnualRate } from '../../lib/loan.js';
   import { fmtMoney, fmtNum, toCsv, downloadText } from '../../lib/format.js';
-  import { bindToolForm, showResult } from '../../scripts/form-state.js';
+  import { showResult, formatMoneyInput } from '../../scripts/form-state.js';
+  import { bindLiveForm } from '../../scripts/live-form.js';
 
   const T = {
     vi: { first: 'Kỳ trả đầu tiên', last: 'Kỳ trả cuối', interest: 'Tổng tiền lãi', total: 'Tổng gốc + lãi', max: 'Kỳ trả cao nhất',
-      compare: 'So sánh 2 phương thức', method: 'Phương thức', reducing: 'Dư nợ giảm dần', annuity: 'Niên kim', diff: 'Chênh lệch tiền lãi',
-      month: 'Kỳ', rate: 'Lãi suất', payment: 'Phải trả', principal: 'Gốc', interestCol: 'Lãi', balance: 'Dư nợ còn lại', save: 'Dư nợ giảm dần tiết kiệm' },
+      compare: 'So sánh 3 cách tính lãi (cùng số tiền, lãi suất, thời hạn)', method: 'Cách tính', reducing: 'Dư nợ giảm dần (gốc đều)', annuity: 'Dư nợ giảm dần, trả đều', flat: 'Lãi phẳng (dư nợ ban đầu)',
+      eff: 'Lãi suất thực/năm', effLong: 'Lãi suất thực tính trên dư nợ giảm dần', perYear: '%/năm', perMonth: '%/tháng',
+      month: 'Kỳ', rate: 'Lãi suất', payment: 'Phải trả', principal: 'Gốc', interestCol: 'Lãi', balance: 'Dư nợ còn lại',
+      save: (v: string) => `Với cùng lãi suất, gốc đều tốn ít lãi hơn trả đều ${v}; bù lại các kỳ đầu phải trả nhiều hơn.`,
+      flatMore: (v: string, e: string) => `Lãi phẳng tốn nhiều hơn dư nợ giảm dần (gốc đều) ${v} tiền lãi, vì lãi luôn tính trên số tiền vay ban đầu dù gốc đã trả bớt. Lãi suất thực của phương án lãi phẳng là ${e}.`,
+      flatWarn: (q: string, e: string) => `Lãi phẳng ${q} tương đương khoảng ${e} nếu tính trên dư nợ giảm dần như ngân hàng. Khi so với lãi suất vay ngân hàng, hãy dùng con số ${e}.`,
+      years: (y: string) => `= ${y} năm`, eqYear: (r: string) => `= ${r}%/năm`,
+      budget: 'Trả nợ tối đa mỗi tháng', maxAnnuity: 'Vay tối đa (trả đều hằng tháng)', maxReducing: 'Vay tối đa (gốc đều, kỳ đầu cao nhất)',
+      affordHead: 'Khoản vay ước tính', use: 'Xem lịch trả nợ cho khoản vay này', noBudget: 'Phần thu nhập dành trả nợ đã dùng hết cho các khoản nợ khác, chưa còn dư để vay thêm.',
+      affordNote: (b: string, s: string) => `Mỗi tháng bạn dành ${b} (${s}% thu nhập, đã trừ nợ khác) để trả khoản vay này. Tính với lãi suất cố định cả kỳ; nếu vay lãi thả nổi, nên chừa dư địa cho lúc lãi suất tăng.` },
     en: { first: 'First payment', last: 'Last payment', interest: 'Total interest', total: 'Total paid', max: 'Highest payment',
-      compare: 'Method comparison', method: 'Method', reducing: 'Declining balance', annuity: 'Annuity', diff: 'Interest difference',
-      month: 'Month', rate: 'Rate', payment: 'Payment', principal: 'Principal', interestCol: 'Interest', balance: 'Balance', save: 'Declining balance saves' }
+      compare: 'Three interest methods compared (same amount, rate and term)', method: 'Method', reducing: 'Declining balance (equal principal)', annuity: 'Declining balance, equal payments', flat: 'Flat rate (original amount)',
+      eff: 'Effective rate/yr', effLong: 'Effective rate on a declining balance', perYear: '%/year', perMonth: '%/month',
+      month: 'Month', rate: 'Rate', payment: 'Payment', principal: 'Principal', interestCol: 'Interest', balance: 'Balance',
+      save: (v: string) => `At the same rate, equal principal costs ${v} less interest than equal payments, but the first payments are higher.`,
+      flatMore: (v: string, e: string) => `The flat-rate loan costs ${v} more interest than declining balance (equal principal), because interest is always charged on the original amount. Its effective rate is ${e}.`,
+      flatWarn: (q: string, e: string) => `A flat rate of ${q} equals about ${e} on a declining balance, the way banks quote. Use ${e} when comparing with a bank loan.`,
+      years: (y: string) => `= ${y} years`, eqYear: (r: string) => `= ${r}%/year`,
+      budget: 'Maximum monthly repayment', maxAnnuity: 'Maximum loan (equal payments)', maxReducing: 'Maximum loan (equal principal, first payment highest)',
+      affordHead: 'Estimated loan', use: 'See the schedule for this loan', noBudget: 'Your repayment budget is already used up by other debts, so nothing is left for a new loan.',
+      affordNote: (b: string, s: string) => `You set aside ${b} a month (${s}% of income, minus other debts) for this loan. Calculated at a fixed rate for the whole term; with a floating rate, leave room for rate rises.` }
   };
 
   document.querySelectorAll<HTMLElement>('[data-tool="loan"]').forEach((root) => {
     const lang = (root.dataset.lang === 'en' ? 'en' : 'vi') as 'vi' | 'en';
     const L = T[lang];
     const m = (v: number) => fmtMoney(v, lang);
+    const pct = (v: number) => fmtNum(v, lang, 2);
     const out = (k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
+    const form = root.querySelector<HTMLFormElement>('[data-tool-form]')!;
+    const aForm = root.querySelector<HTMLFormElement>('[data-afford-form]')!;
+    const result = root.querySelector<HTMLElement>('[data-monetized]');
     let last: any = null;
+    let mode = 'pay';
 
-    bindToolForm(root.querySelector<HTMLFormElement>('[data-tool-form]')!, (d: any) => {
-      const params = { principal: d.principal, annualRate: Number(d.rate), months: Number(d.months), promoMonths: Number(d.promoMonths), promoRate: Number(d.promoRate) };
-      const r = loanSchedule({ ...params, method: d.method });
+    const main = bindLiveForm(form, (d: any) => {
+      const unit = d.rateUnit === 'month' ? 'month' : 'year';
+      const months = Number(d.months);
+      const params = { principal: d.principal, annualRate: toAnnualRate(d.rate, unit), months, promoMonths: Number(d.promoMonths), promoRate: toAnnualRate(d.promoRate, unit) };
       const c = compareLoans(params);
+      const method = (['annuity', 'flat'].includes(d.method) ? d.method : 'reducing') as 'reducing' | 'annuity' | 'flat';
+      const r = c[method];
       last = r;
-      out('summary').innerHTML = `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      out('years').textContent = months >= 12 ? L.years(fmtNum(months / 12, lang, months % 12 ? 1 : 0)) : '';
+      const eff = `${pct(r.effectiveRate)}${L.perYear}`;
+      const quoted = unit === 'month' ? `${pct(Number(d.rate) || 0)}${L.perMonth} (${pct(params.annualRate)}${L.perYear})` : `${pct(params.annualRate)}${L.perYear}`;
+      out('summary').innerHTML = `<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="stat bg-brand-50"><div class="stat-label">${L.first}</div><div class="stat-value text-brand-700">${m(r.firstPayment)}</div></div>
         <div class="stat"><div class="stat-label">${L.last}</div><div class="stat-value">${m(r.lastPayment)}</div></div>
         <div class="stat"><div class="stat-label">${L.interest}</div><div class="stat-value">${m(r.totalInterest)}</div></div>
-        <div class="stat"><div class="stat-label">${L.total}</div><div class="stat-value">${m(r.totalPaid)}</div></div></div>`;
-      const diff = c.annuity.totalInterest - c.reducing.totalInterest;
+        <div class="stat"><div class="stat-label">${L.total}</div><div class="stat-value">${m(r.totalPaid)}</div></div></div>
+        <p class="mt-2 text-sm text-slate-600">${L.effLong}: <b>${eff}</b></p>
+        ${method === 'flat' && r.totalInterest > 0 ? `<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${L.flatWarn(quoted, eff)}</p>` : ''}`;
+      const row = (k: 'reducing' | 'annuity' | 'flat') => `<tr class="${k === method ? 'bg-brand-50 font-semibold' : ''}"><td class="whitespace-normal">${L[k]}</td><td class="num">${m(c[k].firstPayment)}</td><td class="num">${m(c[k].maxPayment)}</td><td class="num">${m(c[k].totalInterest)}</td><td class="num">${m(c[k].totalPaid)}</td><td class="num">${pct(c[k].effectiveRate)}%</td></tr>`;
       out('compare').innerHTML = `<h3 class="mb-2 font-semibold">${L.compare}</h3>
-        <div class="table-wrap"><table class="data-table"><thead><tr><th>${L.method}</th><th class="num">${L.first}</th><th class="num">${L.max}</th><th class="num">${L.interest}</th><th class="num">${L.total}</th></tr></thead><tbody>
-        <tr><td>${L.reducing}</td><td class="num">${m(c.reducing.firstPayment)}</td><td class="num">${m(c.reducing.maxPayment)}</td><td class="num">${m(c.reducing.totalInterest)}</td><td class="num">${m(c.reducing.totalPaid)}</td></tr>
-        <tr><td>${L.annuity}</td><td class="num">${m(c.annuity.firstPayment)}</td><td class="num">${m(c.annuity.maxPayment)}</td><td class="num">${m(c.annuity.totalInterest)}</td><td class="num">${m(c.annuity.totalPaid)}</td></tr>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>${L.method}</th><th class="num">${L.first}</th><th class="num">${L.max}</th><th class="num">${L.interest}</th><th class="num">${L.total}</th><th class="num">${L.eff}</th></tr></thead><tbody>
+        ${row('reducing')}${row('annuity')}${row('flat')}
         </tbody></table></div>
-        <p class="mt-2 text-sm text-slate-600">${L.save}: <b>${m(diff)}</b> ${lang === 'vi' ? 'tiền lãi so với niên kim.' : 'in interest vs annuity.'}</p>`;
+        <p class="mt-2 text-sm text-slate-600">${L.save(`<b>${m(c.annuity.totalInterest - c.reducing.totalInterest)}</b>`)}</p>
+        ${c.flat.totalInterest <= c.reducing.totalInterest ? '' : `<p class="mt-1 text-sm text-slate-600">${L.flatMore(`<b>${m(c.flat.totalInterest - c.reducing.totalInterest)}</b>`, `<b>${pct(c.flat.effectiveRate)}${L.perYear}</b>`)}</p>`}`;
       out('schedule').innerHTML = `<div class="table-wrap"><table class="data-table"><thead class="sticky top-0"><tr><th>${L.month}</th><th class="num">${L.rate}</th><th class="num">${L.payment}</th><th class="num">${L.principal}</th><th class="num">${L.interestCol}</th><th class="num">${L.balance}</th></tr></thead><tbody>
         ${r.rows.map((x: any) => `<tr><td>${x.month}</td><td class="num">${fmtNum(x.rate, lang, 2)}%</td><td class="num">${m(x.payment)}</td><td class="num">${m(x.principal)}</td><td class="num">${m(x.interest)}</td><td class="num">${m(x.balance)}</td></tr>`).join('')}
         </tbody></table></div>`;
-      showResult(root);
+      if (mode === 'pay') showResult(root);
+    });
+
+    // "Thu nhập X vay được bao nhiêu" – kết quả hiện ngay dưới ô nhập.
+    let afford: any = null;
+    const aff = bindLiveForm(aForm, (d: any) => {
+      const share = Math.min(100, Math.max(0, Number(d.ratio) || 0));
+      const months = Math.max(1, Math.round(Number(d.amonths) || 1));
+      const a = affordability({ monthlyIncome: d.income, ratio: share / 100, existingDebt: d.debt, annualRate: Number(d.arate), months });
+      afford = { ...a, months, rate: Math.max(0, Number(d.arate) || 0) };
+      const yrs = months >= 12 ? ` (${L.years(fmtNum(months / 12, lang, months % 12 ? 1 : 0)).replace('= ', '')})` : '';
+      out('afford').innerHTML = a.budget > 0 ? `<h3 class="mb-3 font-semibold">${L.affordHead}${yrs}</h3>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="stat bg-brand-50"><div class="stat-label">${L.maxAnnuity}</div><div class="stat-value text-brand-700">${m(a.annuity)}</div></div>
+          <div class="stat"><div class="stat-label">${L.maxReducing}</div><div class="stat-value">${m(a.reducing)}</div></div>
+          <div class="stat"><div class="stat-label">${L.budget}</div><div class="stat-value">${m(a.budget)}</div></div>
+        </div>
+        <p class="mt-3 text-sm text-slate-600">${L.affordNote(`<b>${m(a.budget)}</b>`, fmtNum(share, lang, share % 1 ? 1 : 0))}</p>
+        <button type="button" class="btn-primary mt-3" data-action="use">${L.use}</button>`
+        : `<p class="text-sm text-amber-800">${L.noBudget}</p>`;
+    });
+
+    const setMode = (next: string, sync = true) => {
+      mode = next === 'afford' ? 'afford' : 'pay';
+      root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => { el.hidden = el.dataset.panel !== mode; });
+      if (result) result.hidden = mode !== 'pay' || !last;
+      if (sync) (mode === 'pay' ? main : aff).sync();
+    };
+    root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode!)));
+    if (new URLSearchParams(location.search).has('income')) setMode('afford', false);
+
+    // Đưa khoản vay tối đa (trả đều) sang form chính, làm tròn xuống triệu đồng.
+    out('afford').addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement).closest('[data-action="use"]') || !afford) return;
+      const set = (name: string, v: string) => { (form.elements.namedItem(name) as HTMLInputElement).value = v; };
+      set('principal', formatMoneyInput(Math.floor(afford.annuity / 1e6) * 1e6 || Math.floor(afford.annuity)));
+      set('months', String(afford.months));
+      set('rate', String(afford.rate));
+      set('rateUnit', 'year');
+      set('promoMonths', '0');
+      set('promoRate', '0');
+      set('method', 'annuity');
+      setMode('pay', false);
+      if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
     });
 
     root.querySelector('[data-action="csv"]')?.addEventListener('click', () => {
@@ -106,4 +224,3 @@ const L = t(lang);
     });
   });
 </script>
-
