@@ -12,3 +12,4 @@ secrets/
 
 # Agent worktrees
 .claude/worktrees/
+.claude/audit/
