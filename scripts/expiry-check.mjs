@@ -40,10 +40,11 @@ const ITEMS = [
   { key: 'vat-8', desc: 'Giảm thuế GTGT 10%→8% hết hạn (NQ 204/2025/QH15, NĐ 174/2025/NĐ-CP) — kiểm tra có gia hạn không', date: '2026-12-31', file: 'src/lib/vat.js' },
   { key: 'ev-registration', desc: `Ô tô điện miễn lệ phí trước bạ (0%) hết hạn${ev.note}`, date: ev.date, file: 'src/lib/registration-fee.js' },
   { key: 'holidays', desc: 'Lịch nghỉ lễ: đã có 2027, cần thêm 2028', date: '2027-10-01', file: 'src/components/tools/HolidaysTool.astro' },
-  { key: 'min-wage', desc: 'Lương tối thiểu vùng (thường đổi 1/1) — xem có nghị định mới', date: '2026-12-01', file: 'src/config/tax-vn.json' },
+  { key: 'min-wage', desc: 'Lương tối thiểu vùng: NĐ 399/2026 áp dụng 01/01/2027 (đã có trong regionalMinWagePeriods) — xem nghị định cho 2028', date: '2027-11-01', file: 'src/config/tax-vn.json' },
   { key: 'base-salary', desc: 'Lương cơ sở — xem có điều chỉnh từ 1/7', date: '2027-06-01', file: 'src/config/tax-vn.json' },
   { key: 'tt-89-2026', desc: 'TT 89/2026/TT-BGDĐT (đánh giá học sinh) có hiệu lực 01/12/2026 — rà lại nội dung liên quan', date: '2026-12-15', file: 'src/lib/grade-avg.js' },
-  { key: 'electric-1279', desc: 'Giá điện QĐ 1279/QĐ-BCT — kiểm tra biểu giá mới/biểu 5 bậc', date: '2027-03-01', file: 'src/lib/electric.js' },
+  { key: 'electric-2892', desc: 'Giá điện biểu 5 bậc QĐ 2892/QĐ-BCT (từ 01/11/2026) — kiểm tra điều chỉnh giá mới', date: '2027-03-01', file: 'src/lib/electric.js' },
+  { key: 'tt-117-2026', desc: 'Giảm lệ phí trước bạ xe cũ qua VNeID (TT 117/2026/TT-BTC) hết 28/02/2027 — gỡ FAQ truocba trong tools.js và câu TT 117 ở RegistrationFeeTool', date: '2027-02-28', file: 'src/lib/registration-fee.js' },
   { key: 'water', desc: 'Giá nước Hà Nội/TP.HCM/Hải Phòng — kiểm tra quyết định mới', date: '2027-04-01', file: 'src/lib/water.js' },
   { key: 'fx', desc: `Tỷ giá fx.json cũ hơn 3 ngày (${fx.note})`, date: fx.date, file: 'src/data/fx.json', warn: 0 }
 ];

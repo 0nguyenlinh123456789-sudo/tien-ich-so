@@ -9,3 +9,6 @@ npm-debug.log*
 
 # Search Console key & reports (never commit)
 secrets/
+
+# Agent worktrees
+.claude/worktrees/

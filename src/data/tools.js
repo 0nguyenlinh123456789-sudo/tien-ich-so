@@ -7,7 +7,7 @@ export const SECTIONS = {
     name: { vi: 'Đời sống', en: 'Everyday' },
     desc: { vi: 'Lịch âm, tiền điện, địa chỉ mới.', en: 'BMI, dates, GPA, IELTS, units & countdown.' },
     seo: { vi: 'Công cụ đời sống – lịch âm, tiền điện, BMI, tính ngày', en: 'Everyday Calculators – BMI, Age, Date, GPA & Unit Converter' },
-    meta: { vi: 'Bộ công cụ đời sống miễn phí: lịch âm, tiền điện 6 bậc, tiền nước, BMI, ngày dự sinh, tính tuổi, đếm ngày, lịch nghỉ lễ, đổi đơn vị, địa chỉ 34 tỉnh mới.', en: 'Free everyday calculators for global users: BMI and daily calories, due date, exact age, business days, GPA 4.0, IELTS band, tip splitter and unit converter.' },
+    meta: { vi: 'Bộ công cụ đời sống miễn phí: lịch âm, tiền điện 5 bậc, tiền nước, BMI, ngày dự sinh, tính tuổi, đếm ngày, lịch nghỉ lễ, đổi đơn vị, địa chỉ 34 tỉnh mới.', en: 'Free everyday calculators for global users: BMI and daily calories, due date, exact age, business days, GPA 4.0, IELTS band, tip splitter and unit converter.' },
     icon: '🌿',
     context: 'tools'
   },

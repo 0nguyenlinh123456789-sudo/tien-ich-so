@@ -55,15 +55,15 @@ const { toolId, lang, preset = {}, autorun = false } = Astro.props;
 {toolId === 'portfolio' && <PortfolioTool lang={lang} />}
 
 {toolId === 'lunar' && <LunarTool lang={lang} />}
-{toolId === 'bmi' && <BmiTool lang={lang} />}
+{toolId === 'bmi' && <BmiTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'percent' && <PercentTool lang={lang} />}
 {toolId === 'countdown' && <CountdownTool lang={lang} />}
 {toolId === 'electric' && <ElectricTool lang={lang} />}
-{toolId === 'pregnancy' && <PregnancyTool lang={lang} />}
+{toolId === 'pregnancy' && <PregnancyTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'savings' && <SavingsTool lang={lang} />}
-{toolId === 'maternity' && <BhxhTool lang={lang} mode="maternity" />}
-{toolId === 'lumpsum' && <BhxhTool lang={lang} mode="lumpsum" />}
-{toolId === 'pension' && <BhxhTool lang={lang} mode="pension" />}
+{toolId === 'maternity' && <BhxhTool lang={lang} mode="maternity" preset={preset} autorun={autorun} />}
+{toolId === 'lumpsum' && <BhxhTool lang={lang} mode="lumpsum" preset={preset} autorun={autorun} />}
+{toolId === 'pension' && <BhxhTool lang={lang} mode="pension" preset={preset} autorun={autorun} />}
 {toolId === 'address' && <AddressTool lang={lang} preset={preset} />}
 {toolId === 'forms' && <FormsTool lang={lang} preset={preset} />}
 {toolId === 'age' && <DateTool lang={lang} mode="age" />}

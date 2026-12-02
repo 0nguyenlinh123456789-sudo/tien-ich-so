@@ -148,7 +148,8 @@ const groups = []; // each group = array of records of one kind (interleaved lat
 // 5) Good days – next 24 months × purposes
 {
   const vi = [], en = [];
-  const purposes = [['general', ''], ['wedding', 'cuoi hoi'], ['move', 'chuyen nha'], ['business', 'khai truong'], ['travel', 'xuat hanh'], ['build', 'dong tho']];
+  // Only the general page: no sourced per-purpose criteria exist, so purpose variants listed the same days.
+  const purposes = [['general', '']];
   for (let k = 0; k < 24; k++) {
     const dt = new Date(now.getFullYear(), now.getMonth() + k, 1);
     const mo = dt.getMonth() + 1, y = dt.getFullYear();
