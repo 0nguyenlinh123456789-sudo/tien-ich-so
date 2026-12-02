@@ -55,3 +55,31 @@ export function savingsTitle({ p, t, r }) {
   const pc = (x) => String(x).replace('.', ',');
   return `Gửi ${shortVnd(p)} kỳ hạn ${t} tháng lãi ${pc(r)}% được không? Trần ${pc(c.cap.bank)}%`;
 }
+
+/**
+ * Lịch gửi tiết kiệm theo kỳ hạn (lãi đơn trong từng kỳ: gốc × lãi suất năm × số tháng ÷ 12).
+ * @param {object} q
+ * @param {number} q.p       tiền gửi
+ * @param {number} q.r       lãi suất %/năm
+ * @param {number} q.t       kỳ hạn (tháng)
+ * @param {number} [q.years] tổng thời gian gửi (năm) khi gửi nhiều kỳ
+ * @param {boolean} [q.once] chỉ gửi đúng 1 kỳ hạn
+ * @param {boolean} [q.roll] đáo hạn nhập lãi vào gốc gửi tiếp (lãi kép theo kỳ); false = lãi lĩnh ra, gốc gửi lại
+ * @returns {{ terms: number, months: number, rows: { k: number, month: number, interest: number, balance: number }[], end: number, interest: number, roll: boolean }}
+ */
+export function savingsSchedule({ p, r, t, years = 1, once = false, roll = true }) {
+  const P = Math.max(0, Number(p) || 0);
+  const rate = Math.max(0, Number(r) || 0) / 100;
+  const term = Math.max(1, Math.round(Number(t) || 1));
+  const compounding = !once && Boolean(roll);
+  const terms = once ? 1 : Math.max(0, Math.floor(((Number(years) || 1) * 12) / term));
+  let bal = P, paid = 0;
+  const rows = [];
+  for (let k = 1; k <= terms; k++) {
+    const interest = ((compounding ? bal : P) * rate * term) / 12;
+    if (compounding) bal += interest; else paid += interest;
+    rows.push({ k, month: k * term, interest, balance: compounding ? bal : P + paid });
+  }
+  const end = compounding ? bal : P + paid;
+  return { terms, months: terms * term, rows, end, interest: end - P, roll: compounding };
+}

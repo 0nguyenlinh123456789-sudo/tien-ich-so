@@ -7,6 +7,13 @@ import { toolUrl } from '../../data/tools.js';
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
 const p = { currentAge: 28, initial: 100000000, monthly: 10000000, annualReturn: 10, contributionGrowth: 5, annualExpenses: 180000000, inflation: 4, withdrawalRate: 4, years: 30, ...preset };
+// Trang công cụ mở ở chế độ "Tính lãi kép" (4 ô, tính ngay khi gõ). Trang bài viết FIRE (có preset) mở thẳng kế hoạch FIRE.
+const hasPreset = autorun || Object.keys(preset).length > 0;
+const mode0 = hasPreset ? 'fire' : 'compound';
+const c = hasPreset
+  ? { initial: Number(p.initial) || 0, monthly: Number(p.monthly) || 0, rate: Number(p.annualReturn) || 0, years: Number(p.years) || 10 }
+  : { initial: 100000000, monthly: 3000000, rate: 8, years: 10 };
+const tabCls = 'min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white border-slate-300 bg-white text-slate-700';
 const vi = lang === 'vi';
 const L = t(lang);
 const retireUrl = toolUrl('retireage', lang); // tính lúc build, không đưa cả danh mục tool xuống trình duyệt
@@ -22,14 +29,42 @@ const fields: [string, string, string, boolean, string?][] = [
   ['years', vi ? 'Số năm mô phỏng' : 'Years to simulate', 'number', false, '1']
 ];
 ---
-<div data-tool="fire" data-lang={lang} data-retire-url={retireUrl}>
-  <form class="card grid gap-4 md:grid-cols-3" data-tool-form data-autorun={String(autorun)}>
+<div data-tool="fire" data-lang={lang} data-retire-url={retireUrl} data-mode0={mode0}>
+  <div class="mb-4 grid grid-cols-2 gap-2">
+    <button type="button" class={tabCls} data-mode="compound" aria-pressed={String(mode0 === 'compound')}>{vi ? 'Tính lãi kép' : 'Compound interest'}</button>
+    <button type="button" class={tabCls} data-mode="fire" aria-pressed={String(mode0 === 'fire')}>{vi ? 'Nghỉ hưu sớm (FIRE)' : 'Early retirement (FIRE)'}</button>
+  </div>
+
+  <div data-panel="compound" hidden={mode0 !== 'compound'}>
+    <form class="card grid grid-cols-1 gap-4 sm:grid-cols-2" data-compound-form>
+      <div class="min-w-0">
+        <label class="label" for="cp-0">{vi ? 'Vốn ban đầu (VNĐ)' : 'Starting amount (VND)'}</label>
+        <input id="cp-0" name="c0" class="input" inputmode="numeric" data-money placeholder="0" value={c.initial ? fmtNum(c.initial, 'vi') : ''} />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="cp-m">{vi ? 'Góp thêm mỗi tháng (VNĐ)' : 'Added every month (VND)'}</label>
+        <input id="cp-m" name="cm" class="input" inputmode="numeric" data-money placeholder="0" value={c.monthly ? fmtNum(c.monthly, 'vi') : ''} />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="cp-r">{vi ? 'Lãi suất (%/năm)' : 'Interest rate (%/year)'}</label>
+        <input id="cp-r" name="cr" type="number" inputmode="decimal" step="0.1" min="0" max="100" class="input" value={c.rate} />
+      </div>
+      <div class="min-w-0">
+        <label class="label" for="cp-y">{vi ? 'Số năm' : 'Years'}</label>
+        <input id="cp-y" name="cy" type="number" inputmode="numeric" step="1" min="1" max="100" class="input" value={c.years} />
+      </div>
+    </form>
+    <div class="card mt-4" data-out="compound" aria-live="polite"></div>
+  </div>
+
+  {/* Kế hoạch FIRE đầy đủ (nâng cao): tính ngay khi tải trang và khi gõ; nút bấm để cuộn tới kết quả. */}
+  <form class="card grid grid-cols-1 gap-4 md:grid-cols-3" data-tool-form data-panel="fire" hidden={mode0 !== 'fire'}>
     {fields.map(([name, label, type, isMoney, step]) => (
-      <div>
+      <div class="min-w-0">
         <label class="label" for={`fire-${name}`}>{label}</label>
         {isMoney
           ? <input id={`fire-${name}`} name={name} class="input" inputmode="numeric" data-money value={fmtNum((p as any)[name], 'vi')} />
-          : <input id={`fire-${name}`} name={name} type={type} step={step} class="input" value={(p as any)[name]} />}
+          : <input id={`fire-${name}`} name={name} type={type} inputmode={step === '1' ? 'numeric' : 'decimal'} step={step} class="input" value={(p as any)[name]} />}
       </div>
     ))}
     <div class="md:col-span-3"><button class="btn-primary" type="submit">{vi ? 'Xem kết quả chi tiết' : 'View detailed result'}</button></div>
@@ -41,7 +76,7 @@ const fields: [string, string, string, boolean, string?][] = [
     <div slot="bottom">
       <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-semibold">{vi ? 'Bảng tăng trưởng tài sản từng năm' : 'Year-by-year growth table'}</h3>
-        <button type="button" class="btn-ghost py-2 text-sm" data-action="csv">⬇ {L.exportCsv}</button>
+        <button type="button" class="btn-ghost min-h-10 py-2 text-sm" data-action="csv">⬇ {L.exportCsv}</button>
       </div>
       <div data-out="table" class="mt-2 max-h-[560px] overflow-y-auto"></div>
     </div>
@@ -49,9 +84,25 @@ const fields: [string, string, string, boolean, string?][] = [
 </div>
 
 <script>
-  import { simulateFire } from '../../lib/fire.js';
-  import { fmtMoney, toCsv, downloadText, escapeHtml } from '../../lib/format.js';
-  import { bindToolForm, showResult } from '../../scripts/form-state.js';
+  import { simulateFire, compound, compoundTable, doublingYears } from '../../lib/fire.js';
+  import { fmtMoney, fmtNum, toCsv, downloadText, escapeHtml } from '../../lib/format.js';
+  import { barStack, statCards } from '../../lib/viz.js';
+  import { showResult, formatMoneyInput } from '../../scripts/form-state.js';
+  import { bindLiveForm } from '../../scripts/live-run.js';
+
+  // Chế độ "Tính lãi kép"
+  const C = {
+    vi: { after: (y: number) => `Sau ${y} năm bạn có`, contributed: 'Tổng tiền đã góp', interest: 'Tiền lãi', total: 'Tổng nhận', split: 'Tiền góp so với tiền lãi',
+      double: (y: string) => `Ở mức lãi này, một khoản tiền không góp thêm tăng gấp đôi sau khoảng ${y} năm.`,
+      year: 'Năm', table: 'Số dư cuối mỗi năm', empty: 'Nhập vốn ban đầu hoặc tiền góp mỗi tháng để xem kết quả.',
+      note: 'Cách tính: lãi nhập gốc hằng tháng, lãi tháng quy đổi từ lãi suất năm (100 triệu ở 8%/năm sau 1 năm thành 108 triệu); tiền góp vào cuối mỗi tháng. Lãi suất giả định không đổi, chưa trừ thuế, phí và lạm phát.',
+      toFire: 'Dùng số này lập kế hoạch nghỉ hưu sớm' },
+    en: { after: (y: number) => `After ${y} year${y > 1 ? 's' : ''} you have`, contributed: 'Total contributed', interest: 'Interest earned', total: 'Final balance', split: 'Contributions vs interest',
+      double: (y: string) => `At this rate, a lump sum with no further deposits doubles in about ${y} years.`,
+      year: 'Year', table: 'Balance at the end of each year', empty: 'Enter a starting amount or a monthly deposit to see the result.',
+      note: 'Method: interest compounds monthly at the monthly equivalent of the annual rate (100 million at 8%/year becomes 108 million after one year); deposits are added at the end of each month. Assumes a constant rate, before tax, fees and inflation.',
+      toFire: 'Use these numbers for an early-retirement plan' }
+  };
 
   const T = {
     vi: { fireNum: 'Con số FIRE (giá hôm nay)', fireAge: 'Tuổi tự do tài chính', notReached: 'Chưa đạt trong 70 năm', final: 'Tài sản sau', yrs: 'năm',
@@ -78,8 +129,38 @@ const fields: [string, string, string, boolean, string?][] = [
     const m = (v: number) => fmtMoney(v, lang);
     const out = (k: string) => root.querySelector<HTMLElement>(`[data-out="${k}"]`)!;
     let last: any = null;
+    let mode = root.dataset.mode0 === 'fire' ? 'fire' : 'compound';
+    const form = root.querySelector<HTMLFormElement>('[data-tool-form]')!;
+    const cForm = root.querySelector<HTMLFormElement>('[data-compound-form]')!;
+    const result = root.querySelector<HTMLElement>('[data-monetized]');
+    const K = C[lang];
 
-    bindToolForm(root.querySelector<HTMLFormElement>('[data-tool-form]')!, (d: any) => {
+    // Lãi kép: 4 ô, kết quả và bảng từng năm hiện ngay khi gõ (compound() trong fire.js).
+    const comp = bindLiveForm(cForm, (d: any) => {
+      const q = { initial: Math.max(0, d.c0 || 0), monthly: Math.max(0, d.cm || 0), annualReturn: Math.min(100, Math.max(0, Number(d.cr) || 0)), years: Math.min(100, Math.max(1, Math.round(Number(d.cy) || 1))) };
+      const box = out('compound');
+      if (!(q.initial > 0 || q.monthly > 0)) { box.innerHTML = `<p class="text-sm text-slate-600">${K.empty}</p>`; return; }
+      const r = compound(q);
+      const rows = compoundTable(q);
+      const dbl = doublingYears(q.annualReturn);
+      box.innerHTML = `<div class="text-sm text-slate-500">${K.after(q.years)}</div>
+        <div class="text-3xl font-extrabold break-words text-brand-700 sm:text-4xl">${m(r.total)}</div>
+        <div class="mt-4">${statCards([
+          { label: K.contributed, value: m(r.contributed), tone: 'brand' },
+          { label: K.interest, value: '+' + m(r.interest), tone: 'green' },
+          { label: K.total, value: m(r.total), tone: 'amber' }
+        ])}</div>
+        ${barStack([{ label: K.contributed, value: r.contributed, color: 'var(--viz-1)' }, { label: K.interest, value: r.interest, color: 'var(--viz-2)' }], { title: K.split, format: m })}
+        ${dbl ? `<p class="mt-3 text-sm text-slate-600">${K.double(fmtNum(dbl, lang, 1))}</p>` : ''}
+        <h3 class="mt-5 mb-2 font-semibold">${K.table}</h3>
+        <div class="table-wrap max-h-[420px] overflow-y-auto"><table class="data-table"><thead class="sticky top-0"><tr><th>${K.year}</th><th class="num">${K.contributed}</th><th class="num">${K.interest}</th><th class="num">${K.total}</th></tr></thead><tbody>
+        ${rows.map((x: any) => `<tr><td>${x.year}</td><td class="num">${m(x.contributed)}</td><td class="num">${m(x.interest)}</td><td class="num font-semibold">${m(x.total)}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="mt-3 text-xs text-slate-500">${K.note}</p>
+        <button type="button" class="btn-ghost mt-3 text-sm" data-action="to-fire">${K.toFire} →</button>`;
+    });
+
+    const fireBind = bindLiveForm(form, (d: any) => {
       const r = simulateFire(d);
       last = r;
       out('summary').innerHTML = `<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -122,7 +203,32 @@ const fields: [string, string, string, boolean, string?][] = [
       out('table').innerHTML = `<div class="table-wrap"><table class="data-table"><thead class="sticky top-0"><tr><th>${L.year}</th><th>${L.age}</th><th class="num">${L.contrib}</th><th class="num">${L.balance}</th><th class="num">${L.target}</th><th class="num">${L.passive}</th></tr></thead><tbody>
         ${rows.map((x: any) => `<tr class="${x.reached ? 'bg-emerald-50' : ''}"><td>${x.year}</td><td>${x.age}</td><td class="num">${m(x.contribution)}</td><td class="num">${m(x.balance)}</td><td class="num">${m(x.target)}</td><td class="num">${m(x.passiveIncomeMonthly)} ${x.year === r.fireYear ? L.reached : ''}</td></tr>`).join('')}
         </tbody></table></div>`;
-      showResult(root);
+      if (mode === 'fire') showResult(root);
+    });
+
+    const setMode = (next: string, sync = true) => {
+      mode = next === 'fire' ? 'fire' : 'compound';
+      root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+      root.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => { el.hidden = el.dataset.panel !== mode; });
+      if (result) result.hidden = mode !== 'fire' || !last;
+      if (sync) (mode === 'fire' ? fireBind : comp).sync();
+    };
+    root.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode!)));
+    // Link chia sẻ quyết định chế độ mở: ?annualExpenses=… là kế hoạch FIRE, ?cy=… là lãi kép.
+    const qs = new URLSearchParams(location.search);
+    setMode(qs.has('annualExpenses') ? 'fire' : qs.has('cy') ? 'compound' : mode, false);
+
+    // Chuyển vốn, tiền góp và lãi suất đang nhập sang form FIRE.
+    out('compound').addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement).closest('[data-action="to-fire"]')) return;
+      const get = (name: string) => (cForm.elements.namedItem(name) as HTMLInputElement).value;
+      const set = (name: string, v: string) => { (form.elements.namedItem(name) as HTMLInputElement).value = v; };
+      set('initial', formatMoneyInput(get('c0')) || '0');
+      set('monthly', formatMoneyInput(get('cm')) || '0');
+      set('annualReturn', get('cr') || '0');
+      setMode('fire', false);
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     root.querySelector('[data-action="csv"]')?.addEventListener('click', () => {

@@ -6,13 +6,13 @@ interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
 const codes = Object.keys(FX.rates);
-const fmt = (x: number | null) => (x ? x.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : '–');
+const fmt = (x: number | null) => (x ? x.toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) : '–');
 // Giờ cập nhật lấy từ feed Vietcombank (giờ Việt Nam), đọc lúc build; trang được build lại mỗi ngày khi fx.json đổi.
 const updated = parseFxTime(FX.updated);
 const updatedText = formatFxTime(FX.updated, lang);
 ---
-<div data-tool="fx" data-lang={lang} class="grid grid-cols-1 gap-5">
-  <div class="card grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+<div data-tool="fx" data-lang={lang} data-source={FX.source} class="grid grid-cols-1 gap-5">
+  <form class="card grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" data-fx-form novalidate>
     <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-2">
       <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><circle cx="28" cy="28" r="22" fill="#0d9488"/><text x="28" y="35" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">$</text><path d="M62 20h44m-7-7 7 7-7 7M106 38H62m7-7-7 7 7 7" stroke="#94a3b8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="28" r="22" fill="#e11d48"/><text x="140" y="35" text-anchor="middle" font-size="20" font-weight="800" fill="#fde68a">₫</text><rect x="176" y="14" width="58" height="28" rx="5" fill="#eef6ff" stroke="#2f6bff" stroke-width="2"/><path d="M184 34l10-8 8 5 10-11 14 6" stroke="#2f6bff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span class="inline-flex flex-wrap items-center gap-x-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
@@ -21,12 +21,18 @@ const updatedText = formatFxTime(FX.updated, lang);
       </span>
     </div>
     {updated && <p class="sm:col-span-3 text-sm font-semibold text-amber-800" data-fx-stale data-ts={updated.ms} hidden>{vi ? `Bảng tỷ giá này đã hơn 3 ngày chưa được cập nhật. Hãy xem lại trên website ${FX.source} trước khi giao dịch.` : `These rates have not been refreshed for more than 3 days. Check the ${FX.source} website before you trade.`}</p>}
-    <div class="min-w-0"><label class="label">{vi ? 'Số tiền' : 'Amount'}</label><input class="input w-full min-w-0 text-2xl" type="number" min="0" step="any" value="100" data-v /><select class="input mt-2 w-full min-w-0" data-cur>{codes.map((c) => <option value={c} selected={c === 'USD'}>{c} – {(FX.rates as any)[c].name}</option>)}</select></div>
-    <button type="button" class="btn-ghost text-xl" data-swap aria-label="swap">⇄</button>
-    <div class="min-w-0"><label class="label" data-tolabel>VND</label><div class="input bg-slate-50 text-2xl font-bold text-brand-700" data-res>—</div><div class="mt-2 text-sm text-slate-500" data-dir></div></div>
+    <div class="min-w-0">
+      <label class="label" for={`fx-v-${lang}`}>{vi ? 'Số tiền' : 'Amount'} (<span data-fromlabel>USD</span>)</label>
+      <input id={`fx-v-${lang}`} class="input w-full min-w-0 text-2xl" name="v" type="text" inputmode="decimal" autocomplete="off" value="100" />
+      <select class="input mt-2 w-full min-w-0" name="cur" aria-label={vi ? 'Loại ngoại tệ' : 'Currency'}>{codes.map((c) => <option value={c} selected={c === 'USD'}>{c} – {(FX.rates as any)[c].name}</option>)}</select>
+      {/* dir: to = ngoại tệ → VND, from = VND → ngoại tệ. Nằm trong form để form-state.js ghi lên URL. */}
+      <input type="hidden" name="dir" value="to" />
+    </div>
+    <button type="button" class="btn-ghost min-h-11 text-xl sm:mt-7" data-swap aria-label={vi ? 'Đổi chiều quy đổi' : 'Swap direction'}>⇄</button>
+    <div class="min-w-0" aria-live="polite"><div class="label" data-tolabel>VND</div><div class="grid grid-cols-1 gap-2" data-res></div></div>
     <div class="sm:col-span-3" data-stats></div>
-  </div>
-  <p class="text-xs text-slate-500">{vi ? `Tỷ giá tham khảo công khai của ${FX.source}, lấy tự động mỗi ngày (không theo thời gian thực). Đổi ngoại tệ sang VND dùng giá mua chuyển khoản, đổi VND sang ngoại tệ dùng giá bán. Giá giao dịch thực tế tại ngân hàng có thể khác.` : `Public reference rates from ${FX.source}, fetched once a day (not real-time). Foreign currency to VND uses the transfer buy rate; VND to foreign currency uses the sell rate. Actual bank rates may differ.`}</p>
+  </form>
+  <p class="text-xs text-slate-500">{vi ? `Tỷ giá tham khảo công khai của ${FX.source}, lấy tự động mỗi ngày (không theo thời gian thực). Đổi ngoại tệ sang VND: hiện riêng số tiền theo giá mua tiền mặt và giá mua chuyển khoản. Đổi VND sang ngoại tệ: dùng giá bán. Giá giao dịch thực tế tại ngân hàng có thể khác.` : `Public reference rates from ${FX.source}, fetched once a day (not real-time). Foreign currency to VND is shown separately at the cash buy rate and the transfer buy rate; VND to foreign currency uses the sell rate. Actual bank rates may differ.`}</p>
   <div class="card"><div class="table-wrap"><table class="data-table">
     <thead><tr><th>{vi ? 'Ngoại tệ' : 'Currency'}</th><th class="num">{vi ? 'Mua tiền mặt' : 'Buy cash'}</th><th class="num">{vi ? 'Mua chuyển khoản' : 'Buy transfer'}</th><th class="num">{vi ? 'Bán' : 'Sell'}</th></tr></thead>
     <tbody data-fx-tbody>{codes.map((c) => { const r = (FX.rates as any)[c]; return <tr data-fx-row={c}><td class="font-semibold">{c}</td><td class="num" data-c="buy">{fmt(r.buy)}</td><td class="num" data-c="transfer">{fmt(r.transfer)}</td><td class="num" data-c="sell">{fmt(r.sell)}</td></tr>; })}</tbody>
@@ -39,31 +45,62 @@ const updatedText = formatFxTime(FX.updated, lang);
 
 <script>
   import { statCards } from '../../lib/viz.js';
+  import { escapeHtml, fmtMoney } from '../../lib/format.js';
+  import { parseLocaleNumber } from '../../lib/num-input.js';
+  import { foreignToVnd, vndToForeign } from '../../lib/fx-convert.js';
+  import { bindLiveForm } from '../../scripts/live-run.js';
   document.querySelectorAll<HTMLElement>('[data-tool="fx"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
+    const SRC = root.dataset.source || 'Vietcombank';
     const R = JSON.parse(root.querySelector('[data-fx]')!.textContent || '{}');
     const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-    const v = $<HTMLInputElement>('[data-v]'), cur = $<HTMLSelectElement>('[data-cur]');
+    const form = $<HTMLFormElement>('[data-fx-form]');
+    const dirEl = form.elements.namedItem('dir') as HTMLInputElement;
     // Cảnh báo khi trang đang xem dùng tỷ giá cũ hơn 3 ngày (cùng ngưỡng với scripts/expiry-check.mjs).
     const stale = root.querySelector<HTMLElement>('[data-fx-stale]');
     const ts = Number(stale?.dataset.ts);
     if (stale && ts > 0 && Date.now() - ts > 3 * 86400000) stale.hidden = false;
-    let toVnd = true;
-    const calc = () => {
-      const r = R[cur.value], x = Number(v.value);
-      if (!r || !(x >= 0)) { $('[data-res]').textContent = '—'; return; }
-      const res = toVnd ? x * r.transfer : x / r.sell;
-      $('[data-res]').textContent = res.toLocaleString('vi-VN', { maximumFractionDigits: toVnd ? 0 : 2 }) + (toVnd ? ' ₫' : ' ' + cur.value);
-      $('[data-tolabel]').textContent = toVnd ? 'VND' : cur.value;
+    const loc = vi ? 'vi-VN' : 'en-US'; // cùng kiểu số với bảng tỷ giá bên dưới
+    const rate = (x: number | null) => (x ? x.toLocaleString(loc, { maximumFractionDigits: 2 }) : '–');
+    const box = (label: string, value: string, strong = true) => `<div class="min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"><div class="text-xs text-slate-500">${label}</div><div class="${strong ? 'text-2xl font-bold text-brand-700' : 'text-sm font-semibold text-amber-800'} break-words">${value}</div></div>`;
+    // Bảng Vietcombank có 3 giá: mua tiền mặt (buy), mua chuyển khoản (transfer), bán (sell). Mỗi kết quả ghi rõ dùng giá nào;
+    // ngoại tệ không có giá mua tiền mặt thì nói rõ, không tự suy ra.
+    const calc = (d: any) => {
+      const code = String(d.cur || ''), cur = escapeHtml(code);
+      const r = R[code], x = parseLocaleNumber(d.v, vi ? 'vi' : 'en');
+      const toVnd = d.dir !== 'from';
+      $('[data-fromlabel]').textContent = toVnd ? code : 'VND';
+      $('[data-tolabel]').textContent = toVnd ? (vi ? `Bán ${code} cho ngân hàng, nhận về` : `Selling ${code} to the bank, you get`) : (vi ? `Mua ${code} của ngân hàng, nhận về` : `Buying ${code} from the bank, you get`);
+      if (!r || !(x >= 0)) { $('[data-res]').innerHTML = box(vi ? 'Nhập số tiền để quy đổi' : 'Enter an amount', '—'); return; }
+      const money = (n: number) => fmtMoney(n, vi ? 'vi' : 'en');
+      if (toVnd) {
+        const c = foreignToVnd(r, x);
+        const gap = c.cash !== null && c.transfer !== null && c.transfer > c.cash
+          ? `<p class="text-xs text-slate-500">${vi ? `Bán tiền mặt nhận ít hơn chuyển khoản ${money(c.transfer - c.cash)} (${((1 - c.cash / c.transfer) * 100).toLocaleString(loc, { maximumFractionDigits: 2 })}%).` : `Cash gets ${money(c.transfer - c.cash)} less than a transfer (${((1 - c.cash / c.transfer) * 100).toLocaleString(loc, { maximumFractionDigits: 2 })}%).`}</p>` : '';
+        $('[data-res]').innerHTML =
+          (c.cash !== null
+            ? box(vi ? `Tiền mặt (giá mua tiền mặt ${rate(c.cashRate)})` : `Cash (cash buy rate ${rate(c.cashRate)})`, money(c.cash))
+            : box(vi ? 'Tiền mặt' : 'Cash', vi ? `Bảng tỷ giá ${escapeHtml(SRC)} không niêm yết giá mua tiền mặt ${cur}.` : `The ${escapeHtml(SRC)} table lists no cash buy rate for ${cur}.`, false))
+          + (c.transfer !== null ? box(vi ? `Chuyển khoản (giá mua chuyển khoản ${rate(c.transferRate)})` : `Transfer (transfer buy rate ${rate(c.transferRate)})`, money(c.transfer)) : '')
+          + gap;
+      } else {
+        const c = vndToForeign(r, x);
+        $('[data-res]').innerHTML = c.foreign !== null
+          ? box(vi ? `Theo giá bán ${rate(c.sellRate)}` : `At the sell rate ${rate(c.sellRate)}`, `${c.foreign.toLocaleString(loc, { maximumFractionDigits: 2 })} ${cur}`)
+          : box(vi ? 'Giá bán' : 'Sell rate', '—');
+      }
       $('[data-stats]').innerHTML = statCards([
-        { label: vi ? 'Mua chuyển khoản' : 'Buy (transfer)', value: r.transfer ? r.transfer.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : '–', tone: 'green' },
-        { label: vi ? 'Giá bán' : 'Sell', value: r.sell ? r.sell.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : '–', tone: 'amber' },
-        { label: vi ? 'Chênh lệch mua–bán' : 'Buy–sell spread', value: r.transfer && r.sell ? (r.sell - r.transfer).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) : '–', tone: 'sky' }
+        { label: vi ? 'Mua tiền mặt' : 'Buy (cash)', value: rate(r.buy), tone: 'sky' },
+        { label: vi ? 'Mua chuyển khoản' : 'Buy (transfer)', value: rate(r.transfer), tone: 'green' },
+        { label: vi ? 'Giá bán' : 'Sell', value: rate(r.sell), tone: 'amber' }
       ]);
-      $('[data-dir]').textContent = toVnd ? `${vi ? 'Đổi' : 'Convert'} ${cur.value} → VND (${r.transfer.toLocaleString('vi-VN', { maximumFractionDigits: 2 })})` : `VND → ${cur.value} (${r.sell.toLocaleString('vi-VN', { maximumFractionDigits: 2 })})`;
     };
-    $('[data-swap]').addEventListener('click', () => { toVnd = !toVnd; calc(); });
-    v.addEventListener('input', calc); cur.addEventListener('change', calc);
-    calc();
+    // Tính ngay khi gõ; số tiền, loại ngoại tệ và chiều đổi được ghi lên URL (form-state.js) để chia sẻ đúng kết quả.
+    // keepDefaults: link rút gọn như ?cur=JPY vẫn mở với số tiền mặc định.
+    bindLiveForm(form, calc, { keepDefaults: true });
+    $('[data-swap]').addEventListener('click', () => {
+      dirEl.value = dirEl.value === 'from' ? 'to' : 'from';
+      form.dispatchEvent(new Event('input', { bubbles: true }));
+    });
   });
 </script>

@@ -1,56 +1,82 @@
 ---
+import { PERCENT_ROWS, percentFormula } from '../../lib/percent.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
-// Each row: [id, label parts around inputs a and b]
-const rows = vi
-  ? [['of', '', '% của', ''], ['ratio', '', 'là bao nhiêu % của', ''], ['change', 'Từ', 'lên/xuống', ''], ['discount', 'Giá', 'giảm', '%'], ['add', '', 'cộng thêm', '%']]
-  : [['of', '', '% of', ''], ['ratio', '', 'is what % of', ''], ['change', 'From', 'to', ''], ['discount', 'Price', 'minus', '%'], ['add', '', 'plus', '%']];
+// Mỗi dòng: chữ trước ô a, giữa hai ô, sau ô b; công thức bằng lời; số ví dụ [a, b] (ví dụ được tính bằng percentFormula lúc build).
+type Row = { pre: string; mid: string; post: string; rule: string; ex: [number, number] };
+const ROWS: Record<string, Row> = vi
+  ? {
+      of: { pre: '', mid: '% của', post: '', rule: 'số × phần trăm ÷ 100', ex: [20, 1500000] },
+      ratio: { pre: '', mid: 'là bao nhiêu % của', post: '', rule: 'số thứ nhất ÷ số thứ hai × 100', ex: [30, 120] },
+      change: { pre: 'Từ', mid: 'lên/xuống', post: '', rule: '(số mới − số cũ) ÷ số cũ × 100', ex: [80, 100] },
+      discount: { pre: 'Giá', mid: 'giảm', post: '%', rule: 'giá × (100 − % giảm) ÷ 100', ex: [800000, 20] },
+      add: { pre: '', mid: 'cộng thêm', post: '%', rule: 'số × (100 + %) ÷ 100', ex: [500000, 10] },
+      orig: { pre: 'Giá sau giảm', mid: 'khi đã giảm', post: '% → giá gốc', rule: 'giá sau giảm ÷ (100 − % giảm) × 100', ex: [800000, 20] },
+      net: { pre: 'Số tiền', mid: 'đã gồm', post: '% thuế, phí → số trước khi cộng', rule: 'số đã gồm ÷ (100 + %) × 100', ex: [1100000, 10] }
+    }
+  : {
+      of: { pre: '', mid: '% of', post: '', rule: 'number × percent ÷ 100', ex: [20, 1500] },
+      ratio: { pre: '', mid: 'is what % of', post: '', rule: 'first number ÷ second number × 100', ex: [30, 120] },
+      change: { pre: 'From', mid: 'to', post: '', rule: '(new − old) ÷ old × 100', ex: [80, 100] },
+      discount: { pre: 'Price', mid: 'minus', post: '%', rule: 'price × (100 − discount %) ÷ 100', ex: [80, 20] },
+      add: { pre: '', mid: 'plus', post: '%', rule: 'number × (100 + %) ÷ 100', ex: [50, 10] },
+      orig: { pre: 'Sale price', mid: 'after', post: '% off → original price', rule: 'sale price ÷ (100 − discount %) × 100', ex: [80, 20] },
+      net: { pre: 'Amount', mid: 'includes', post: '% tax or fee → amount before it', rule: 'amount ÷ (100 + %) × 100', ex: [110, 10] }
+    };
+const fmt = (x: number) => x.toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 });
 ---
-<div data-tool="percent" data-lang={lang} class="grid gap-3">
+<form data-tool="percent" data-lang={lang} class="grid grid-cols-1 gap-3" novalidate>
   <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><circle cx="30" cy="28" r="22" fill="none" stroke="#e2e8f0" stroke-width="10"/><circle cx="30" cy="28" r="22" fill="none" stroke="#2f6bff" stroke-width="10" stroke-dasharray="104 139" transform="rotate(-90 30 28)"/><text x="30" y="33" text-anchor="middle" font-size="14" font-weight="800" fill="#1a45b8">%</text><rect x="70" y="10" width="100" height="10" rx="5" fill="#e2e8f0"/><rect x="70" y="10" width="64" height="10" rx="5" fill="#0d9488"/><rect x="70" y="30" width="100" height="10" rx="5" fill="#e2e8f0"/><rect x="70" y="30" width="38" height="10" rx="5" fill="#d97706"/><rect x="186" y="10" width="44" height="34" rx="6" fill="#ffe4e6" stroke="#e11d48" stroke-width="2.5"/><text x="208" y="33" text-anchor="middle" font-size="14" font-weight="800" fill="#be123c">-20</text></svg>
-  {rows.map(([id, pre, mid, post]) => (
-    <form class="card flex min-w-0 flex-wrap items-center gap-2" data-row={id}>
-      {pre && <span class="text-slate-600">{pre}</span>}
-      <input class="input w-32" name="a" type="number" step="any" aria-label={vi ? "Số thứ nhất" : "First number"} />
-      <span class="text-slate-600">{mid}</span>
-      <input class="input w-32" name="b" type="number" step="any" aria-label={vi ? "Số thứ hai" : "Second number"} />
-      {post && <span class="text-slate-600">{post}</span>}
+  <p class="text-sm text-slate-600">{vi ? 'Gõ số vào hai ô của phép tính bạn cần, kết quả hiện ngay. Có thể gõ 1.500.000 hoặc 12,5.' : 'Type two numbers into the row you need; the result appears as you type. You can type 1,500,000 or 12.5.'}</p>
+  {PERCENT_ROWS.map((id) => { const r = ROWS[id]; return (
+    <div class="card flex min-w-0 flex-wrap items-center gap-2" data-row={id}>
+      {r.pre && <span class="text-slate-600">{r.pre}</span>}
+      <input class="input w-32" name={`${id}_a`} type="text" inputmode="decimal" autocomplete="off" placeholder={fmt(r.ex[0])} aria-label={vi ? 'Số thứ nhất' : 'First number'} />
+      <span class="text-slate-600">{r.mid}</span>
+      <input class="input w-32" name={`${id}_b`} type="text" inputmode="decimal" autocomplete="off" placeholder={fmt(r.ex[1])} aria-label={vi ? 'Số thứ hai' : 'Second number'} />
+      {r.post && <span class="text-slate-600">{r.post}</span>}
       <span class="text-slate-400">=</span>
-      <output class="min-w-24 text-xl font-bold text-brand-700" data-r></output>
+      <output class="min-w-24 text-xl font-bold break-words text-brand-700" data-r></output>
+      <p class="w-full min-w-0 text-sm font-medium break-words text-slate-800 empty:hidden" data-w></p>
+      <p class="w-full min-w-0 text-xs break-words text-slate-500">{vi ? 'Công thức' : 'Formula'}: {r.rule}. {vi ? 'Ví dụ' : 'Example'}: {percentFormula(id, r.ex[0], r.ex[1], fmt, lang)}.</p>
       <div class="w-full min-w-0 empty:hidden" data-v></div>
-    </form>
-  ))}
-</div>
+    </div>
+  ); })}
+</form>
 
 <script>
   import { progress, bars, barStack } from '../../lib/viz.js';
-  document.querySelectorAll<HTMLElement>('[data-tool="percent"]').forEach((root) => {
-    const vi = root.dataset.lang !== 'en';
-    const fmt = (x: number) => Number.isFinite(x) ? x.toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) : '—';
-    const F: Record<string, (a: number, b: number) => string> = {
-      of: (a, b) => fmt((a * b) / 100),
-      ratio: (a, b) => fmt((a / b) * 100) + '%',
-      change: (a, b) => { const p = ((b - a) / a) * 100; return (p > 0 ? '+' : '') + fmt(p) + '%'; },
-      discount: (a, b) => fmt(a * (1 - b / 100)),
-      add: (a, b) => fmt(a * (1 + b / 100))
-    };
-    // Minh họa nhỏ dưới từng dòng (chỉ khi số hợp lệ, dương); dùng đúng các giá trị đã tính ở F.
+  import { percentCalc, percentFormula } from '../../lib/percent.js';
+  import { parseLocaleNumber } from '../../lib/num-input.js';
+  import { bindLiveForm } from '../../scripts/live-run.js';
+  document.querySelectorAll<HTMLFormElement>('form[data-tool="percent"]').forEach((form) => {
+    const lang = form.dataset.lang === 'en' ? 'en' : 'vi';
+    const vi = lang === 'vi';
+    // Số nhỏ hơn 1 giữ thêm chữ số thập phân để không bị làm tròn thành 0.
+    const fmt = (x: number) => Number.isFinite(x) ? x.toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: x !== 0 && Math.abs(x) < 1 ? 6 : 2 }) : '—';
+    // Minh họa nhỏ dưới từng dòng (chỉ khi số hợp lệ, dương); dùng đúng giá trị percentCalc trả về.
     const ok = (...x: number[]) => x.every((v) => Number.isFinite(v) && v > 0);
-    const viz = (row: string, a: number, b: number) => {
-      if (row === 'of' && ok(a, b) && a <= 100) return progress(a / 100, `${fmt(a)}% ${vi ? 'của' : 'of'} ${fmt(b)} = ${fmt((a * b) / 100)}`);
+    const viz = (row: string, a: number, b: number, value: number) => {
+      if (row === 'of' && ok(a, b) && a <= 100) return progress(a / 100, `${fmt(a)}% ${vi ? 'của' : 'of'} ${fmt(b)} = ${fmt(value)}`);
       if (row === 'ratio' && ok(a, b) && a <= b) return progress(a / b, `${fmt(a)} / ${fmt(b)}`);
       if (row === 'change' && ok(a, b)) return bars([{ label: vi ? 'Ban đầu' : 'Before', value: a, color: 'var(--viz-6)' }, { label: vi ? 'Sau' : 'After', value: b, color: b >= a ? 'var(--viz-2)' : 'var(--viz-4)' }], { format: fmt });
-      if (row === 'discount' && ok(a, b) && b <= 100) return barStack([{ label: vi ? 'Phải trả' : 'You pay', value: a * (1 - b / 100), color: 'var(--viz-1)' }, { label: vi ? 'Tiết kiệm' : 'You save', value: (a * b) / 100, color: 'var(--viz-3)' }], { format: fmt });
-      if (row === 'add' && ok(a, b)) return barStack([{ label: vi ? 'Giá gốc' : 'Base', value: a, color: 'var(--viz-1)' }, { label: vi ? `Cộng thêm ${fmt(b)}%` : `Plus ${fmt(b)}%`, value: (a * b) / 100, color: 'var(--viz-3)' }], { format: fmt });
+      if (row === 'discount' && ok(a, b) && b <= 100) return barStack([{ label: vi ? 'Phải trả' : 'You pay', value, color: 'var(--viz-1)' }, { label: vi ? 'Tiết kiệm' : 'You save', value: a - value, color: 'var(--viz-3)' }], { format: fmt });
+      if (row === 'add' && ok(a, b)) return barStack([{ label: vi ? 'Giá gốc' : 'Base', value: a, color: 'var(--viz-1)' }, { label: vi ? `Cộng thêm ${fmt(b)}%` : `Plus ${fmt(b)}%`, value: value - a, color: 'var(--viz-3)' }], { format: fmt });
+      if (row === 'orig' && ok(a, b) && b < 100) return barStack([{ label: vi ? 'Giá sau giảm' : 'Sale price', value: a, color: 'var(--viz-1)' }, { label: vi ? `Đã giảm ${fmt(b)}%` : `${fmt(b)}% off`, value: value - a, color: 'var(--viz-3)' }], { format: fmt });
+      if (row === 'net' && ok(a, b)) return barStack([{ label: vi ? 'Trước khi cộng' : 'Before', value, color: 'var(--viz-1)' }, { label: vi ? `Phần ${fmt(b)}% cộng thêm` : `The ${fmt(b)}% added`, value: a - value, color: 'var(--viz-3)' }], { format: fmt });
       return '';
     };
-    root.querySelectorAll<HTMLFormElement>('[data-row]').forEach((form) => {
-      form.addEventListener('submit', (e) => e.preventDefault());
-      form.addEventListener('input', () => {
-        const a = (form.elements.namedItem('a') as HTMLInputElement).value, b = (form.elements.namedItem('b') as HTMLInputElement).value;
-        form.querySelector('[data-r]')!.textContent = a !== '' && b !== '' ? F[form.dataset.row!](Number(a), Number(b)) : '';
-        form.querySelector('[data-v]')!.innerHTML = a !== '' && b !== '' ? viz(form.dataset.row!, Number(a), Number(b)) : '';
+    // Một form cho mọi dòng: thông số ghi lên URL (form-state.js), mở link là thấy lại đúng phép tính.
+    bindLiveForm(form, (d: any) => {
+      form.querySelectorAll<HTMLElement>('[data-row]').forEach((el) => {
+        const row = el.dataset.row!;
+        const sa = String(d[`${row}_a`] ?? '').trim(), sb = String(d[`${row}_b`] ?? '').trim();
+        const a = parseLocaleNumber(sa, lang), b = parseLocaleNumber(sb, lang);
+        const r = sa && sb ? percentCalc(row, a, b) : null;
+        el.querySelector('[data-r]')!.textContent = r ? (row === 'change' && r.value > 0 ? '+' : '') + fmt(r.value) + (r.pct ? '%' : '') : sa && sb ? '—' : '';
+        el.querySelector('[data-w]')!.textContent = r ? percentFormula(row, a, b, fmt, lang) : '';
+        el.querySelector('[data-v]')!.innerHTML = r ? viz(row, a, b, r.value) : '';
       });
     });
   });

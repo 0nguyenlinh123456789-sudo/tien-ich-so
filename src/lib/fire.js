@@ -169,3 +169,22 @@ export function compound({ initial, monthly, annualReturn, years }) {
   return { total, contributed, interest: total - contributed };
 }
 
+/**
+ * Bảng lãi kép từng năm cho chế độ "Tính lãi kép": mỗi dòng là compound() ở mốc cuối năm đó.
+ * Cùng quy ước với compound(): lãi nhập gốc hằng tháng (lãi tháng quy đổi từ lãi năm), tiền góp vào cuối mỗi tháng.
+ * @returns {{ year: number, contributed: number, interest: number, total: number }[]}
+ */
+export function compoundTable({ initial, monthly, annualReturn, years }) {
+  const p = { initial: Math.max(0, Number(initial) || 0), monthly: Math.max(0, Number(monthly) || 0), annualReturn: Math.max(-99, Number(annualReturn) || 0) };
+  const n = Math.min(100, Math.max(0, Math.round(Number(years) || 0)));
+  const rows = [];
+  for (let y = 1; y <= n; y++) rows.push({ year: y, ...compound({ ...p, years: y }) });
+  return rows;
+}
+
+/** Số năm để một khoản tiền (không góp thêm) tăng gấp đôi ở lãi kép annualReturn %/năm; null nếu lãi ≤ 0. */
+export function doublingYears(annualReturn) {
+  const r = Number(annualReturn) / 100;
+  return r > 0 ? Math.log(2) / Math.log(1 + r) : null;
+}
+

@@ -139,29 +139,41 @@ export function buildRecordContent(record, opts = {}) {
     case 'loan': {
       const c = compareLoans({ principal: p.principal, annualRate: p.rate, months: p.months, promoMonths: p.promoMonths || 0, promoRate: p.promoRate || 0 });
       const years = (Number(p.months) / 12).toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 1 });
+      // Khoản vay tiêu dùng ngắn hạn (≤ 60 tháng, không ưu đãi) hay được báo giá theo lãi phẳng: thêm phép so để người đọc
+      // đối chiếu báo giá của công ty tài chính với lãi suất ngân hàng. effectiveRate = lãi suất tương đương trên dư nợ giảm dần.
+      const flat = Number(p.months) <= 60 && !(Number(p.promoMonths) > 0) && c.flat.totalInterest > 0 ? c.flat : null;
+      const effTxt = flat ? fmtNum(flat.effectiveRate, lang, 2) : '';
+      // Mức 40% thu nhập là thông lệ thẩm định của ngân hàng, không phải giới hạn luật định – luôn ghi rõ như vậy.
       out = vi
         ? {
             h1: `Vay ${m(p.principal)} trong ${years} năm, lãi suất ${p.rate}%/năm trả bao nhiêu mỗi tháng?`,
             intro: [
               `Khoản vay <b>${m(p.principal)}</b>, thời hạn ${p.months} tháng, lãi suất ${p.rate}%/năm: nếu trả theo <b>dư nợ giảm dần</b>, kỳ đầu bạn trả ${m(c.reducing.firstPayment)} và giảm dần còn ${m(c.reducing.lastPayment)} ở kỳ cuối; tổng lãi ${m(c.reducing.totalInterest)}.`,
               `Nếu trả theo <b>niên kim (trả đều)</b>, mỗi tháng trả cố định khoảng ${m(c.annuity.firstPayment)}, tổng lãi ${m(c.annuity.totalInterest)} – cao hơn ${m(c.annuity.totalInterest - c.reducing.totalInterest)} so với dư nợ giảm dần.`,
-              `Theo nguyên tắc an toàn, khoản trả hằng tháng không nên vượt 40% thu nhập; tức thu nhập tối thiểu khoảng ${m(c.annuity.firstPayment / 0.4)}/tháng cho khoản vay này.`
+              `Nhiều ngân hàng ước lượng tổng tiền trả nợ hằng tháng không quá khoảng 40% thu nhập (thông lệ thẩm định, không phải giới hạn do luật quy định); theo cách đó cần thu nhập khoảng ${m(c.annuity.firstPayment / 0.4)}/tháng cho khoản vay này.`,
+              ...(flat ? [`Nếu mức ${p.rate}%/năm là <b>lãi phẳng</b> (tính trên dư nợ ban đầu, thường gặp ở vay tiêu dùng và mua trả góp), mỗi tháng bạn trả ${m(flat.firstPayment)}, tổng lãi ${m(flat.totalInterest)} – tương đương khoảng <b>${effTxt}%/năm</b> nếu tính trên dư nợ giảm dần như ngân hàng.`] : [])
             ],
             table: [
               ['Số tiền vay', m(p.principal)], ['Thời hạn', `${p.months} tháng`], ['Lãi suất', `${p.rate}%/năm`],
               ['Kỳ đầu (dư nợ giảm dần)', m(c.reducing.firstPayment)], ['Tổng lãi (dư nợ giảm dần)', m(c.reducing.totalInterest)],
-              ['Trả đều (niên kim)', m(c.annuity.firstPayment)], ['Tổng lãi (niên kim)', m(c.annuity.totalInterest)]
+              ['Trả đều (niên kim)', m(c.annuity.firstPayment)], ['Tổng lãi (niên kim)', m(c.annuity.totalInterest)],
+              ...(flat ? [['Trả mỗi tháng nếu là lãi phẳng', m(flat.firstPayment)], ['Tổng lãi nếu là lãi phẳng', m(flat.totalInterest)], ['Lãi phẳng quy ra dư nợ giảm dần', `${effTxt}%/năm`]] : [])
             ],
-            faq: [{ q: `Vay ${m(p.principal)} mỗi tháng trả bao nhiêu?`, a: `Từ ${m(c.annuity.firstPayment)} (trả đều) đến ${m(c.reducing.firstPayment)} kỳ đầu (dư nợ giảm dần).` }]
+            faq: [
+              { q: `Vay ${m(p.principal)} mỗi tháng trả bao nhiêu?`, a: `Từ ${m(c.annuity.firstPayment)} (trả đều) đến ${m(c.reducing.firstPayment)} kỳ đầu (dư nợ giảm dần).` },
+              ...(flat ? [{ q: `Lãi phẳng ${p.rate}%/năm khác gì ${p.rate}%/năm trên dư nợ giảm dần?`, a: `Lãi phẳng luôn tính trên số tiền vay ban đầu nên tổng lãi là ${m(flat.totalInterest)}, so với ${m(c.reducing.totalInterest)} khi tính trên dư nợ giảm dần. Quy đổi ra, lãi phẳng ${p.rate}%/năm trong ${p.months} tháng tương đương khoảng ${effTxt}%/năm.` }] : [])
+            ]
           }
         : {
             h1: `Borrow ${m(p.principal)} for ${years} years at ${p.rate}%: monthly payment`,
             intro: [
               `Declining balance: first payment ${m(c.reducing.firstPayment)}, total interest ${m(c.reducing.totalInterest)}.`,
               `Annuity: fixed payment ${m(c.annuity.firstPayment)}, total interest ${m(c.annuity.totalInterest)}.`,
-              `Recommended minimum monthly income (40% rule): ${m(c.annuity.firstPayment / 0.4)}.`
+              `Monthly income needed if repayments are kept to 40% of income (a common bank rule of thumb, not a legal limit): ${m(c.annuity.firstPayment / 0.4)}.`,
+              ...(flat ? [`If ${p.rate}% is a flat rate (charged on the original amount): ${m(flat.firstPayment)} a month, total interest ${m(flat.totalInterest)}, about ${effTxt}%/year on a declining balance.`] : [])
             ],
-            table: [['Principal', m(p.principal)], ['Term', `${p.months} months`], ['Rate', `${p.rate}%`], ['First payment (declining)', m(c.reducing.firstPayment)], ['Annuity payment', m(c.annuity.firstPayment)], ['Total interest (annuity)', m(c.annuity.totalInterest)]],
+            table: [['Principal', m(p.principal)], ['Term', `${p.months} months`], ['Rate', `${p.rate}%`], ['First payment (declining)', m(c.reducing.firstPayment)], ['Annuity payment', m(c.annuity.firstPayment)], ['Total interest (annuity)', m(c.annuity.totalInterest)],
+              ...(flat ? [['Monthly payment at a flat rate', m(flat.firstPayment)], ['Flat rate as a declining-balance rate', `${effTxt}%/year`]] : [])],
             faq: [{ q: `Monthly payment on ${m(p.principal)}?`, a: `${m(c.annuity.firstPayment)} with equal payments.` }]
           };
       break;
