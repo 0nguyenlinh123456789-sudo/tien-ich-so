@@ -2,9 +2,16 @@
 // Tính tiền nước sinh hoạt. Logic: src/lib/water.js
 // HN: QĐ 3541/QĐ-UBND (2023); TP.HCM: QĐ 25/2019/QĐ-UBND; HP: QĐ 05/2024/QĐ-UBND; NĐ 346/2025/NĐ-CP; Luật GTGT 48/2024/QH15
 import { CUSTOM_DEFAULT } from '../../lib/water.js';
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
+// Trang "Tiền nước Hà Nội X m³" / "TP.HCM N người X m³" truyền { region, m3, people }. Script luôn tính ngay khi tải.
+const REGIONS = ['hanoi', 'hcm', 'haiphong_urban', 'haiphong_rural', 'custom'];
+const num = (v: any) => (v == null || v === '' ? NaN : Number(v));
+const region0 = REGIONS.includes(preset.region) ? preset.region : 'hanoi';
+const m30 = Number.isFinite(num(preset.m3)) && num(preset.m3) >= 0 && num(preset.m3) <= 1e6 ? String(num(preset.m3)) : '15';
+const ppl = Math.trunc(num(preset.people));
+const people0 = ppl >= 1 && ppl <= 100 ? String(ppl) : '4';
 const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
 ---
 <div data-tool="water" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
@@ -12,20 +19,20 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M30 4C22 18 14 27 14 36a16 16 0 0 0 32 0c0-9-8-18-16-32z" fill="#0284c7"/><path d="M22 36a8 8 0 0 0 8 8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="62" y="40" width="34" height="12" rx="3" fill="#93b8ff"/><rect x="102" y="32" width="34" height="20" rx="3" fill="#2f6bff"/><rect x="142" y="22" width="34" height="30" rx="3" fill="#0d9488"/><rect x="182" y="10" width="34" height="42" rx="3" fill="#1a45b8"/><path d="M58 53h170" stroke="#cbd5e1" stroke-width="2"/></svg>
     <div class="min-w-0"><label class="label">{vi ? 'Khu vực' : 'Area'}</label>
       <select class="input w-full min-w-0" name="region">
-        <option value="hanoi">Hà Nội</option>
-        <option value="hcm">{vi ? 'TP.HCM (vùng Sawaco)' : 'Ho Chi Minh City (Sawaco area)'}</option>
-        <option value="haiphong_urban">{vi ? 'Hải Phòng – đô thị' : 'Hai Phong – urban'}</option>
-        <option value="haiphong_rural">{vi ? 'Hải Phòng – nông thôn' : 'Hai Phong – rural'}</option>
-        <option value="custom">{vi ? 'Tỉnh khác – tự nhập biểu giá' : 'Other province – enter tariff'}</option>
+        <option value="hanoi" selected={region0 === 'hanoi'}>Hà Nội</option>
+        <option value="hcm" selected={region0 === 'hcm'}>{vi ? 'TP.HCM (vùng Sawaco)' : 'Ho Chi Minh City (Sawaco area)'}</option>
+        <option value="haiphong_urban" selected={region0 === 'haiphong_urban'}>{vi ? 'Hải Phòng – đô thị' : 'Hai Phong – urban'}</option>
+        <option value="haiphong_rural" selected={region0 === 'haiphong_rural'}>{vi ? 'Hải Phòng – nông thôn' : 'Hai Phong – rural'}</option>
+        <option value="custom" selected={region0 === 'custom'}>{vi ? 'Tỉnh khác – tự nhập biểu giá' : 'Other province – enter tariff'}</option>
       </select></div>
     <div class="min-w-0"><label class="label">{vi ? 'Chế độ' : 'Mode'}</label>
       <div class="flex gap-2">
         <label class={blk}><input type="radio" name="mode" value="fwd" class="mr-2" checked />{vi ? 'Biết số m³' : 'From m³'}</label>
         <label class={blk}><input type="radio" name="mode" value="inv" class="mr-2" />{vi ? 'Biết số tiền' : 'From bill amount'}</label>
       </div></div>
-    <div class="min-w-0" data-fwd><label class="label">{vi ? 'Lượng nước tiêu thụ (m³/tháng)' : 'Water used (m³/month)'}</label><input class="input w-full min-w-0" name="m3" inputmode="decimal" value="15" /></div>
+    <div class="min-w-0" data-fwd><label class="label">{vi ? 'Lượng nước tiêu thụ (m³/tháng)' : 'Water used (m³/month)'}</label><input class="input w-full min-w-0" name="m3" inputmode="decimal" value={m30} /></div>
     <div class="hidden min-w-0" data-inv><label class="label">{vi ? 'Tổng tiền trên hóa đơn (đồng)' : 'Bill total (VND)'}</label><input class="input w-full min-w-0" name="amount" inputmode="numeric" value="200000" /></div>
-    <div class="hidden min-w-0" data-hcm><label class="label">{vi ? 'Số nhân khẩu đăng ký định mức' : 'Registered household members'}</label><input class="input w-full min-w-0" name="people" inputmode="numeric" value="4" /></div>
+    <div class="hidden min-w-0" data-hcm><label class="label">{vi ? 'Số nhân khẩu đăng ký định mức' : 'Registered household members'}</label><input class="input w-full min-w-0" name="people" inputmode="numeric" value={people0} /></div>
     <label class="flex min-w-0 cursor-pointer items-start gap-2 text-sm" data-poor><input type="checkbox" name="poor" class="mt-1" /><span class="min-w-0 break-words">{vi ? 'Hộ nghèo / cận nghèo (Hà Nội: cả hộ chính sách) – giá ưu đãi bậc 1' : 'Poor / near-poor household (Hanoi: also policy households) – reduced tier-1 price'}</span></label>
     <div class="hidden min-w-0" data-fee><label class="label">{vi ? 'Phí BVMT / thoát nước (theo hóa đơn của bạn)' : 'Wastewater / drainage fee (as on your bill)'}</label>
       <div class="flex gap-2">

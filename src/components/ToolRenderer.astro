@@ -54,13 +54,13 @@ const { toolId, lang, preset = {}, autorun = false } = Astro.props;
 {toolId === 'documents' && <DocumentsTool lang={lang} />}
 {toolId === 'portfolio' && <PortfolioTool lang={lang} />}
 
-{toolId === 'lunar' && <LunarTool lang={lang} />}
+{toolId === 'lunar' && <LunarTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'bmi' && <BmiTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'percent' && <PercentTool lang={lang} />}
 {toolId === 'countdown' && <CountdownTool lang={lang} />}
-{toolId === 'electric' && <ElectricTool lang={lang} />}
+{toolId === 'electric' && <ElectricTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'pregnancy' && <PregnancyTool lang={lang} preset={preset} autorun={autorun} />}
-{toolId === 'savings' && <SavingsTool lang={lang} />}
+{toolId === 'savings' && <SavingsTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'maternity' && <BhxhTool lang={lang} mode="maternity" preset={preset} autorun={autorun} />}
 {toolId === 'lumpsum' && <BhxhTool lang={lang} mode="lumpsum" preset={preset} autorun={autorun} />}
 {toolId === 'pension' && <BhxhTool lang={lang} mode="pension" preset={preset} autorun={autorun} />}
@@ -76,14 +76,14 @@ const { toolId, lang, preset = {}, autorun = false } = Astro.props;
 {toolId === 'ielts' && <IeltsTool lang={lang} />}
 {toolId === 'fx' && <FxTool lang={lang} />}
 {toolId === 'vat' && <VatTool lang={lang} />}
-{toolId === 'severance' && <SeveranceTool lang={lang} />}
-{toolId === 'hkd' && <HkdTool lang={lang} />}
-{toolId === 'truocba' && <RegistrationFeeTool lang={lang} />}
-{toolId === 'retireage' && <RetirementAgeTool lang={lang} />}
-{toolId === 'water' && <WaterTool lang={lang} />}
+{toolId === 'severance' && <SeveranceTool lang={lang} preset={preset} autorun={autorun} />}
+{toolId === 'hkd' && <HkdTool lang={lang} preset={preset} autorun={autorun} />}
+{toolId === 'truocba' && <RegistrationFeeTool lang={lang} preset={preset} autorun={autorun} />}
+{toolId === 'retireage' && <RetirementAgeTool lang={lang} preset={preset} autorun={autorun} />}
+{toolId === 'water' && <WaterTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'textcount' && <TextCountTool lang={lang} />}
 {toolId === 'qr' && <QrTool lang={lang} />}
-{toolId === 'overtime' && <OvertimeTool lang={lang} />}
-{toolId === 'diemtb' && <GradeAvgTool lang={lang} />}
+{toolId === 'overtime' && <OvertimeTool lang={lang} preset={preset} autorun={autorun} />}
+{toolId === 'diemtb' && <GradeAvgTool lang={lang} preset={preset} autorun={autorun} />}
 {toolId === 'pitannual' && <PitAnnualTool lang={lang} />}
 {toolId === 'holidays' && <HolidaysTool lang={lang} />}

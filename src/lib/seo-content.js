@@ -6,6 +6,8 @@ import { simulateFire } from './fire.js';
 import { numerologyProfile } from './numerology.js';
 import { solarToLunar, napAm, monthDays, evaluateDay } from './lunar.js';
 import { electricBill, ELECTRIC_TIERS, TOP_TIER, compareTariffs } from './electric.js';
+import { currentVat, vatCutActive } from './vat.js';
+import { healthyWeightRange } from './bmi.js';
 import { maternity, paternity, lumpSum, BASE_SALARY } from './bhxh.js';
 import { moneyToWords } from './numwords.js';
 import { fmtMoney, fmtNum, fmtPct, escapeHtml } from './format.js';
@@ -15,7 +17,7 @@ import { hourlyWage, nightRate, OT_RATES } from './overtime.js';
 import { waterBill, WATER_REGIONS, WATER_VAT, drainageVat } from './water.js';
 import { hkdTax, SECTORS as HKD_SECTORS, THRESHOLD as HKD_THRESHOLD } from './hkd.js';
 import { severance, jobLoss, unemployment } from './severance.js';
-import { semesterAvg, round1, classify, LEVELS } from './grade-avg.js';
+import { classify, LEVELS, minFinalFor, LEVEL_EXAMPLES as GRADE_LEVEL_EXAMPLES } from './grade-avg.js';
 import NUM from '../data/numerology.json';
 import ADMIN from '../data/admin-units-2025.json';
 import { createIndex as createAdminIndex, provinceWards } from './admin-lookup.js';
@@ -39,7 +41,9 @@ const WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
 /**
  * @returns {{ title: string, description: string, h1: string, intro: string[], table: [string,string][], faq: {q:string,a:string}[] }}
  */
-export function buildRecordContent(record) {
+export function buildRecordContent(record, opts = {}) {
+  // opts.now: ngày dùng cho các mức theo thời điểm (thuế GTGT); mặc định ngày build. Chỉ để kiểm thử.
+  const buildNow = opts.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : new Date();
   const lang = record.lang === 'en' ? 'en' : 'vi';
   const p = record.params || {};
   const vi = lang === 'vi';
@@ -273,23 +277,28 @@ export function buildRecordContent(record) {
     }
     case 'electric': {
       const k = Number(p.kwh);
-      const r8 = electricBill(k, 0.08), r10 = electricBill(k, 0.1);
-      const used = r8.rows.filter((x) => x.kwh > 0);
-      const prev = electricBill(Math.max(0, k - 50), 0.08).total;
+      // Thuế GTGT theo ngày build (src/lib/vat.js): 8% đến hết 31/12/2026 (NQ 204/2025/QH15, NĐ 174/2025/NĐ-CP),
+      // sau đó 10% (Luật Thuế GTGT 48/2024/QH15). Số chính dùng mức hiện hành, kèm số của mức còn lại để so.
+      const vat = currentVat(buildNow), alt = vat === 0.08 ? 0.1 : 0.08;
+      const vPct = Math.round(vat * 100), aPct = Math.round(alt * 100);
+      const vatSrc = vatCutActive(buildNow) ? 'mức giảm áp dụng đến hết 31/12/2026 theo NQ 204/2025/QH15' : 'theo Luật Thuế GTGT 48/2024/QH15, mức giảm 8% đã hết hạn 31/12/2026';
+      const rv = electricBill(k, vat), ra = electricBill(k, alt);
+      const used = rv.rows.filter((x) => x.kwh > 0);
+      const prev = electricBill(Math.max(0, k - 50), vat).total;
       // Biểu 5 bậc: QĐ 2892/QĐ-BCT ngày 31/10/2026, Phụ lục mục 4, áp dụng từ 01/11/2026 (src/lib/electric.js).
-      const cmp = compareTariffs(k, 0.08);
+      const cmp = compareTariffs(k, vat);
       const cmpPct = fmtNum(Math.abs(cmp.pct * 100), 'vi', 1);
       const tierText = ELECTRIC_TIERS.map((t, i) => (t.to === Infinity ? `từ ${fmtNum(t.from)} kWh: ${fmtNum(t.price)} đ` : `${i === 0 ? `${fmtNum(t.to)} kWh đầu` : `${fmtNum(t.from)}–${fmtNum(t.to)}`}: ${fmtNum(t.price)} đ`)).join(', ');
       out = {
         h1: `${k} kWh điện bao nhiêu tiền?`,
         intro: [
-          `Dùng <b>${k} kWh</b> điện sinh hoạt trong tháng, tiền điện là <b>${m(r8.total)}</b> (thuế GTGT 8%) hoặc <b>${m(r10.total)}</b> (thuế 10%). Chưa thuế: ${m(r8.subtotal)}, bình quân ${fmtNum(Math.round(r8.total / k))} đ/kWh.`,
-          `Lượng điện này lên tới <b>bậc ${used.length}</b> trong biểu giá 5 bậc (Quyết định 2892/QĐ-BCT, áp dụng từ 1/11/2026). So với biểu 6 bậc cũ, hóa đơn ${Math.round(cmp.diff) === 0 ? 'không đổi' : `${cmp.diff < 0 ? 'giảm' : 'tăng'} ${m(Math.abs(cmp.diff))} (${cmpPct}%)`}. ${k > 50 ? `Nếu bớt 50 kWh, hóa đơn giảm khoảng ${m(r8.total - prev)}.` : ''}`,
+          `Dùng <b>${k} kWh</b> điện sinh hoạt trong tháng, tiền điện là <b>${m(rv.total)}</b> (thuế GTGT ${vPct}%, ${vatSrc}) hoặc <b>${m(ra.total)}</b> nếu hóa đơn ghi thuế ${aPct}%. Chưa thuế: ${m(rv.subtotal)}, bình quân ${fmtNum(Math.round(rv.total / k))} đ/kWh.`,
+          `Lượng điện này lên tới <b>bậc ${used.length}</b> trong biểu giá 5 bậc (Quyết định 2892/QĐ-BCT, áp dụng từ 1/11/2026). So với biểu 6 bậc cũ, hóa đơn ${Math.round(cmp.diff) === 0 ? 'không đổi' : `${cmp.diff < 0 ? 'giảm' : 'tăng'} ${m(Math.abs(cmp.diff))} (${cmpPct}%)`}. ${k > 50 ? `Nếu bớt 50 kWh, hóa đơn giảm khoảng ${m(rv.total - prev)}.` : ''}`,
           k > TOP_TIER.from - 1 ? `Phần từ ${fmtNum(TOP_TIER.from)} kWh trở lên bị tính giá cao nhất ${fmtNum(TOP_TIER.price)} đ/kWh, khoảng gấp đôi bậc 1 – máy lạnh, bình nóng lạnh là nguyên nhân thường gặp.` : `Một máy lạnh 1 HP chạy 8 giờ/ngày thường tiêu thụ khoảng 150–250 kWh/tháng tùy loại; dùng máy Inverter và để 26–27°C giúp giảm đáng kể.`
         ],
-        table: used.map((x) => [`Bậc ${x.tier}: ${fmtNum(x.kwh)} kWh × ${fmtNum(x.price)} đ`, m(x.amount)]).concat([['Thuế GTGT 8%', m(r8.tax)], ['Tổng cộng', m(r8.total)]]),
+        table: used.map((x) => [`Bậc ${x.tier}: ${fmtNum(x.kwh)} kWh × ${fmtNum(x.price)} đ`, m(x.amount)]).concat([[`Thuế GTGT ${vPct}%`, m(rv.tax)], ['Tổng cộng', m(rv.total)]]),
         faq: [
-          { q: `${k} số điện hết bao nhiêu tiền?`, a: `Khoảng ${m(r8.total)} gồm thuế 8%, theo giá điện sinh hoạt bậc thang hiện hành.` },
+          { q: `${k} số điện hết bao nhiêu tiền?`, a: `Khoảng ${m(rv.total)} gồm thuế ${vPct}%, theo giá điện sinh hoạt bậc thang hiện hành.` },
           { q: 'Giá điện tính theo bậc như thế nào?', a: `Theo Quyết định 2892/QĐ-BCT (từ 1/11/2026): ${tierText} (chưa thuế).` }
         ]
       };
@@ -300,25 +309,29 @@ export function buildRecordContent(record) {
       const bmi = w / (hm * hm);
       const BANDS = [[18.5, 'Thiếu cân', 'Underweight'], [23, 'Bình thường', 'Normal'], [25, 'Thừa cân', 'Overweight'], [30, 'Béo phì độ I', 'Obese I'], [99, 'Béo phì độ II', 'Obese II']];
       const band = BANDS.find((b) => bmi < b[0]);
-      const lo = 18.5 * hm * hm, hi = 22.9 * hm * hm;
+      // Khoảng cân nặng bình thường: cận dưới làm tròn lên để không rơi vào 'Thiếu cân' (src/lib/bmi.js).
+      const rg = healthyWeightRange(h);
+      if (!rg || !(w > 0)) { out = { h1: record.title || record.slug, intro: [record.title || ''], table: [], faq: [] }; break; }
+      const lo = rg.exactLo, hi = rg.exactHi, range = `${rg.lo}–${rg.hi} kg`;
+      const d1 = (x) => fmtNum(x, 'vi', 1); // số thập phân tiếng Việt dùng dấu phẩy
       const diff = w > hi ? w - hi : w < lo ? lo - w : 0;
       const tdeeM = Math.round((10 * w + 6.25 * h - 5 * 30 + 5) * 1.375), tdeeF = Math.round((10 * w + 6.25 * h - 5 * 30 - 161) * 1.375);
       out = vi
         ? {
             h1: `Cao ${h}cm nặng ${w}kg có béo không?`,
             intro: [
-              `Chiều cao ${h} cm, cân nặng ${w} kg có chỉ số <b>BMI ${bmi.toFixed(1)}</b>, thuộc nhóm <b>${band[1]}</b> theo ngưỡng cho người châu Á (WHO khu vực Tây Thái Bình Dương).`,
-              `Cân nặng hợp lý cho người cao ${h} cm là <b>${lo.toFixed(0)}–${hi.toFixed(0)} kg</b>. ${diff ? `Bạn cần ${w > hi ? 'giảm' : 'tăng'} khoảng <b>${diff.toFixed(1)} kg</b> để vào mức bình thường.` : 'Bạn đang ở mức cân nặng bình thường.'}`,
+              `Chiều cao ${h} cm, cân nặng ${w} kg có chỉ số <b>BMI ${d1(bmi)}</b>, thuộc nhóm <b>${band[1]}</b> theo ngưỡng cho người châu Á (WHO khu vực Tây Thái Bình Dương).`,
+              `Cân nặng hợp lý cho người cao ${h} cm là <b>${range}</b>. ${diff ? `Bạn cần ${w > hi ? 'giảm' : 'tăng'} khoảng <b>${d1(diff)} kg</b> để vào mức bình thường.` : 'Bạn đang ở mức cân nặng bình thường.'}`,
               `Lượng calo để giữ cân (30 tuổi, vận động nhẹ): khoảng ${fmtNum(tdeeM)} kcal/ngày với nam, ${fmtNum(tdeeF)} kcal/ngày với nữ. Nhập tuổi và mức vận động thật của bạn ở công cụ bên dưới để tính chính xác hơn.`
             ],
-            table: [['BMI', bmi.toFixed(1)], ['Phân loại (châu Á)', band[1]], ['Cân nặng chuẩn', `${lo.toFixed(0)}–${hi.toFixed(0)} kg`], ['Calo giữ cân (nam/nữ, 30 tuổi)', `${fmtNum(tdeeM)} / ${fmtNum(tdeeF)} kcal`]],
-            faq: [{ q: `Cao ${h}cm nặng bao nhiêu là chuẩn?`, a: `Khoảng ${lo.toFixed(0)}–${hi.toFixed(0)} kg (BMI 18,5–22,9).` }, { q: 'BMI có đủ để biết béo hay không?', a: 'Không hoàn toàn: BMI không phân biệt cơ và mỡ. Hãy đo thêm vòng eo – nam trên 90 cm, nữ trên 80 cm là dấu hiệu mỡ bụng (ngưỡng châu Á).' }]
+            table: [['BMI', d1(bmi)], ['Phân loại (châu Á)', band[1]], ['Cân nặng chuẩn', range], ['Calo giữ cân (nam/nữ, 30 tuổi)', `${fmtNum(tdeeM)} / ${fmtNum(tdeeF)} kcal`]],
+            faq: [{ q: `Cao ${h}cm nặng bao nhiêu là chuẩn?`, a: `Khoảng ${range} (BMI 18,5–22,9).` }, { q: 'BMI có đủ để biết béo hay không?', a: 'Không hoàn toàn: BMI không phân biệt cơ và mỡ. Hãy đo thêm vòng eo – nam trên 90 cm, nữ trên 80 cm là dấu hiệu mỡ bụng (ngưỡng châu Á).' }]
           }
         : {
             h1: `BMI for ${h} cm and ${w} kg`,
-            intro: [`At ${h} cm and ${w} kg your <b>BMI is ${bmi.toFixed(1)}</b>: <b>${band[2]}</b> on Asian cut-offs (WHO Western Pacific).`, `A healthy weight for ${h} cm is <b>${lo.toFixed(0)}–${hi.toFixed(0)} kg</b>${diff ? `; that is ${diff.toFixed(1)} kg ${w > hi ? 'less' : 'more'} than now` : ''}.`],
-            table: [['BMI', bmi.toFixed(1)], ['Category (Asian)', band[2]], ['Healthy weight', `${lo.toFixed(0)}–${hi.toFixed(0)} kg`]],
-            faq: [{ q: `What is a healthy weight at ${h} cm?`, a: `${lo.toFixed(0)}–${hi.toFixed(0)} kg.` }]
+            intro: [`At ${h} cm and ${w} kg your <b>BMI is ${bmi.toFixed(1)}</b>: <b>${band[2]}</b> on Asian cut-offs (WHO Western Pacific).`, `A healthy weight for ${h} cm is <b>${range}</b>${diff ? `; that is ${diff.toFixed(1)} kg ${w > hi ? 'less' : 'more'} than now` : ''}.`],
+            table: [['BMI', bmi.toFixed(1)], ['Category (Asian)', band[2]], ['Healthy weight', `${range}`]],
+            faq: [{ q: `What is a healthy weight at ${h} cm?`, a: `${range}.` }]
           };
       break;
     }
@@ -825,14 +838,8 @@ export function buildRecordContent(record) {
         const X = Number(p.target);
         if (!(X > 0 && X <= 10)) { out = { h1: record.title || record.slug, intro: [record.title || ''], table: [], faq: [] }; break; }
         // Điểm cuối kỳ nhỏ nhất (bước 0,1) để ĐTB học kỳ (đã làm tròn) ≥ X; null nếu kể cả 10 cũng không đủ.
-        const need = (n, t) => {
-          for (let k = 0; k <= 100; k++) {
-            const ck = round1(k / 10);
-            const r = semesterAvg(Array(n).fill(t), t, ck);
-            if (r && r.avg >= X) return { ck, avg: r.avg };
-          }
-          return null;
-        };
+        // Cùng hàm với công cụ nhúng (GradeAvgTool) để số trên trang và trong công cụ khớp nhau.
+        const need = (n, t) => minFinalFor(n, t, X);
         const combos = [];
         for (const n of [2, 3, 4]) for (const t of [6, 7, 8]) combos.push({ n, t, r: need(n, t) });
         const show = (c) => (c.r ? (c.r.ck === 0 ? 'đã đạt (kể cả 0 điểm)' : `${fmt1(c.r.ck)} điểm (ĐTB ${fmt1(c.r.avg)})`) : 'không thể đạt, kể cả 10 điểm');
@@ -861,7 +868,7 @@ export function buildRecordContent(record) {
         2: 'tất cả môn đánh giá bằng nhận xét đều Đạt; tất cả môn tính điểm có ĐTB từ 5,0 trở lên, trong đó ít nhất 6 môn từ 6,5 trở lên',
         1: 'có nhiều nhất 1 môn nhận xét Chưa đạt; ít nhất 6 môn tính điểm có ĐTB từ 5,0 trở lên; không có môn nào dưới 3,5'
       }[LV];
-      const ok9 = { 3: [8.5, 8.0, 8.2, 9.0, 8.1, 8.0, 7.0, 6.8, 7.5], 2: [7.0, 6.5, 6.8, 7.2, 6.6, 6.5, 5.5, 5.0, 6.0], 1: [5.0, 5.5, 6.0, 5.2, 5.0, 5.1, 4.0, 3.5, 4.5] }[LV];
+      const ok9 = GRADE_LEVEL_EXAMPLES[LV];
       const miss = ok9.slice(); miss[8] = { 3: 6.4, 2: 4.9, 1: 3.4 }[LV];
       const adj = ok9.slice(); adj[8] = { 3: 3.0, 2: 3.0, 1: 2.0 }[LV];
       const lv = (r) => (r.level == null ? '–' : LEVELS[r.level].vi);
@@ -906,7 +913,7 @@ export function buildRecordContent(record) {
         h1: `Danh sách ${rows.length} phường, xã mới ${prov.short} sau sáp nhập (từ 1/7/2025)`,
         description: cutDesc(`${prov.name} có ${rows.length} đơn vị cấp xã từ 1/7/2025 (${kinds}), hình thành từ ${fmtNum(oldCount)} xã, phường cũ. Tra phường cũ của bạn nay là phường nào.`),
         intro: [
-          `Từ ngày 1/7/2025, <b>${e(prov.name)}</b> có <b>${rows.length} đơn vị hành chính cấp xã</b>: ${e(kinds)}. ${merged ? `Tỉnh, thành mới được hợp từ ${e(olds.map(shortOld).join(', '))}; ` : ''}tổng cộng ${fmtNum(oldCount)} xã, phường, thị trấn cũ đã được sắp xếp lại và cấp huyện (quận, huyện, thị xã) không còn.`,
+          `Từ ngày 1/7/2025, <b>${e(prov.name)}</b> có <b>${rows.length} đơn vị hành chính cấp xã</b>: ${e(kinds)}. ${merged ? `Tỉnh, thành mới được hợp từ ${e(olds.map(shortOld).join(', '))}; tổng cộng` : 'Tổng cộng'} ${fmtNum(oldCount)} xã, phường, thị trấn cũ đã được sắp xếp lại và cấp huyện (quận, huyện, thị xã) không còn.`,
           `Bảng dưới liệt kê từng phường, xã mới và các đơn vị cũ hợp thành, nhóm theo quận, huyện cũ. Ghi chú <i>(một phần)</i> nghĩa là xã, phường cũ bị chia cho nhiều đơn vị mới, cần xem số nhà, thôn, tổ dân phố để biết thuộc bên nào.`,
           `Địa chỉ mới chỉ còn 3 cấp: số nhà, đường, ${e(ex.name.toLowerCase().startsWith('xã') ? 'xã' : 'phường')} mới, tỉnh/thành. Ví dụ nhà ở ${e(exOld)} cũ nay ghi: <i>số nhà, tên đường, ${e(ex.name)}, ${e(prov.name)}</i>. Gõ tên phường, xã cũ vào ô tra cứu bên dưới để chép địa chỉ mới.`,
           `Nguồn: sapnhap.bando.com.vn và danh mục hành chính của Tổng cục Thống kê (thu thập 07–08/2025), tổng hợp bởi dự án mở vietnamadminunits (giấy phép MIT). Khi làm hồ sơ chính thức, hãy đối chiếu nghị quyết của Ủy ban Thường vụ Quốc hội về sắp xếp đơn vị hành chính cấp xã của ${e(prov.short)}.`

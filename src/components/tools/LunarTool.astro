@@ -1,20 +1,26 @@
 ---
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', preset = {}, autorun = false } = Astro.props;
 const vi = lang === 'vi';
+// Trang 'Lịch âm ngày d/m/y' truyền { d, m, y }, trang 'Lịch âm tháng m năm y' truyền { m, y }: lịch mở đúng tháng đó;
+// trang ngày còn điền sẵn ô đổi ngày và đổi ngay khi tải (autorun). Ngoài khoảng ô nhập cho phép thì bỏ qua preset.
+const int = (v: any) => (v == null || v === '' ? NaN : Number(v));
+const pm = int(preset.m), py = int(preset.y), pd = int(preset.d);
+const hasMonth = Number.isInteger(pm) && pm >= 1 && pm <= 12 && Number.isInteger(py) && py >= 1900 && py <= 2199;
+const hasDay = hasMonth && Number.isInteger(pd) && pd >= 1 && pd <= new Date(py, pm, 0).getDate();
 ---
-<div data-tool="lunar" data-lang={lang} class="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+<div data-tool="lunar" data-lang={lang} data-pm={hasMonth ? String(pm) : undefined} data-py={hasMonth ? String(py) : undefined} class="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
   <div class="grid min-w-0 content-start gap-4">
     <div class="lunar-today card min-w-0" data-today></div>
-    <form class="card grid min-w-0 gap-3" data-conv>
+    <form class="card grid min-w-0 gap-3" data-conv data-autorun={String(autorun && hasDay)}>
       <div class="flex flex-wrap gap-2 text-sm font-semibold">
         <label class="cursor-pointer"><input type="radio" name="dir" value="s2l" checked class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-3 py-1.5 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300">{vi ? 'Dương → Âm' : 'Solar → Lunar'}</span></label>
         <label class="cursor-pointer"><input type="radio" name="dir" value="l2s" class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-3 py-1.5 peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-300">{vi ? 'Âm → Dương' : 'Lunar → Solar'}</span></label>
       </div>
       <div class="grid grid-cols-3 gap-2">
-        <input class="input min-w-0" name="d" type="number" min="1" max="31" placeholder={vi ? 'Ngày' : 'Day'} aria-label={vi ? 'Ngày' : 'Day'} />
-        <input class="input min-w-0" name="m" type="number" min="1" max="12" placeholder={vi ? 'Tháng' : 'Month'} aria-label={vi ? 'Tháng' : 'Month'} />
-        <input class="input min-w-0" name="y" type="number" min="1900" max="2199" placeholder={vi ? 'Năm' : 'Year'} aria-label={vi ? 'Năm' : 'Year'} />
+        <input class="input min-w-0" name="d" type="number" min="1" max="31" value={hasDay ? String(pd) : undefined} placeholder={vi ? 'Ngày' : 'Day'} aria-label={vi ? 'Ngày' : 'Day'} />
+        <input class="input min-w-0" name="m" type="number" min="1" max="12" value={hasDay ? String(pm) : undefined} placeholder={vi ? 'Tháng' : 'Month'} aria-label={vi ? 'Tháng' : 'Month'} />
+        <input class="input min-w-0" name="y" type="number" min="1900" max="2199" value={hasDay ? String(py) : undefined} placeholder={vi ? 'Năm' : 'Year'} aria-label={vi ? 'Năm' : 'Year'} />
       </div>
       <label class="flex items-center gap-2 text-sm text-slate-600" data-leapwrap hidden><input type="checkbox" name="leap" /> {vi ? 'Tháng nhuận' : 'Leap month'}</label>
       <button class="btn-primary" type="submit">{vi ? 'Đổi ngày' : 'Convert'}</button>
@@ -86,6 +92,9 @@ const vi = lang === 'vi';
         <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="list">${t.hours.map((h: any, i: number) => `<div role="listitem" class="lunar-hour" style="--c:var(--viz-${(i % 6) + 1})"><b>${esc(vi ? h.name : h.nameEn)}</b><span>${esc(h.range)}</span></div>`).join('')}</div>
       </div>`;
 
+    // Trang lịch âm theo ngày/tháng: mở lịch ở tháng của trang (sau thẻ "hôm nay", thẻ đó luôn theo ngày thật) (data-pm/data-py do server kiểm tra 1–12, 1900–2199).
+    const pm0 = Number(root.dataset.pm), py0 = Number(root.dataset.py);
+    if (Number.isInteger(pm0) && pm0 >= 1 && pm0 <= 12 && Number.isInteger(py0) && py0 >= 1900 && py0 <= 2199) { cy = py0; cm = pm0; }
     $('[data-wd]').innerHTML = WD.map((w, i) => `<div class="${i === 0 ? 'text-rose-600' : ''}">${w}</div>`).join('');
     const draw = () => {
       $('[data-mtitle]').textContent = `${vi ? 'Tháng' : 'Month'} ${cm}/${cy}`;
@@ -146,5 +155,6 @@ const vi = lang === 'vi';
       }
       out.textContent = vi ? 'Ngày âm này không tồn tại.' : 'That lunar date does not exist.';
     });
+    if (form.dataset.autorun === 'true') form.dispatchEvent(new Event('submit', { cancelable: true }));
   });
 </script>

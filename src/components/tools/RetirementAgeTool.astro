@@ -1,9 +1,16 @@
 ---
 // Tính tuổi nghỉ hưu. Logic: src/lib/retirement-age.js (NĐ 135/2020/NĐ-CP; Điều 169 BLLĐ 2019)
-import { requiredMonths } from '../../lib/retirement-age.js';
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+import { requiredMonths, MIN_YEAR, MAX_YEAR } from '../../lib/retirement-age.js';
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
+// Trang 'Nam/Nữ sinh năm Y nghỉ hưu năm nào' truyền { sex, year }; chọn sẵn tháng sinh 1 – ví dụ đầu tiên của trang
+// (case 'retireage' trong seo-content.js). Script luôn tính ngay khi tải.
+const py = preset.year == null || preset.year === '' ? NaN : Math.trunc(Number(preset.year));
+const hasPreset = (preset.sex === 'male' || preset.sex === 'female') && py >= MIN_YEAR && py <= MAX_YEAR;
+const sex0 = hasPreset ? preset.sex : 'male';
+const month0 = hasPreset ? 1 : 6;
+const year0 = hasPreset ? String(py) : '1970';
 const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
 const fmt = (m: number) => (vi ? `${Math.floor(m / 12)} tuổi${m % 12 ? ` ${m % 12} tháng` : ''}` : `${Math.floor(m / 12)}y${m % 12 ? ` ${m % 12}m` : ''}`);
 const years = Array.from({ length: 15 }, (_, i) => 2021 + i);
@@ -13,12 +20,12 @@ const years = Array.from({ length: 15 }, (_, i) => 2021 + i);
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M8 30h200" stroke="#d9eaff" stroke-width="6" stroke-linecap="round"/><path d="M8 30h120" stroke="#2f6bff" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="30" r="7" fill="#2f6bff"/><circle cx="128" cy="30" r="8" fill="#d97706" stroke="#fde68a" stroke-width="4"/><circle cx="208" cy="30" r="7" fill="#fff" stroke="#0d9488" stroke-width="4"/><path d="M222 8h12v14h-12z" fill="#0d9488"/><path d="M222 8v40" stroke="#0d9488" stroke-width="2.5"/><circle cx="66" cy="14" r="5" fill="#93b8ff"/><path d="M60 26q6-8 12 0" fill="#93b8ff"/></svg>
     <div class="min-w-0"><label class="label">{vi ? 'Giới tính' : 'Sex'}</label>
       <div class="flex gap-2">
-        <label class={blk}><input type="radio" name="sex" value="male" class="mr-2" checked />{vi ? 'Nam' : 'Male'}</label>
-        <label class={blk}><input type="radio" name="sex" value="female" class="mr-2" />{vi ? 'Nữ' : 'Female'}</label>
+        <label class={blk}><input type="radio" name="sex" value="male" class="mr-2" checked={sex0 === 'male'} />{vi ? 'Nam' : 'Male'}</label>
+        <label class={blk}><input type="radio" name="sex" value="female" class="mr-2" checked={sex0 === 'female'} />{vi ? 'Nữ' : 'Female'}</label>
       </div></div>
     <div class="flex gap-2">
-      <div class="min-w-0 flex-1"><label class="label">{vi ? 'Tháng sinh' : 'Birth month'}</label><select class="input w-full min-w-0" name="month">{Array.from({ length: 12 }, (_, i) => <option value={i + 1} selected={i === 5}>{i + 1}</option>)}</select></div>
-      <div class="min-w-0 flex-1"><label class="label">{vi ? 'Năm sinh' : 'Birth year'}</label><input class="input w-full min-w-0" name="year" inputmode="numeric" maxlength="4" value="1970" /></div>
+      <div class="min-w-0 flex-1"><label class="label">{vi ? 'Tháng sinh' : 'Birth month'}</label><select class="input w-full min-w-0" name="month">{Array.from({ length: 12 }, (_, i) => <option value={i + 1} selected={i + 1 === month0}>{i + 1}</option>)}</select></div>
+      <div class="min-w-0 flex-1"><label class="label">{vi ? 'Năm sinh' : 'Birth year'}</label><input class="input w-full min-w-0" name="year" inputmode="numeric" maxlength="4" value={year0} /></div>
     </div>
     <label class="flex min-w-0 cursor-pointer items-start gap-2 text-sm"><input type="checkbox" name="early" class="mt-1" /><span class="min-w-0 break-words">{vi ? 'Nghỉ hưu sớm (đủ 15 năm nghề nặng nhọc, độc hại hoặc vùng đặc biệt khó khăn, hoặc suy giảm khả năng lao động từ 61%) – tối đa 5 tuổi' : 'Early retirement (15+ years in arduous/hazardous jobs or extremely difficult areas, or work capacity reduced by 61%+) – up to 5 years earlier'}</span></label>
     <details class="text-xs text-slate-500"><summary class="cursor-pointer">{vi ? 'Lộ trình tuổi nghỉ hưu 2021–2035' : 'Retirement age schedule 2021–2035'}</summary>

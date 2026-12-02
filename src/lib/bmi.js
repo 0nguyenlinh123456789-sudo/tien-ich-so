@@ -16,6 +16,21 @@ export const MIN_KCAL = { f: 1200, m: 1500 };
 /** BMI from height in cm and weight in kg. */
 export const bmiOf = (hCm, w) => w / ((hCm / 100) * (hCm / 100));
 
+/**
+ * Healthy ("Bình thường") weight range in whole kg for a height in cm: BMI 18,5–22,9 (WHO WPRO 2000).
+ * Whole-kg bounds are the lightest and heaviest whole kg still in the band: the lower bound is rounded UP so it is
+ * not itself underweight (146 cm: 39,4 → 40 kg, BMI 18,8); the upper bound is the heaviest whole kg below BMI 23
+ * (146 cm: 49 kg, BMI 22,99; plain rounding gave 46 kg = BMI 23,1 "Thừa cân" at 141 cm).
+ * exactLo/exactHi are the unrounded BMI 18,5 / 22,9 weights, used for "cần tăng/giảm X kg".
+ * @returns {{ lo: number, hi: number, exactLo: number, exactHi: number } | null} null for a missing/invalid height
+ */
+export function healthyWeightRange(hCm) {
+  const h = Number(hCm) / 100;
+  if (!Number.isFinite(h) || h <= 0 || h > 3) return null;
+  const exactLo = 18.5 * h * h, exactHi = 22.9 * h * h;
+  return { lo: Math.ceil(exactLo - 1e-9), hi: Math.ceil(23 * h * h - 1e-9) - 1, exactLo, exactHi };
+}
+
 /** Mifflin–St Jeor resting energy (kcal/day): 10·kg + 6.25·cm − 5·age + 5 (men) or −161 (women). */
 export const bmrOf = ({ h, w, a, sex }) => 10 * w + 6.25 * h - 5 * a + (sex === 'f' ? -161 : 5);
 

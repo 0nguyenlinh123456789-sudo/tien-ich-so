@@ -1,9 +1,12 @@
 ---
 import { ELECTRIC_TIERS } from '../../lib/electric.js';
 import { currentVat } from '../../lib/vat.js';
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
+// Trang "N kWh bao nhiêu tiền" truyền { kwh }; script luôn tính ngay khi tải nên không cần cờ autorun riêng.
+const k0 = preset.kwh == null || preset.kwh === '' ? NaN : Number(preset.kwh);
+const v0 = Number.isFinite(k0) && k0 >= 0 && k0 <= 1e6 ? k0 : 250;
 const vat0 = Math.round(currentVat() * 100); // theo ngày build; script client chọn lại theo ngày xem trang
 ---
 <div data-tool="electric" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
@@ -13,7 +16,7 @@ const vat0 = Math.round(currentVat() * 100); // theo ngày build; script client 
       <label class="flex items-center gap-1"><input type="radio" name="mode" value="kwh" checked /> {vi ? 'Từ số kWh' : 'From kWh'}</label>
       <label class="flex items-center gap-1"><input type="radio" name="mode" value="bill" /> {vi ? 'Từ số tiền' : 'From bill'}</label>
     </div>
-    <div><label class="label" data-vlabel>{vi ? 'Điện dùng trong tháng (kWh)' : 'Monthly use (kWh)'}</label><input class="input text-lg" name="v" type="number" min="0" value="250" /></div>
+    <div><label class="label" data-vlabel>{vi ? 'Điện dùng trong tháng (kWh)' : 'Monthly use (kWh)'}</label><input class="input text-lg" name="v" type="number" min="0" value={String(v0)} /></div>
     <div><label class="label">{vi ? 'Thuế GTGT trên hóa đơn' : 'VAT on your bill'}</label>
       <select class="input" name="vat"><option value="8" selected={vat0 === 8}>8%</option><option value="10" selected={vat0 === 10}>10%</option></select>
       <p class="mt-1 text-xs text-slate-500" data-vatnote></p></div>

@@ -1,15 +1,20 @@
 ---
 // Thuế hộ kinh doanh 2026. Logic: src/lib/hkd.js
 import { SECTORS } from '../../lib/hkd.js';
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+import { fmtNum } from '../../lib/format.js';
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
+// Trang "Thuế hộ kinh doanh doanh thu X" truyền { revenue, sector }; chi phí để trống như trang. Script luôn tính ngay khi tải.
+const rv = preset.revenue == null || preset.revenue === '' ? NaN : Number(preset.revenue);
+const rev0 = Number.isFinite(rv) && rv >= 0 && rv <= 1e15 ? fmtNum(Math.round(rv), 'vi') : '2.000.000.000';
+const sec0 = SECTORS.some((s) => s.id === preset.sector) ? preset.sector : SECTORS[0].id;
 ---
 <div data-tool="hkd" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M6 22 16 6h68l10 16z" fill="#2f6bff"/><path d="M6 22h88v4a11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-22 0z" fill="#93b8ff"/><rect x="14" y="30" width="72" height="22" fill="#eef6ff" stroke="#93b8ff" stroke-width="2"/><rect x="40" y="36" width="20" height="16" fill="#1a45b8"/><rect x="118" y="10" width="44" height="42" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/><path d="M126 22h28M126 31h28M126 40h16" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><circle cx="196" cy="30" r="20" fill="#f5b83d"/><text x="196" y="37" text-anchor="middle" font-size="20" font-weight="700" fill="#7c2d12">%</text></svg>
-    <div><label class="label">{vi ? 'Doanh thu cả năm (đồng)' : 'Annual revenue (VND)'}</label><input class="input text-lg" name="rev" data-money inputmode="numeric" value="2.000.000.000" /></div>
-    <div><label class="label">{vi ? 'Ngành nghề' : 'Business sector'}</label><select class="input" name="sector">{SECTORS.map((s) => <option value={s.id}>{vi ? s.vi : s.en}</option>)}</select></div>
+    <div><label class="label">{vi ? 'Doanh thu cả năm (đồng)' : 'Annual revenue (VND)'}</label><input class="input text-lg" name="rev" data-money inputmode="numeric" value={rev0} /></div>
+    <div><label class="label">{vi ? 'Ngành nghề' : 'Business sector'}</label><select class="input" name="sector">{SECTORS.map((s) => <option value={s.id} selected={s.id === sec0}>{vi ? s.vi : s.en}</option>)}</select></div>
     <div data-exp><label class="label">{vi ? 'Chi phí có hóa đơn cả năm (tùy chọn)' : 'Invoiced expenses per year (optional)'}</label><input class="input" name="exp" data-money inputmode="numeric" value="" /></div>
   </form>
   <div class="card" data-out></div>

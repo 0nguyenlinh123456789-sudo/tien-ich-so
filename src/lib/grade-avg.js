@@ -93,3 +93,26 @@ export function classify(scores = [], failed = 0) {
   const adjusted = best - base >= 2;
   return { level: adjusted ? base + 1 : base, base, adjusted, culprit: adjusted ? culprit : null, count: s.length, failed: f };
 }
+
+// Điểm cuối kỳ nhỏ nhất (bước 0,1) để ĐTB học kỳ đã làm tròn (Điều 5 k3, Điều 9 k1) đạt ít nhất `target`,
+// khi có n cột thường xuyên và điểm giữa kỳ cùng bằng t. null nếu kể cả 10 điểm cũng không đủ hoặc đầu vào sai.
+// Dùng chung cho trang "Cần bao nhiêu điểm cuối kỳ để được X" (seo-content.js) và công cụ nhúng trên trang đó.
+export function minFinalFor(n, t, target) {
+  const X = Number(target);
+  const cols = Math.trunc(Number(n));
+  if (!(X > 0 && X <= 10) || !(cols >= 1 && cols <= 8) || !ok(t)) return null;
+  for (let k = 0; k <= 100; k++) {
+    const ck = round1(k / 10);
+    const r = semesterAvg(Array(cols).fill(t), t, ck);
+    if (r && r.avg >= X) return { ck, avg: r.avg };
+  }
+  return null;
+}
+
+// Ví dụ 9 môn tính điểm vừa đủ mức Tốt (3) / Khá (2) / Đạt (1) theo Điều 9 k2 – trang "Học lực X cần điều kiện gì"
+// và công cụ nhúng trên trang đó cùng dùng bộ điểm này.
+export const LEVEL_EXAMPLES = {
+  3: [8.5, 8.0, 8.2, 9.0, 8.1, 8.0, 7.0, 6.8, 7.5],
+  2: [7.0, 6.5, 6.8, 7.2, 6.6, 6.5, 5.5, 5.0, 6.0],
+  1: [5.0, 5.5, 6.0, 5.2, 5.0, 5.1, 4.0, 3.5, 4.5],
+};

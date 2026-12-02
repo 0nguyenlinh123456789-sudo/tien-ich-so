@@ -3,9 +3,16 @@
 // Điều 98, 106, 107 BLLĐ 45/2019/QH14; Điều 55–57 NĐ 145/2020/NĐ-CP
 // Thuế TNCN: khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15; Điều 26 NĐ 253/2026/NĐ-CP.
 import { toolUrl } from '../../data/tools.js';
-interface Props { lang?: 'vi' | 'en'; }
-const { lang = 'vi' } = Astro.props;
+import { fmtNum } from '../../lib/format.js';
+interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
+const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
+// Trang "Lương X triệu tăng ca 1 giờ" truyền { salary }: 26 ngày công, 8 giờ/ngày, 1 giờ làm thêm ngày thường (150%),
+// đúng số chính của trang (case 'overtime' trong seo-content.js). Script luôn tính ngay khi tải.
+const sv = preset.salary == null || preset.salary === '' ? NaN : Number(preset.salary);
+const hasPreset = Number.isFinite(sv) && sv > 0 && sv <= 1e10;
+const salary0 = hasPreset ? fmtNum(Math.round(sv), lang) : '10.000.000'; // script đọc số theo dấu tách của ngôn ngữ trang
+const weekday0 = hasPreset ? '1' : '10';
 const pitUrl = toolUrl('pitannual', lang);
 const fields = [
   ['weekday', vi ? 'Ngày thường (150%)' : 'Weekday (150%)'],
@@ -20,14 +27,14 @@ const fields = [
 <div data-tool="overtime" data-lang={lang} data-pit-url={pitUrl} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><circle cx="30" cy="28" r="22" fill="#fff" stroke="#2f6bff" stroke-width="4"/><path d="M30 14v14l9 6" stroke="#1a45b8" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="70" y="34" width="30" height="18" rx="3" fill="#93b8ff"/><rect x="108" y="26" width="30" height="26" rx="3" fill="#2f6bff"/><rect x="146" y="16" width="30" height="36" rx="3" fill="#0d9488"/><rect x="184" y="4" width="30" height="48" rx="3" fill="#d97706"/><path d="M66 53h152" stroke="#cbd5e1" stroke-width="2"/></svg>
-    <div class="min-w-0"><label class="label" for="ot-salary">{vi ? 'Lương tháng tính làm thêm (đồng)' : 'Monthly wage (VND)'}</label><input id="ot-salary" class="input w-full min-w-0" name="salary" inputmode="numeric" value="10.000.000" /></div>
+    <div class="min-w-0"><label class="label" for="ot-salary">{vi ? 'Lương tháng tính làm thêm (đồng)' : 'Monthly wage (VND)'}</label><input id="ot-salary" class="input w-full min-w-0" name="salary" inputmode="numeric" value={salary0} /></div>
     <div class="flex gap-2">
       <div class="min-w-0 flex-1"><label class="label" for="ot-days">{vi ? 'Ngày công chuẩn/tháng' : 'Workdays/month'}</label><input id="ot-days" class="input w-full min-w-0" name="days" inputmode="numeric" value="26" /></div>
       <div class="min-w-0 flex-1"><label class="label" for="ot-hpd">{vi ? 'Giờ/ngày' : 'Hours/day'}</label><input id="ot-hpd" class="input w-full min-w-0" name="hpd" inputmode="decimal" value="8" /></div>
     </div>
     <div class="label">{vi ? 'Số giờ làm thêm trong tháng' : 'Overtime hours this month'}</div>
     {fields.map(([k, l], i) => (
-      <div class="flex min-w-0 items-center gap-2 text-sm"><label class="min-w-0 flex-1 break-words" for={`ot-${k}`}>{l}</label><input id={`ot-${k}`} class="input w-24 shrink-0" name={k} inputmode="decimal" value={i === 0 ? '10' : '0'} /></div>
+      <div class="flex min-w-0 items-center gap-2 text-sm"><label class="min-w-0 flex-1 break-words" for={`ot-${k}`}>{l}</label><input id={`ot-${k}`} class="input w-24 shrink-0" name={k} inputmode="decimal" value={i === 0 ? weekday0 : '0'} /></div>
     ))}
     <label class="flex min-w-0 cursor-pointer items-start gap-2 text-sm"><input type="checkbox" name="dayot" class="mt-1" /><span class="min-w-0 break-words">{vi ? 'Ngày thường: đã làm thêm ban ngày trước khi làm thêm ban đêm (210% thay vì 200%)' : 'Weekday: worked daytime overtime before the night overtime (210% instead of 200%)'}</span></label>
     <div class="flex min-w-0 items-center gap-2 text-sm"><label class="min-w-0 flex-1 break-words" for="ot-prior">{vi ? 'Giờ làm thêm từ đầu năm, chưa gồm tháng này' : 'Overtime hours earlier this year (excluding this month)'}</label><input id="ot-prior" class="input w-24 shrink-0" name="prior" inputmode="decimal" value="0" /></div>
