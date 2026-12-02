@@ -1,7 +1,9 @@
 // Portfolio site generator: every style returns one self-contained HTML document (inline CSS/JS, Google Fonts only).
 // The same string feeds the live preview iframe (srcdoc) and the .html download.
 import { escapeHtml as e } from './format.js';
-import { buildVietQrSvg, resolveBankBin } from './vietqr.js';
+import { buildVietQrSvg } from './vietqr.js';
+// Chỉ tạo QR khi tên ngân hàng khớp chính xác (một bản cài đặt dùng chung với hợp đồng/báo giá).
+import { knownBankBin } from './bank-match.js';
 
 // Người nhận cọc là chính người dùng. Tài khoản ủng hộ của chủ trang từng là giá trị mặc định (đến 12/2026)
 // và đã được lưu trong trình duyệt; chỉ dùng để xoá khỏi dữ liệu đã lưu (cùng quy tắc với doc-templates.js).
@@ -14,15 +16,6 @@ export function scrubLegacyPayee(saved, bankKey = 'bankName', accKey = 'bankAcco
   values[accKey] = '';
   if (String(values[bankKey] ?? '').trim().toLowerCase() === hit.bank.toLowerCase()) values[bankKey] = '';
   return { values, changed: true };
-}
-// resolveBankBin() trả BIN VietinBank khi không nhận ra tên ngân hàng; chỉ tạo QR khi nhận ra đúng ngân hàng.
-function knownBankBin(bank) {
-  const raw = String(bank || '').trim();
-  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (key.length < 2) return '';
-  const bin = resolveBankBin(raw);
-  if (bin !== '970415') return bin;
-  return /^(970415|ctg|icb)$/.test(key) || key.includes('vietin') ? bin : '';
 }
 
 const lines =(s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -3122,7 +3115,7 @@ export function portfolioFields(lang = 'vi') {
     { name: 'email', label: 'Email', default: 'hello@hamy.design' },
     { name: 'bookingPhone', label: vi ? 'Số Zalo / WhatsApp chốt khách nhanh' : 'WhatsApp / Phone for Instant Client Booking', default: vi ? '0901234567' : '+15552345678' },
     { name: 'paymentLink', label: vi ? 'Link Nhận Cọc / Thanh Toán (VietQR, Momo, PayPal, Calendly)' : 'Deposit / Payment or Calendly Booking URL (https://...)', default: '' },
-    { name: 'bankName', label: vi ? 'Ngân hàng nhận cọc của bạn (VD: Vietcombank, MB, VCB) – để trống nếu không cần mã QR' : 'Your bank for QR deposits (Vietnamese banks) – leave blank for no QR', default: '' },
+    { name: 'bankName', label: vi ? 'Ngân hàng nhận cọc của bạn – ghi đúng tên hoặc viết tắt (VD: Vietcombank, MB, VCB); tên không nhận ra thì không hiện mục nhận cọc QR' : 'Your bank for QR deposits – exact Vietnamese bank name or code (e.g. Vietcombank, MB); unrecognised names show no QR', default: '' },
     { name: 'bankAccount', label: vi ? 'Số tài khoản của bạn (có cả ngân hàng và số tài khoản mới hiện mã VietQR)' : 'Your account number (the QR shows only when bank and account are both filled in)', default: '' },
     { name: 'bankHolder', label: vi ? 'Tên chủ tài khoản (hiện cạnh mã QR để khách đối chiếu)' : 'Account holder name (shown next to the QR)', default: '' },
     { name: 'location', label: vi ? 'Nơi làm việc' : 'Location', default: vi ? 'Hà Nội, Việt Nam' : 'Hanoi, Vietnam' },

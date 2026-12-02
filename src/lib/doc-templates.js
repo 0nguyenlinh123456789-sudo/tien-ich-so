@@ -7,7 +7,8 @@
 import { moneyToWords } from './numwords.js';
 import { escapeHtml as e, fmtNum } from './format.js';
 import { cvTemplates } from './cv-templates.js';
-import { buildVietQrSvg, resolveBankBin } from './vietqr.js';
+import { buildVietQrSvg } from './vietqr.js';
+import { knownBankBin } from './bank-match.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const viDate = (iso) => {
@@ -67,7 +68,7 @@ const signFields = [
 ];
 // Người nhận tiền là chính người dùng: mặc định để trống, không có ô nào được tự điền số tài khoản.
 const payFields = [
-  { name: 'payBank', label: 'Ngân hàng nhận tiền của bạn (VD: Vietcombank, VCB, MB, BIDV) – để trống nếu không cần mã QR', default: '' },
+  { name: 'payBank', label: 'Ngân hàng nhận tiền của bạn – ghi đúng tên hoặc viết tắt (VD: Vietcombank, VCB, MB, BIDV); tên không nhận ra thì chỉ in số tài khoản, không có mã QR', default: '' },
   { name: 'payAccount', label: 'Số tài khoản nhận tiền của bạn (có cả ngân hàng và số tài khoản mới in mã VietQR)', default: '' },
   { name: 'payName', label: 'Tên chủ tài khoản (in cạnh mã QR để bên kia đối chiếu)', default: '' }
 ];
@@ -87,15 +88,30 @@ export function scrubLegacyPayee(saved, bankKey = 'payBank', accKey = 'payAccoun
   return { values, changed: true };
 }
 
-// resolveBankBin() trả BIN của VietinBank khi không nhận ra tên ngân hàng; mã QR khi đó sẽ chuyển nhầm ngân hàng.
-// Chỉ tạo QR khi tên ngân hàng được nhận ra thật.
-export function knownBankBin(bank) {
-  const raw = String(bank || '').trim();
-  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (key.length < 2) return '';
-  const bin = resolveBankBin(raw);
-  if (bin !== '970415') return bin;
-  return /^(970415|ctg|icb)$/.test(key) || key.includes('vietin') ? bin : '';
+// Chỉ in mã QR khi ngân hàng khớp chính xác (xem bank-match.js).
+export { knownBankBin };
+
+// Lịch sử hoàn tác cho chỉnh tay trên bản xem trước CV. Chỉ giữ `limit` bước, nên đáy ngăn xếp chưa chắc là
+// lần vẽ từ ô nhập liệu: "hết chỉnh tay" chỉ khi HTML (bỏ thuộc tính chọn/rê chuột/gõ chữ) khớp đúng lần vẽ đó.
+export const cleanEditorHtml = (html) => String(html || '').replace(/\s(?:data-cv-sel|data-cv-hover|contenteditable)="[^"]*"/g, '');
+export function createEditHistory(limit = 25) {
+  const stack = [];
+  let rendered = '';
+  return {
+    get size() { return stack.length; },
+    /** Gọi sau mỗi lần vẽ lại từ ô nhập liệu. */
+    setRendered(html) { stack.length = 0; rendered = cleanEditorHtml(html); },
+    push(html) {
+      if (stack[stack.length - 1] === html) return;
+      stack.push(html);
+      if (stack.length > limit) stack.shift();
+    },
+    /** Bước trước đó, hoặc null nếu hết lịch sử. */
+    undo() { return stack.length ? stack.pop() : null; },
+    /** true nếu `html` đúng là lần vẽ gần nhất (không còn chỉnh tay nào). */
+    isRendered(html) { return cleanEditorHtml(html) === rendered; },
+    clear() { stack.length = 0; }
+  };
 }
 
 const vietQrPayBox = (v, amountVnd, memoText) => {

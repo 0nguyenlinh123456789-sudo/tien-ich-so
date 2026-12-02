@@ -476,14 +476,14 @@ const newCanvas = (w, h) => {
 // Chất lượng cao nhất trong [lo, hi] mà file vẫn ≤ maxBytes (tìm nhị phân). fits=false nếu ngay cả lo cũng vượt.
 function fitQuality(c, fmt, lo, hi, maxBytes) {
   const atLo = c.toDataURL(fmt, lo);
-  if (dataUrlBytes(atLo) > maxBytes) return { fits: false, url: atLo };
-  let best = atLo;
-  for (let step = 0; step < 7; step++) {
+  if (dataUrlBytes(atLo) > maxBytes) return { fits: false, url: atLo, quality: lo };
+  let best = atLo, bestQ = lo;
+  for (let step = 0; step < 7 && hi - lo > 0.005; step++) {
     const mid = (lo + hi) / 2;
     const cand = c.toDataURL(fmt, mid);
-    if (dataUrlBytes(cand) <= maxBytes) { best = cand; lo = mid; } else hi = mid;
+    if (dataUrlBytes(cand) <= maxBytes) { best = cand; bestQ = lo = mid; } else hi = mid;
   }
-  return { fits: true, url: best };
+  return { fits: true, url: best, quality: bestQ };
 }
 
 /**
@@ -502,9 +502,9 @@ export function encodeCanvasToTarget(cv, s, opts = {}) {
   const maxBytes = targetBytesOf(s.targetKb);
   const keepSize = s.keepSize ?? (!!s.ratio && s.ratio !== 'orig');
   let src = cv, formatChanged = false;
-  const out = (url, c, resized = false) => {
+  const out = (url, c, resized = false, quality = baseQ) => {
     const bytes = dataUrlBytes(url);
-    return { dataUrl: url, bytes, width: c.width, height: c.height, format: dataUrlMime(url), targetBytes: maxBytes, overTarget: maxBytes > 0 && bytes > maxBytes, resized, formatChanged };
+    return { dataUrl: url, bytes, width: c.width, height: c.height, format: dataUrlMime(url), quality, targetBytes: maxBytes, overTarget: maxBytes > 0 && bytes > maxBytes, resized, formatChanged };
   };
 
   const first = cv.toDataURL(fmt, baseQ);
@@ -526,10 +526,12 @@ export function encodeCanvasToTarget(cv, s, opts = {}) {
     }
   }
 
-  let r = fitQuality(src, fmt, keepSize ? 0.05 : 0.4, baseQ, maxBytes);
-  if (r.fits || keepSize) return out(r.url, src);
+  // Ảnh không cố định cỡ: chất lượng không hạ dưới 0,4 (thà thu nhỏ ảnh), và không bao giờ cao hơn mức người dùng chọn.
+  const qFloor = Math.min(keepSize ? 0.05 : 0.4, baseQ);
+  let r = fitQuality(src, fmt, qFloor, baseQ, maxBytes);
+  if (r.fits || keepSize) return out(r.url, src, false, r.quality);
 
-  // Ảnh không cố định cỡ: thu nhỏ dần (giữ tỉ lệ) tới khi đạt, chất lượng không dưới 0,4.
+  // Thu nhỏ dần (giữ tỉ lệ) tới khi đạt.
   let c = src, scale = 1;
   for (let i = 0; i < 30; i++) {
     const k = Math.sqrt(maxBytes / Math.max(1, dataUrlBytes(r.url))) * 0.95;
@@ -538,10 +540,10 @@ export function encodeCanvasToTarget(cv, s, opts = {}) {
     const h = Math.max(16, Math.round(src.height * scale));
     c = mk(w, h);
     c.getContext('2d').drawImage(src, 0, 0, w, h);
-    r = fitQuality(c, fmt, 0.4, baseQ, maxBytes);
+    r = fitQuality(c, fmt, qFloor, baseQ, maxBytes);
     if (r.fits || (w <= 16 && h <= 16)) break;
   }
-  return out(r.url, c, true);
+  return out(r.url, c, true, r.quality);
 }
 
 export async function renderEdited(src, state, W = 1200) {
@@ -596,6 +598,7 @@ export function openImageEditor(src, prev, lang = 'vi') {
 <div class="ie-stage">
   <div class="ie-meta">
     <span class="ie-pill" data-meta-info>📏 -- × -- px · 💾 -- KB</span>
+    <button type="button" class="ie-pill" data-act="measure" style="cursor:pointer;background:#334155">📏 ${L('Đo dung lượng thật', 'Measure file size')}</button>
     <button type="button" class="ie-pill" data-act="dl-direct" style="cursor:pointer;background:#059669">⬇ ${L('Tải ảnh này', 'Download image')}</button>
   </div>
   <canvas data-cv></canvas>
@@ -680,6 +683,7 @@ export function openImageEditor(src, prev, lang = 'vi') {
     let active = -1;
     let autoKeepDone = false;
     let exactTimer = 0;
+    let measureGen = 0;
 
     const sizeNote = (res) => {
       const kbLabel = Math.round(res.targetBytes / 1000);
@@ -706,10 +710,12 @@ export function openImageEditor(src, prev, lang = 'vi') {
       const exportW = Math.min(4000, Math.max(100, Number(s.outWidth) || 800));
       const exportH = Math.round(exportW / r);
       outHInput.value = String(exportH);
-      metaInfo.textContent = `📐 ${exportW} × ${exportH} px · 💾 ${L('đang tính…', 'measuring…')}`;
-      // Dung lượng thật: mã hoá bản xuất cỡ đầy đủ khi người dùng dừng chỉnh.
+      // Mã hoá bản xuất cỡ đầy đủ khá nặng trên điện thoại, nên không chạy theo mỗi lần kéo thanh trượt: dung lượng
+      // thật chỉ đo khi bấm "Đo dung lượng thật", "Tải ảnh này" hoặc "Áp dụng ảnh".
       clearTimeout(exactTimer);
-      exactTimer = setTimeout(() => { try { metaInfo.textContent = sizeNote(buildFinalResult()); } catch { /* canvas lỗi */ } }, 450);
+      measureGen++;
+      const kbGoal = Number(s.targetKb) > 0 ? ` · ${L(`mục tiêu ≤ ${Number(s.targetKb)} KB`, `target ≤ ${Number(s.targetKb)} KB`)}` : '';
+      metaInfo.textContent = `📐 ${exportW} × ${exportH} px${kbGoal} · 💾 ${L('bấm Đo để biết số KB', 'press Measure for KB')}`;
       const bleed = s.bgMode !== 'none' && cv._bleed > BLEED_WARN;
       if (bleedWarn) bleedWarn.style.display = bleed ? '' : 'none';
       if (bleed && !autoKeepDone && (s.brushMode || 'pan') === 'pan') {
@@ -825,6 +831,17 @@ export function openImageEditor(src, prev, lang = 'vi') {
         case 'clearbrush': s.brushStrokes = []; break;
         case 'reset': Object.assign(s, defaultState(), { outWidth: Math.min(1200, Math.max(img.width, img.height)) }); active = -1; drawTexts(); break;
         case 'addtext': s.texts.push({ text: L('Chú thích', 'Caption'), x: 0.5, y: 0.88, size: 7, color: '#ffffff', font: 'Be Vietnam Pro', bold: true, shadow: true, bg: '' }); active = s.texts.length - 1; drawTexts(); break;
+        case 'measure': {
+          // Đợi một khung hình để chữ "đang đo…" hiện ra; bỏ kết quả nếu ảnh đã đổi trong lúc chờ.
+          const gen = measureGen;
+          metaInfo.textContent = `💾 ${L('đang đo…', 'measuring…')}`;
+          clearTimeout(exactTimer);
+          exactTimer = setTimeout(() => {
+            if (gen !== measureGen) return;
+            try { metaInfo.textContent = sizeNote(buildFinalResult()); } catch { /* canvas lỗi */ }
+          }, 30);
+          return;
+        }
         case 'dl-direct': {
           const res = buildFinalResult();
           const ext = extOfMime(res.format);

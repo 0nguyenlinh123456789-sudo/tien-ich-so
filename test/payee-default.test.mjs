@@ -55,6 +55,35 @@ test('an unrecognised bank name prints the account as text but no QR (no silent 
   assert.equal(html.includes('<svg'), false);
 });
 
+test('bank names only produce a QR on an exact match, never a substring guess', () => {
+  // Mỗi trường hợp dưới đây từng ra mã QR của ngân hàng khác qua resolveBankBin() so khớp chuỗi con.
+  assert.equal(knownBankBin('Việt Á'), '970427', 'Việt Á is VietABank, not BVBank');
+  assert.equal(knownBankBin('Viet A Bank'), '970427');
+  for (const vague of ['Viet', 'vi', 'ba', 'Bank', 'Cake by VPBank', 'acb bank xyz', 'Ngân hàng']) {
+    assert.equal(knownBankBin(vague), '', `"${vague}" must not resolve to a bank`);
+  }
+  assert.equal(knownBankBin('Bản Việt'), '970454');
+  assert.equal(knownBankBin('Ngân hàng TMCP Vietcombank'), '970436');
+  assert.equal(knownBankBin('Vietcombank - CN Hà Nội'), '970436');
+  assert.equal(knownBankBin('MB Bank'), '970422');
+  assert.equal(knownBankBin('970427'), '970427');
+  const tp = getTemplates('vi').find((t) => t.id === 'datcoc');
+  const html = tp.render({ ...defaults(tp.fields), payBank: 'Cake by VPBank', payAccount: '0123456789', deposit: '5000000' });
+  assert.ok(html.includes('0123456789'));
+  assert.equal(html.includes('<svg'), false, 'no QR for a bank name that is not an exact match');
+});
+
+test('portfolio uses the same exact bank match (no QR for a vague bank name)', () => {
+  const base = defaults(portfolioFields('vi'));
+  const id = PORTFOLIO_STYLES[0].id;
+  for (const vague of ['Viet', 'Bank', 'Cake by VPBank']) {
+    const html = renderPortfolio(id, { ...base, bankName: vague, bankAccount: '0123456789' }, {}, 'vi');
+    assert.equal(html.includes('pf-checkout-sec'), false, `"${vague}" must not get a checkout QR`);
+  }
+  const exact = renderPortfolio(id, { ...base, bankName: 'Việt Á', bankAccount: '0123456789' }, {}, 'vi');
+  assert.ok(exact.includes('pf-checkout-sec') && exact.includes('0123456789'));
+});
+
 test('saved values holding the old default payee are scrubbed, user values are kept', () => {
   const r = scrubLegacyPayee({ payBank: 'VietinBank', payAccount: '105612356699', aName: 'A' });
   assert.equal(r.changed, true);

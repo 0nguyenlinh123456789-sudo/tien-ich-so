@@ -235,7 +235,7 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
 </style>
 
 <script>
-  import { getTemplates, scrubLegacyPayee } from '../../lib/doc-templates.js';
+  import { getTemplates, scrubLegacyPayee, createEditHistory } from '../../lib/doc-templates.js';
   import { resolveCvId } from '../../lib/cv-templates.js';
   import { downloadBlob, escapeHtml } from '../../lib/format.js';
   import { safeImageSrc } from '../../lib/safe-url.js';
@@ -733,18 +733,15 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
     let cvHover: HTMLElement | SVGElement | null = null;
     let cvDragMode = false;
     let cvDragging: any = null;
-    const cvUndoStack: string[] = [];
+    // Hoàn tác chỉ bỏ cờ "đã chỉnh tay" khi bản xem trước khớp đúng lần vẽ gần nhất (xem createEditHistory).
+    const cvHistory = createEditHistory(25);
     const cvTagEl = root.querySelector<HTMLElement>('[data-cvs-tag]');
     // mark=false: chỉ chụp trạng thái để hoàn tác (vd. khi bấm chọn chữ), chưa phải là chỉnh sửa.
     const saveCvUndo = (mark = true) => {
       if (mark) markManual();
       if (cvSel) cvSel.removeAttribute('data-cv-sel');
       if (cvHover) cvHover.removeAttribute('data-cv-hover');
-      const snap = preview.innerHTML;
-      if (!cvUndoStack.length || cvUndoStack[cvUndoStack.length - 1] !== snap) {
-        cvUndoStack.push(snap);
-        if (cvUndoStack.length > 25) cvUndoStack.shift();
-      }
+      cvHistory.push(preview.innerHTML);
       if (cvSel) cvSel.setAttribute('data-cv-sel', '1');
     };
     const isSvgNode = (el: any) => !!(el && (el.tagName === 'svg' || el.tagName === 'SVG' || el.ownerSVGElement));
@@ -833,9 +830,18 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       const v = (cvSel || preview).querySelector('svg') || preview.querySelector('svg');
       if (v) selectCvEl(v, false);
     });
+    // Ô chọn màu bắn "input" liên tục khi kéo: mỗi lần chọn màu (tới "change") chỉ chụp một bước hoàn tác.
+    const colorGesture = new Set<EventTarget>();
+    const saveColorUndo = (ev: Event) => {
+      const t = ev.target as HTMLInputElement;
+      if (colorGesture.has(t)) return markManual();
+      colorGesture.add(t);
+      saveCvUndo();
+      t.addEventListener('change', () => colorGesture.delete(t), { once: true });
+    };
     root.querySelector<HTMLInputElement>('[data-cvs-fg]')?.addEventListener('input', (ev) => {
       if (!cvSel) return;
-      saveCvUndo();
+      saveColorUndo(ev);
       const c = (ev.target as HTMLInputElement).value;
       if (isSvgNode(cvSel)) {
         (cvSel as HTMLElement).style.color = c;
@@ -847,13 +853,13 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       } else (cvSel as HTMLElement).style.color = c;
     });
     root.querySelector<HTMLInputElement>('[data-cvs-bg]')?.addEventListener('input', (ev) => {
-      if (!cvSel) return; saveCvUndo(); (cvSel as HTMLElement).style.backgroundColor = (ev.target as HTMLInputElement).value;
+      if (!cvSel) return; saveColorUndo(ev); (cvSel as HTMLElement).style.backgroundColor = (ev.target as HTMLInputElement).value;
     });
     root.querySelector('[data-cvs-bg-clear]')?.addEventListener('click', () => {
       if (!cvSel) return; saveCvUndo(); (cvSel as HTMLElement).style.background = 'transparent';
     });
     root.querySelector<HTMLInputElement>('[data-cvs-bdr]')?.addEventListener('input', (ev) => {
-      if (!cvSel) return; saveCvUndo();
+      if (!cvSel) return; saveColorUndo(ev);
       const c = (ev.target as HTMLInputElement).value;
       if (isSvgNode(cvSel)) {
         cvSel.setAttribute('stroke', c);
@@ -972,20 +978,22 @@ const chip = 'rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm 
       cvSel.remove(); cvSel = null;
     });
     root.querySelector('[data-cvs-undo]')?.addEventListener('click', () => {
-      if (!cvUndoStack.length) return;
-      preview.innerHTML = cvUndoStack.pop()!;
+      const prev = cvHistory.undo();
+      if (prev === null) return;
+      preview.innerHTML = prev;
       cvSel = null;
       cvHover = null;
-      // Hoàn tác hết = bản xem trước đã về đúng lần vẽ gần nhất: áp nội dung ô nhập liệu đang chờ (nếu có).
-      if (!cvUndoStack.length) {
+      // Bản xem trước đã về đúng lần vẽ gần nhất: không còn chỉnh tay, áp nội dung ô nhập liệu đang chờ (nếu có).
+      if (cvHistory.isRendered(preview.innerHTML)) {
         manualEdits = false;
+        cvHistory.clear();
         if (pendingForm) return render();
         editBanner.classList.add('hidden');
       }
       fit();
     });
     // Mỗi lần vẽ lại từ ô nhập liệu, lịch sử hoàn tác của lần trước không còn khớp nên xoá đi.
-    onRendered = () => { cvUndoStack.length = 0; cvSel = null; cvHover = null; };
+    onRendered = () => { cvHistory.setRendered(preview.innerHTML); cvSel = null; cvHover = null; };
     // Điện thoại/máy tính bảng: thu gọn thanh chỉnh tay để thấy form và nút xuất trước.
     const studioWrap = root.querySelector<HTMLDetailsElement>('[data-cv-studio-wrap]');
     if (studioWrap && window.matchMedia('(min-width: 1024px)').matches) studioWrap.open = true;

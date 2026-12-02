@@ -159,6 +159,17 @@ test('free-size photo is scaled down step by step until it fits', () => {
   assert.ok(r.width < 1920 && Math.abs(r.width / r.height - 1920 / 2560) < 0.01);
 });
 
+test('low chosen quality (30%) is never raised to 0.4 while shrinking a free-size photo', () => {
+  const r = encodeCanvasToTarget(encCanvas(1920, 2560), { format: 'image/jpeg', targetKb: 100, quality: 30, keepSize: false }, { createCanvas: mk });
+  assert.ok(r.quality <= 0.3 + 1e-9, `quality ${r.quality} above the user's 0.3`);
+  assert.ok(r.bytes <= 100000 && !r.overTarget, `${r.bytes}`);
+  // Mô hình canvas giả: ở q=0,3 mỗi điểm ảnh ≈ 0,119 byte → cỡ lớn nhất vừa 100 KB rộng ≈ 794 px.
+  // Trước đây ép ở q=0,4 nên chỉ còn ≈ 618 px; giờ phải giữ gần cỡ lớn nhất có thể.
+  const idealW = Math.sqrt((100000 / (0.02 + 1.1 * 0.09)) * (1920 / 2560));
+  assert.ok(r.width >= idealW * 0.85 && r.width <= idealW, `width ${r.width} vs ideal ${idealW.toFixed(0)}`);
+  assert.equal(r.resized, true);
+});
+
 test('transparent output stays PNG; with a fixed size a miss is flagged', () => {
   const r = encodeCanvasToTarget(encCanvas(600, 600), { format: 'image/png', bgMode: 'transparent', targetKb: 50, keepSize: true }, { createCanvas: mk });
   assert.equal(r.format, 'image/png');
