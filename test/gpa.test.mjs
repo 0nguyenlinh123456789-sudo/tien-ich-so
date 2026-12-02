@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeGpa, classifyGpa } from '../src/lib/gpa.js';
+import { computeGpa, classifyGpa, fmtDecimal } from '../src/lib/gpa.js';
 
 const course = (credits, score) => ({ credits, score: String(score) });
 
@@ -33,8 +33,8 @@ test('GPA bình thường và đúng mốc: 3,00 Khá; 3,20 Giỏi; không có g
   const r = computeGpa([course(3, 8.2), course(2, 7.5), course(3, 6.8), { credits: 3, score: '' }], true);
   assert.equal(r.credits, 8);
   assert.deepEqual(r.letters.map((x) => x && x.letter), ['B+', 'B', 'C+', null]);
-  assert.deepEqual(classifyGpa(r.g4, 'vi'), { rank: 'Khá', text: '3.00', near: null });
-  assert.deepEqual(classifyGpa(16 / 5, 'vi'), { rank: 'Giỏi', text: '3.20', near: null });
+  assert.deepEqual(classifyGpa(r.g4, 'vi'), { rank: 'Khá', text: '3.00', shown: '3,00', near: null });
+  assert.deepEqual(classifyGpa(16 / 5, 'vi'), { rank: 'Giỏi', text: '3.20', shown: '3,20', near: null });
   assert.equal(classifyGpa(4, 'en').rank, 'Excellent');
 });
 
@@ -43,4 +43,13 @@ test('Thang không có điểm cộng: 8,2 → B (3 điểm); dòng không hợp
   assert.equal(r.credits, 3);
   assert.equal(r.g4, 3);
   assert.equal(computeGpa([], true).g4, null);
+});
+
+test('số GPA lớn, ghi chú sát mốc và thang dùng cùng chuỗi tiếng Việt (dấu phẩy): 3,196 chứ không phải 3.196', () => {
+  const vi = classifyGpa(105.5 / 33, 'vi'), en = classifyGpa(105.5 / 33, 'en');
+  assert.equal(vi.shown, '3,196');
+  assert.equal(en.shown, '3.196');
+  assert.equal(classifyGpa(3.5, 'vi').shown, '3,50');
+  assert.equal(fmtDecimal(7.456, 'vi'), '7,46');
+  assert.equal(fmtDecimal(7.456, 'en'), '7.46');
 });

@@ -71,3 +71,45 @@ test('trang FIRE góp cố định: không nhắc mức tăng; trang đạt sớ
   assert.match(en.h1, /rising 5% a year/);
   assert.match(en.intro[0], /not early retirement/);
 });
+
+test('Điều 169 BLLĐ 45/2019/QH14, hiệu lực 01/01/2021: FIRE ở 60–61 tuổi mới tới tuổi nghỉ hưu của nữ, chưa tới mốc 62 của nam', async () => {
+  const { lateNote, pastRetire } = await import('../src/lib/fire.js');
+  assert.equal(pastRetire(59), null);
+  assert.equal(pastRetire(60), 'female');
+  assert.equal(pastRetire(61), 'female');
+  assert.equal(pastRetire(62), 'both');
+  assert.equal(pastRetire(null), null);
+  assert.equal(lateNote(45), '');
+  assert.match(lateNote(61), /tuổi nghỉ hưu theo luật của nữ \(60\), chỉ còn 1 năm là tới mốc 62 của nam/);
+  assert.doesNotMatch(lateNote(60) + lateNote(61), /qua tuổi nghỉ hưu|cả nam/);
+  assert.match(lateNote(62), /của cả nam \(62\) và nữ \(60\)/);
+  assert.match(lateNote(60, 'en'), /women \(60\) and 2 years short of the men’s age \(62\)/);
+  assert.match(lateNote(61, 'en'), /1 year short/);
+  assert.match(lateNote(70, 'en'), /both men \(62\) and women \(60\)/);
+  // Trang: góp 2,22 triệu/tháng từ 25 tuổi → FIRE ở 60; 2,13 triệu → 61; 2,04 triệu → 62.
+  for (const [monthly, age, re] of [[2.22e6, 60, /gần như không còn là nghỉ hưu sớm/], [2.13e6, 61, /gần như không còn là nghỉ hưu sớm/], [2.04e6, 62, /không còn là nghỉ hưu sớm vì đã tới hoặc qua tuổi nghỉ hưu theo luật của cả nam \(62\) và nữ \(60\)/]]) {
+    const params = { ...REC25.params, monthly };
+    assert.equal(simulateFire(params).fireAge, age);
+    const c = buildRecordContent({ ...REC25, params });
+    assert.match(c.intro[0], re, `age ${age}`);
+    if (age < 62) assert.doesNotMatch(c.intro[0], /qua tuổi nghỉ hưu/, `age ${age}`);
+    const en = buildRecordContent({ ...REC25, lang: 'en', params });
+    assert.match(en.intro[0], age < 62 ? /hardly early retirement/ : /not early retirement/, `en age ${age}`);
+  }
+});
+
+test('tiêu đề bản ghi FIRE nói rõ góp tăng 5%/năm và ≤ 62 ký tự (mọi bản ghi đã xuất bản)', async () => {
+  const fs = await import('node:fs');
+  const { fireTitle } = await import('../src/lib/fire.js');
+  assert.equal(fireTitle(REC25.params), '25 tuổi góp 1 triệu/tháng tăng 5%/năm, lãi 6%: về hưu sớm?');
+  assert.equal(fireTitle({ ...REC25.params, currentAge: 30, annualReturn: 10 }, 'en'), 'Invest 1 million VND/month (+5%/yr) at 10%: when to retire?');
+  assert.equal(fireTitle({ ...REC25.params, contributionGrowth: 0 }), '25 tuổi góp 1 triệu/tháng cố định, lãi 6%: về hưu sớm?');
+  const dir = new URL('../src/data/published/finance/', import.meta.url);
+  const recs = fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8'))).filter((r) => r.tool === 'fire');
+  assert.ok(recs.length > 0);
+  for (const r of recs) {
+    const t = fireTitle(r.params, r.lang);
+    assert.ok(t.length <= 62, `${r.slug}: ${t.length}`);
+    if (Number(r.params.contributionGrowth) > 0) assert.match(t, r.lang === 'en' ? /\+5%\/yr/ : /tăng 5%\/năm/);
+  }
+});

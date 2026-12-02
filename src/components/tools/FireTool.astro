@@ -58,7 +58,7 @@ const fields: [string, string, string, boolean, string?][] = [
       interest: 'Tiền lãi tích lũy', real: 'Sức mua thực (giá hôm nay)', year: 'Năm', age: 'Tuổi', contrib: 'Góp trong năm', balance: 'Tổng tài sản',
       target: 'Mục tiêu FIRE', passive: 'Thu nhập thụ động/tháng', reached: '✅ Đạt FIRE', inYears: 'sau', chartTitle: 'Tài sản vs Mục tiêu FIRE',
       horizon: (y: number) => `Hết ${y} năm mô phỏng`,
-      late: (a: number, f: number, mAge: number) => `Kế hoạch này tới tuổi ${a} mới đạt FIRE, ngang hoặc qua tuổi nghỉ hưu theo luật (nữ ${f}, nam ${mAge}), nên chưa phải nghỉ hưu sớm.`,
+      late: (a: number, note: string) => `Kế hoạch này tới tuổi ${a} mới đạt FIRE, ${note}.`,
       never: 'Kế hoạch này chưa đạt FIRE trong 70 năm.',
       need: (list: string, g: boolean) => ` Muốn đạt FIRE sớm hơn với cùng giả định, cần góp mỗi tháng${g ? ' (năm đầu)' : ''} khoảng: ${list}.`,
       needAge: (a: number, v: string) => `${v} để FIRE ở tuổi ${a}`, retire: 'Xem tuổi nghỉ hưu của bạn' },
@@ -66,7 +66,7 @@ const fields: [string, string, string, boolean, string?][] = [
       interest: 'Accumulated interest', real: 'Real value (today)', year: 'Year', age: 'Age', contrib: 'Contributed', balance: 'Balance',
       target: 'FIRE target', passive: 'Passive income/month', reached: '✅ FIRE', inYears: 'in', chartTitle: 'Wealth vs FIRE target',
       horizon: (y: number) => `End of ${y}-year table`,
-      late: (a: number, f: number, mAge: number) => `This plan reaches FIRE only at age ${a}, at or after Vietnam's statutory retirement age (${f} for women, ${mAge} for men), so it is not early retirement.`,
+      late: (a: number, note: string) => `This plan reaches FIRE only at age ${a}, ${note}.`,
       never: 'This plan does not reach FIRE within 70 years.',
       need: (list: string, g: boolean) => ` To get there sooner with the same assumptions, invest about ${list} per month${g ? ' in year one' : ''}.`,
       needAge: (a: number, v: string) => `${v} for FIRE by ${a}`, retire: 'Check your retirement age' }
@@ -88,12 +88,12 @@ const fields: [string, string, string, boolean, string?][] = [
         <div class="stat"><div class="stat-label">${L.final} ${r.years} ${L.yrs}</div><div class="stat-value">${m(r.finalBalance)}</div></div>
         <div class="stat"><div class="stat-label">${L.interest}</div><div class="stat-value">${m(r.finalInterest)}</div></div></div>
         <p class="mt-2 text-sm text-slate-600">${L.real}: <b>${m(r.finalReal)}</b></p>${(() => {
-          // Đạt FIRE khi đã ngang/qua tuổi nghỉ hưu theo luật (hoặc không đạt): nói thẳng, kèm mức góp cần cho 45/50/55 tuổi.
+          // Đạt FIRE từ 60 tuổi (tuổi nghỉ hưu của nữ; nam 62 – lateNote phân biệt) hoặc không đạt: nói thẳng, kèm mức góp cần cho 45/50/55 tuổi.
           if (!r.notEarly) return '';
           const need = [45, 50, 55].filter((a) => a - r.currentAge >= 5).map((a) => [a, r.monthlyForAge(a)] as [number, number | null]).filter(([, x]) => x !== null);
           const list = need.map(([a, x]) => L.needAge(a, m(x as number))).join('; ');
           const url = root.dataset.retireUrl;
-          return `<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${r.fireAge ? L.late(r.fireAge, r.retireAge.female, r.retireAge.male) : L.never}${list ? L.need(list, (Number(d.contributionGrowth) || 0) > 0) : ''}${url ? ` <a class="font-semibold underline" href="${escapeHtml(url)}">${L.retire}</a>` : ''}</p>`;
+          return `<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${r.fireAge ? L.late(r.fireAge, r.lateNote(lang)) : L.never}${list ? L.need(list, (Number(d.contributionGrowth) || 0) > 0) : ''}${url ? ` <a class="font-semibold underline" href="${escapeHtml(url)}">${L.retire}</a>` : ''}</p>`;
         })()}`;
 
       // Inline SVG chart (no library). Trục x theo năm (series liên tục), không theo thứ tự dòng của bảng.

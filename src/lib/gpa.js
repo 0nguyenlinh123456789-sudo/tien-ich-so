@@ -28,7 +28,7 @@ export function computeGpa(courses, plus = true) {
 
 /**
  * Xếp loại theo giá trị chưa làm tròn và chuỗi hiển thị không mâu thuẫn với xếp loại.
- * @returns {{ rank: string, text: string, near: number | null }} near = mốc kế tiếp mà số 2 chữ số sẽ làm tròn chạm tới
+ * @returns {{ rank: string, text: string, shown: string, near: number | null }} near = mốc kế tiếp mà số 2 chữ số sẽ làm tròn chạm tới
  */
 export function classifyGpa(g4, lang = 'vi') {
   const ranks = RANKS[lang === 'en' ? 'en' : 'vi'];
@@ -42,5 +42,12 @@ export function classifyGpa(g4, lang = 'vi') {
     // Cắt (không làm tròn) để không vượt mốc; +1e-7 để 2,495 không thành 2,494 do sai số dấu phẩy động.
     text = (Math.floor(x * 1000 + 1e-7) / 1000).toFixed(3);
   }
-  return { rank, text, near };
+  // shown: chuỗi hiển thị theo ngôn ngữ (tiếng Việt dùng dấu phẩy thập phân: "3,196", không phải "3.196").
+  return { rank, text, shown: lang === 'en' ? text : text.replace('.', ','), near };
+}
+
+/** Số thập phân cố định `digits` chữ số theo ngôn ngữ (tiếng Việt: dấu phẩy). */
+export function fmtDecimal(x, lang = 'vi', digits = 2) {
+  const s = (Number(x) || 0).toFixed(digits);
+  return lang === 'en' ? s : s.replace('.', ',');
 }

@@ -132,7 +132,6 @@ export function buildRecordContent(record) {
       const expenses = Math.max(0, Number(p.annualExpenses) || 0);
       const pc = (x) => (vi ? String(Number(x) || 0).replace('.', ',') : String(Number(x) || 0));
       const gTxt = pc(g), rTxt = pc(p.annualReturn), infTxt = pc(p.inflation), wrTxt = pc(Number(p.withdrawalRate) || 4);
-      const RA = r.retireAge;
       // Tiền góp tháng đầu cần để FIRE ở 45/50/55 tuổi (cùng giả định), chỉ với mốc còn ≥ 5 năm.
       const targets = [45, 50, 55].filter((a) => a - age >= 5).map((a) => [a, r.monthlyForAge(a)]).filter(([, x]) => x !== null);
       const need = r.notEarly ? targets.find(([a]) => a === 50) || targets[targets.length - 1] : null;
@@ -143,7 +142,7 @@ export function buildRecordContent(record) {
               `Góp ${vnd(monthly)}/tháng${g ? ` (mỗi năm tăng ${gTxt}%)` : ' cố định'} từ ${age} tuổi, lợi nhuận ${rTxt}%/năm: ${!r.fireAge
                 ? `kế hoạch <b>chưa đạt tự do tài chính (FIRE) trong 70 năm</b>, nên chưa thể nghỉ hưu sớm.`
                 : r.notEarly
-                  ? `tới <b>tuổi ${r.fireAge}</b> mới đạt tự do tài chính (FIRE), không còn là nghỉ hưu sớm vì đã ngang hoặc qua tuổi nghỉ hưu theo luật (nữ ${RA.female}, nam ${RA.male}).`
+                  ? `tới <b>tuổi ${r.fireAge}</b> mới đạt tự do tài chính (FIRE), ${r.lateNote('vi')}.`
                   : `bạn đạt tự do tài chính (FIRE) ở <b>tuổi ${r.fireAge}</b>, sau ${r.fireYear} năm.`}${need ? ` Muốn đạt FIRE ở tuổi ${need[0]}, cần góp khoảng <b>${m(need[1])}/tháng</b>${g ? ` ở năm đầu rồi tăng ${gTxt}% mỗi năm` : ''}.` : ''}`,
               `${initial ? `Bắt đầu với ${m(initial)}` : 'Bắt đầu từ 0 đồng'}, góp ${m(monthly)}/tháng ở năm đầu${g ? ` và tăng ${gTxt}% mỗi năm (năm thứ ${Y} góp khoảng ${m(r.finalMonthly)}/tháng)` : ' và giữ nguyên'}: sau ${Y} năm bạn đã góp tổng cộng ${m(r.finalContributed)} và có khoảng <b>${m(r.finalBalance)}</b>, trong đó tiền lãi kép là ${m(r.finalInterest)}.`,
               ...(flat ? [`Nếu giữ cố định ${m(monthly)}/tháng (tổng góp ${m(flat.finalContributed)}), sau ${Y} năm bạn có khoảng ${m(flat.finalBalance)}${flat.fireAge ? ` và đạt FIRE ở tuổi ${flat.fireAge}` : ', chưa đạt FIRE trong 70 năm'}.`] : []),
@@ -168,7 +167,7 @@ export function buildRecordContent(record) {
               `Investing ${m(monthly)}/month${g ? ` (raised ${gTxt}% each year)` : ' (fixed)'} from age ${age} at ${rTxt}%/year, ${!r.fireAge
                 ? `you do <b>not reach financial independence (FIRE) within 70 years</b>.`
                 : r.notEarly
-                  ? `you only reach financial independence (FIRE) at <b>age ${r.fireAge}</b>, at or after Vietnam’s statutory retirement age (${RA.female} for women, ${RA.male} for men), so this is not early retirement.`
+                  ? `you only reach financial independence (FIRE) at <b>age ${r.fireAge}</b>, ${r.lateNote('en')}.`
                   : `you reach financial independence (FIRE) at <b>age ${r.fireAge}</b>, after ${r.fireYear} years.`}${need ? ` To reach FIRE by ${need[0]} you would need about <b>${m(need[1])}/month</b>${g ? ` in year one, rising ${gTxt}% a year` : ''}.` : ''}`,
               `You contribute ${m(r.finalContributed)} over ${Y} years${g ? ` (about ${m(r.finalMonthly)}/month by year ${Y})` : ''}, growing to about <b>${m(r.finalBalance)}</b> (${m(r.finalInterest)} from compounding).`,
               ...(flat ? [`With a fixed ${m(monthly)}/month instead, you would have about ${m(flat.finalBalance)} after ${Y} years${flat.fireAge ? ` and reach FIRE at ${flat.fireAge}` : ' and not reach FIRE within 70 years'}.`] : []),

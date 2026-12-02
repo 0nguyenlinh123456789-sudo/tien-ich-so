@@ -36,3 +36,22 @@ export function checkDepositRate(termMonths, ratePct) {
   if (!cap || !Number.isFinite(r) || r <= cap.bank) return { level: 'ok', cap };
   return { level: r <= cap.qtdnd ? 'qtdnd' : 'over', cap };
 }
+
+// "10 triệu", "1,5 tỷ" – tiền ngắn gọn cho tiêu đề.
+const shortVnd = (n) => {
+  const x = Number(n) || 0;
+  if (x >= 1e9) return `${String(+(x / 1e9).toFixed(2)).replace('.', ',')} tỷ`;
+  if (x >= 1e6) return `${String(+(x / 1e6).toFixed(2)).replace('.', ',')} triệu`;
+  return `${x.toLocaleString('vi-VN')} đồng`;
+};
+
+/**
+ * Tiêu đề trang (thẻ <title>, ≤ 62 ký tự) cho bản ghi 'savings' có lãi suất vượt trần (kỳ hạn 1 đến dưới 6 tháng):
+ * không ngụ ý mức vượt trần có sẵn. null = bản ghi trong trần hoặc kỳ hạn từ 6 tháng, giữ tiêu đề cũ.
+ */
+export function savingsTitle({ p, t, r }) {
+  const c = checkDepositRate(t, r);
+  if (c.level === 'ok' || Number(t) < 1) return null;
+  const pc = (x) => String(x).replace('.', ',');
+  return `Gửi ${shortVnd(p)} kỳ hạn ${t} tháng lãi ${pc(r)}% được không? Trần ${pc(c.cap.bank)}%`;
+}

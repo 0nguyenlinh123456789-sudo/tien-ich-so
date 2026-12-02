@@ -18,7 +18,7 @@ const vi = lang === 'vi';
 
 <script>
   import { scale as vscale, bars } from '../../lib/viz.js';
-  import { computeGpa, classifyGpa, RANKS } from '../../lib/gpa.js';
+  import { computeGpa, classifyGpa, fmtDecimal, RANKS } from '../../lib/gpa.js';
   document.querySelectorAll<HTMLElement>('[data-tool="gpa"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const rows = root.querySelector<HTMLElement>('[data-rows]')!;
@@ -54,8 +54,8 @@ const vi = lang === 'vi';
       if (!res.credits) { out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập tín chỉ và điểm hệ 10 của từng môn.' : 'Enter credits and scores.'}</p>`; return; }
       const g4 = res.g4 as number, g10 = res.g10 as number, cr = res.credits;
       // Xếp loại theo giá trị chưa làm tròn; số hiển thị không được "chạm" mốc mà giá trị thật chưa tới.
-      const { rank, text, near } = classifyGpa(g4, vi ? 'vi' : 'en');
-      const shown = vi ? text.replace('.', ',') : text;
+      // Cùng một chuỗi (VI dấu phẩy) cho số lớn, ghi chú sát mốc và thang xếp loại.
+      const { rank, shown, near } = classifyGpa(g4, vi ? 'vi' : 'en');
       const nearRank = near !== null ? RANK.find(([m]) => m === near)?.[1] : null;
       const nearNote = nearRank
         ? `<p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${vi
@@ -63,9 +63,9 @@ const vi = lang === 'vi';
           : `Close to the ${nearRank} cut-off: your GPA is ${shown}, just below ${near}. If your university rounds GPA to 2 decimals it becomes ${g4.toFixed(2)} and qualifies; check your regulations.`}</p>`
         : '';
       out.innerHTML = `<div class="text-sm text-slate-500">GPA ${vi ? 'hệ 4' : '(4.0 scale)'}</div>
-        <div class="text-5xl font-extrabold text-brand-700">${text}</div>
+        <div class="text-5xl font-extrabold text-brand-700">${shown}</div>
         <div class="mt-1 text-lg font-semibold">${vi ? 'Xếp loại' : 'Class'}: ${rank}</div>${nearNote}
-        <div class="mt-3 grid grid-cols-2 gap-3 text-sm"><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Hệ 10' : '10-point'}</div><div class="text-lg font-bold">${g10.toFixed(2)}</div></div><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Tổng tín chỉ' : 'Credits'}</div><div class="text-lg font-bold">${cr}</div></div></div>
+        <div class="mt-3 grid grid-cols-2 gap-3 text-sm"><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Hệ 10' : '10-point'}</div><div class="text-lg font-bold">${fmtDecimal(g10, vi ? 'vi' : 'en')}</div></div><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Tổng tín chỉ' : 'Credits'}</div><div class="text-lg font-bold">${cr}</div></div></div>
         ${vscale(RANK.slice().reverse().map(([, l], i, arr) => ({ to: i < arr.length - 1 ? RANK[RANK.length - 2 - i][0] : 4.01, label: l, color: ['#dc2626', '#f59e0b', '#0d9488', '#2f6bff', '#7c3aed'][i] })), g4 + 1e-9, { min: 0, max: 4, comma: vi, valueText: shown, ariaLabel: `GPA ${shown}: ${rank}`, title: vi ? 'Vị trí trên thang xếp loại hệ 4' : 'Position on the 4.0 class scale' })}
         ${bars(items, { max: 10, format: (x: number) => x.toFixed(1), title: vi ? 'Điểm hệ 10 từng môn (kèm điểm chữ, tín chỉ)' : 'Score /10 per course (letter, credits)' })}
         <p class="mt-3 text-xs text-slate-500">${vi ? `Điểm chữ từng môn: ${marks.filter(Boolean).join(', ')}. Xếp loại theo Điều 10 Thông tư 08/2021/TT-BGDĐT (Xuất sắc từ 3,6; Giỏi từ 3,2; Khá từ 2,5; Trung bình từ 2,0). Bảng quy đổi điểm chữ do từng trường quy định – hãy đối chiếu quy chế trường bạn.` : 'Letter bands vary by university; check your own regulations.'}</p>`;

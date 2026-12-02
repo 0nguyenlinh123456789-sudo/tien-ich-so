@@ -73,8 +73,11 @@ export function simulateFire(p) {
     fireNumberToday,
     fireYear,
     fireAge,
-    // Chưa đạt FIRE trong 70 năm, hoặc đạt khi đã ngang/qua tuổi nghỉ hưu theo luật (lấy mốc thấp hơn: nữ 60).
+    // Chưa đạt FIRE trong 70 năm, hoặc đạt khi đã tới tuổi nghỉ hưu theo luật của nữ (60) trở lên.
     notEarly: fireAge === null || fireAge >= RETIRE_AGE.female,
+    // 'both' = tới/qua tuổi nghỉ hưu của cả nam (62) và nữ (60); 'female' = 60–61: tới tuổi của nữ, chưa tới mốc 62 của nam.
+    pastRetire: pastRetire(fireAge),
+    lateNote: (lang) => lateNote(fireAge, lang),
     retireAge: RETIRE_AGE,
     rows: rows.filter((x) => x.year <= years || x.year === fireYear),
     // Năm 1..max(years, fireYear) không đứt quãng (rows nhảy thẳng tới năm FIRE khi năm đó ngoài số năm mô phỏng).
@@ -88,6 +91,55 @@ export function simulateFire(p) {
     // Tiền góp tháng đầu cần có để đạt FIRE trước/đúng tuổi targetAge, giữ nguyên các giả định khác.
     monthlyForAge: (targetAge) => monthlyForFireAge(p, targetAge)
   };
+}
+
+/** 'both' (≥ 62), 'female' (60–61) hoặc null (trước 60 / chưa đạt FIRE), theo RETIRE_AGE (Điều 169 BLLĐ 45/2019/QH14). */
+export function pastRetire(fireAge) {
+  if (fireAge === null || fireAge === undefined || !Number.isFinite(Number(fireAge))) return null;
+  if (fireAge >= RETIRE_AGE.male) return 'both';
+  if (fireAge >= RETIRE_AGE.female) return 'female';
+  return null;
+}
+
+/**
+ * Mệnh đề giải thích vì sao tuổi FIRE này không còn là nghỉ hưu sớm (không viết hoa đầu câu, không dấu chấm).
+ * Đúng cho cả nam và nữ: 60–61 mới chỉ là tuổi nghỉ hưu của nữ. '' nếu trước 60 hoặc chưa đạt FIRE.
+ */
+export function lateNote(fireAge, lang = 'vi') {
+  const k = pastRetire(fireAge), M = RETIRE_AGE.male, F = RETIRE_AGE.female;
+  if (!k) return '';
+  const n = M - fireAge;
+  if (lang === 'en') {
+    return k === 'both'
+      ? `at or past Vietnam’s statutory retirement age for both men (${M}) and women (${F}), so this is not early retirement`
+      : `already the statutory retirement age for women (${F}) and ${n} year${n > 1 ? 's' : ''} short of the men’s age (${M}), so this is hardly early retirement`;
+  }
+  return k === 'both'
+    ? `không còn là nghỉ hưu sớm vì đã tới hoặc qua tuổi nghỉ hưu theo luật của cả nam (${M}) và nữ (${F})`
+    : `gần như không còn là nghỉ hưu sớm: đã tới tuổi nghỉ hưu theo luật của nữ (${F}), chỉ còn ${n} năm là tới mốc ${M} của nam`;
+}
+
+// "1 triệu", "1,5 triệu", "2 tỷ" / "1 million", "1.5 million" – tiền ngắn gọn cho tiêu đề.
+const shortMoney = (n, lang) => {
+  const x = Number(n) || 0;
+  const [d, w] = x >= 1e9 ? [1e9, lang === 'en' ? 'billion' : 'tỷ'] : x >= 1e6 ? [1e6, lang === 'en' ? 'million' : 'triệu'] : [1, lang === 'en' ? '' : 'đồng'];
+  const v = String(+(x / d).toFixed(2));
+  return `${lang === 'en' ? v : v.replace('.', ',')}${w ? ` ${w}` : ''}`;
+};
+
+/**
+ * Tiêu đề trang (thẻ <title>, ≤ 62 ký tự) nói rõ giả định tăng tiền góp mỗi năm, khớp với h1 và số liệu.
+ * Dùng cho bước cập nhật dữ liệu (record.title của bản ghi 'fire').
+ */
+export function fireTitle(p, lang = 'vi') {
+  const g = Number(p.contributionGrowth) || 0, age = Math.max(0, Number(p.currentAge) || 30);
+  const pc = (x) => (lang === 'en' ? String(Number(x) || 0) : String(Number(x) || 0).replace('.', ','));
+  const money = shortMoney(p.monthly, lang);
+  if (lang === 'en') {
+    return `Invest ${money} VND/month${g ? ` (+${pc(g)}%/yr)` : ''} at ${pc(p.annualReturn)}%: when to retire?`;
+  }
+  const t = `${age} tuổi góp ${money}/tháng${g ? ` tăng ${pc(g)}%/năm` : ' cố định'}, lãi ${pc(p.annualReturn)}%: về hưu sớm?`;
+  return t.length <= 62 ? t : t.replace(': về hưu sớm?', ': hưu sớm?');
 }
 
 /**

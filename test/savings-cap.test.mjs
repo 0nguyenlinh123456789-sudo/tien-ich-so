@@ -51,3 +51,13 @@ test('trong trần hoặc kỳ hạn từ 6 tháng: giữ nguyên lãi suất c�
   assert.doesNotMatch(b.intro.join(' '), /2411/);
   assert.match(b.intro[0], /7\.000\.000 ₫/);
 });
+
+test('QĐ 2411/QĐ-NHNN Điều 1 khoản 2, hiệu lực 20/11/2024: tiêu đề bản ghi vượt trần nêu trần 4,75%, ≤ 62 ký tự; bản ghi trong trần giữ tiêu đề', async () => {
+  const { savingsTitle } = await import('../src/lib/savings.js');
+  assert.equal(savingsTitle({ p: 10e6, t: 1, r: 5.5 }), 'Gửi 10 triệu kỳ hạn 1 tháng lãi 5,5% được không? Trần 4,75%');
+  assert.equal(savingsTitle({ p: 10e6, t: 1, r: 5 }), 'Gửi 10 triệu kỳ hạn 1 tháng lãi 5% được không? Trần 4,75%');
+  assert.ok(savingsTitle({ p: 100e6, t: 3, r: 5.5 }).length <= 62);
+  assert.equal(savingsTitle({ p: 10e6, t: 1, r: 4 }), null);
+  assert.equal(savingsTitle({ p: 10e6, t: 1, r: 4.75 }), null);
+  assert.equal(savingsTitle({ p: 10e6, t: 6, r: 7 }), null);
+});
