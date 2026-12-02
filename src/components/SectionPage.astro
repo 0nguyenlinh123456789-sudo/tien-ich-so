@@ -10,6 +10,9 @@ import AdSlot from './AdSlot.astro';
 import { donateInfo, donateUrl } from '../lib/monetize.js';
 import { SECTIONS, toolsIn, primaryToolsIn, secondaryToolsIn, marketBadge, nextStepToolsFor, getTool, toolUrl, sectionUrl, recordUrl, homeUrl } from '../data/tools.js';
 import { buildRecordContent } from '../lib/seo-content.js';
+import { MERGED, UNCHANGED } from '../lib/provinces-2025.js';
+import { provinceSlug } from '../lib/admin-lookup.js';
+import ADMIN from '../data/admin-units-2025.json';
 import { t } from '../i18n/ui.js';
 import site from '../config/site.json';
 
@@ -42,6 +45,16 @@ const supportHref = vi ? '/ung-ho' : '/en/support';
 const metaDesc = (txt: string) => { const t = txt.replace(/\s+/g, ' ').trim(); return t.length <= 155 ? t : t.slice(0, 154).replace(/\s+\S*$/, '') + '…'; };
 const content = kind === 'record' ? buildRecordContent(record) : null;
 const isAddress = kind === 'record' && toolId === 'address';
+// Address record pages: the tool's own province directory is hidden by CSS ([data-addr-record] in global.css)
+// and shown once here, after the ward table. Drop both once AddressTool takes a directory={false} prop.
+const addrCode = isAddress ? Number(record?.params?.province) || 0 : 0;
+const addrDir = isAddress ? (() => {
+  const n = new Map<number, number>();
+  for (const [, p] of ADMIN.wards as [string, number][]) n.set(p, (n.get(p) || 0) + 1);
+  return (ADMIN.provinces as [string, string, number][]).map(([, short, code], i) => ({ short, code, n: n.get(i) || 0 }))
+    .sort((a, b) => a.short.localeCompare(b.short, 'vi'));
+})() : [];
+const addrName = addrDir.find((p) => p.code === addrCode)?.short;
 
 let title: string, description: string, h1: string, alternate: string | null;
 if (kind === 'index') {
@@ -202,14 +215,14 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
       </div>
       {/* Address pages: people come to look up their old ward, so the search box goes above the long ward table. */}
       {isAddress && (
-        <>
+        <div data-addr-record>
           <h2 class="mt-6 mb-3 text-xl font-bold">Tra phường, xã cũ của bạn</h2>
           <ToolRenderer toolId={toolId!} lang={lang} preset={record.params} autorun={true} />
-          {content.table.length > 0 && <h2 class="mt-10 mb-1 text-xl font-bold">Danh sách phường, xã mới và đơn vị cũ hợp thành</h2>}
-        </>
+          {content.table.length > 0 && <h2 class="mt-10 mb-1 text-xl font-bold">{addrName ? `Phường, xã mới của ${addrName} và đơn vị cũ hợp thành` : 'Phường, xã mới và đơn vị cũ hợp thành'}</h2>}
+        </div>
       )}
       {content.table.length > 0 && (
-        <div class="table-wrap mt-4 max-w-3xl bg-white">
+        <div class="table-wrap mt-4 max-w-3xl bg-white" data-ward-table>
           <table class="data-table"><tbody>
             {content.table.map(([k, v]: [string, string]) => <tr><td class="font-medium">{k}</td><td class={toolId === 'address' ? 'whitespace-normal' : 'num whitespace-normal'}>{v}</td></tr>)}
           </tbody></table>
@@ -224,6 +237,27 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
             </section>
           ))}
         </article>
+      )}
+      {isAddress && (
+        <div class="mt-10 grid max-w-3xl gap-5" data-addr-directory>
+          {vi && (
+            <div class="card">
+              <h2 class="mb-2 font-bold">Phường, xã mới của tỉnh, thành khác</h2>
+              <ul class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3 lg:grid-cols-4">
+                {addrDir.filter((p) => p.code !== addrCode).map((p) => (
+                  <li class="min-w-0"><a class="underline decoration-slate-300 hover:text-brand-700" href={`/doi-song/${provinceSlug(p)}`}>{p.short}</a> <span class="text-slate-400">{p.n}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div class="card">
+            <h2 class="mb-2 font-bold">{vi ? '34 tỉnh, thành từ 1/7/2025' : '34 provinces from 1 July 2025'}</h2>
+            <div class="table-wrap"><table class="data-table"><tbody>
+              {Object.entries(MERGED).map(([n, o]) => <tr><td class="font-semibold">{n}</td><td class="whitespace-normal">{(o as string[]).join(' + ')}</td></tr>)}
+              {UNCHANGED.map((u) => <tr><td class="font-semibold">{u}</td><td class="text-slate-500">{vi ? 'Giữ nguyên' : 'Unchanged'}</td></tr>)}
+            </tbody></table></div>
+          </div>
+        </div>
       )}
       {!isAddress && (
         <>

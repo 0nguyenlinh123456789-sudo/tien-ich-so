@@ -112,6 +112,12 @@ for (const p of pages) {
   const addrAt = html.indexOf('data-tool="address"');
   const tableAt = html.indexOf('<table');
   if (addrAt > -1 && tableAt > -1 && tableAt < addrAt) fail(rel, 'address lookup sits below a table');
+  // Address record pages: the ward table follows the lookup, and the province directory comes after the table.
+  if (html.includes('data-addr-directory')) {
+    const wardAt = html.indexOf('data-ward-table');
+    if (!html.includes('data-addr-record')) fail(rel, 'address record page lost the data-addr-record hook');
+    if (wardAt > -1 && (wardAt < addrAt || wardAt > html.indexOf('data-addr-directory'))) fail(rel, 'ward table is not between the lookup and the province directory');
+  }
 }
 
 if (problems.length) {
