@@ -1,79 +1,298 @@
 ---
+// GPA đại học hệ 4. Logic + căn cứ từng điều: src/lib/gpa.js
+// (TT 08/2021/TT-BGDĐT cho khóa tuyển sinh trước 2026; TT 56/2026/TT-BGDĐT, hiệu lực 07/7/2026, cho khóa từ 2026).
+import { RANKS, RANKS10 } from '../../lib/gpa.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
+const d = (x: number, n = 1) => { const s = x.toFixed(n); return vi ? s.replace('.', ',') : s; };
+const below = vi ? 'dưới' : 'below';
+const blk = 'flex min-w-0 cursor-pointer items-center rounded-xl border border-slate-300 p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
+// Bảng tra cứu tĩnh (render lúc build). Số liệu: TT 08/2021 Điều 9 k3, Điều 10 k2, k5; TT 56/2026 Điều 12 k4, Điều 13 k2, k5.
+const LETTERS = [
+  ['A', 4, `${d(8.5)}–${d(10)}`, `${d(8.5, 2)}–${d(10)}`],
+  ['B', 3, `${d(7)}–${d(8.4)}`, `${d(7, 2)}–${d(8.49, 2)}`],
+  ['C', 2, `${d(5.5)}–${d(6.9)}`, `${d(5.5, 2)}–${d(6.99, 2)}`],
+  ['D', 1, `${d(4)}–${d(5.4)}`, `${d(4)}–${d(5.49, 2)}`],
+  ['F', 0, `${below} ${d(4)}`, `${below} ${d(4, 2)}`],
+];
+const PLUSROWS = [['B+', d(3.5), `${d(8)}–${d(8.4)}`], ['C+', d(2.5), `${d(6.5)}–${d(6.9)}`], ['D+', d(1.5), `${d(5)}–${d(5.4)}`]];
+const R4 = RANKS[vi ? 'vi' : 'en'] as [number, string][];
+const CLASSES = R4.map(([min, label], i) => [
+  label,
+  i === 0 ? `${d(min)}–${d(4)}` : min === 0 ? `${below} ${d(R4[i - 1][0])}` : `${d(min)} – ${below} ${d(R4[i - 1][0])}`,
+  i === 0 ? `${d(RANKS10[0])}–${d(10)}` : RANKS10[i] === 0 ? `${below} ${d(RANKS10[i - 1])}` : `${d(RANKS10[i])} – ${below} ${d(RANKS10[i - 1])}`,
+]);
+const th = 'px-2 py-2 text-left align-bottom text-xs font-semibold';
+const td = 'px-2 py-2 align-top';
 ---
 <div data-tool="gpa" data-lang={lang} class="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-  <div class="card min-w-0">
+  <form class="card grid min-w-0 content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M8 20l30-12 30 12-30 12z" fill="#1a45b8"/><path d="M20 25v12c0 5 36 5 36 0V25l-18 7z" fill="#2f6bff"/><path d="M64 21v14" stroke="#f5b83d" stroke-width="2.5"/><circle cx="64" cy="37" r="3" fill="#f5b83d"/><rect x="92" y="38" width="22" height="14" rx="2" fill="#dc2626"/><rect x="120" y="30" width="22" height="22" rx="2" fill="#f59e0b"/><rect x="148" y="22" width="22" height="30" rx="2" fill="#0d9488"/><rect x="176" y="14" width="22" height="38" rx="2" fill="#2f6bff"/><rect x="204" y="6" width="22" height="46" rx="2" fill="#7c3aed"/></svg>
-    <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
-      <label class="flex items-center gap-1"><input type="checkbox" data-plus checked /> {vi ? 'Thang có điểm cộng (B+, C+, D+)' : 'Use plus grades (B+, C+, D+)'}</label>
+    <div><span class="label">{vi ? 'Khóa tuyển sinh (quy chế áp dụng)' : 'Intake year (applicable regulation)'}</span>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <label class={blk}><input type="radio" name="reg" value="tt08" class="mr-2 shrink-0" checked />{vi ? '2025 trở về trước (TT 08/2021)' : '2025 or earlier (Circular 08/2021)'}</label>
+        <label class={blk}><input type="radio" name="reg" value="tt56" class="mr-2 shrink-0" />{vi ? 'Từ 2026 (TT 56/2026)' : '2026 onward (Circular 56/2026)'}</label>
+      </div></div>
+    <div><label class="label" for="gpa-scale">{vi ? 'Thang điểm chữ' : 'Letter scale'}</label>
+      <select id="gpa-scale" name="scale" class="input">
+        <option value="plus">{vi ? 'Có B+, C+, D+ (nhiều trường dùng)' : 'With B+, C+, D+ (common at many universities)'}</option>
+        <option value="base">{vi ? 'Chỉ A, B, C, D, F (mức trong thông tư)' : 'A, B, C, D, F only (as in the circular)'}</option>
+      </select></div>
+    <div>
+      <div class="grid grid-cols-[minmax(0,1fr)_3rem_3.5rem_2.5rem] gap-2 text-xs font-semibold text-slate-500"><div>{vi ? 'Môn học' : 'Course'}</div><div>{vi ? 'Tín chỉ' : 'Credits'}</div><div>{vi ? 'Điểm (10)' : 'Score /10'}</div><div></div></div>
+      <div data-rows class="mt-1 grid gap-2"></div>
+      <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm disabled:opacity-40" data-add>+ {vi ? 'Thêm môn' : 'Add course'}</button>
+        <label class="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="adv" class="h-4 w-4" /> {vi ? 'Đánh dấu môn học lại / không tính GPA' : 'Mark retakes / courses not counted'}</label>
+      </div>
+      <p class="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800" data-mini aria-live="polite"></p>
     </div>
-    <div class="grid grid-cols-[1fr_70px_80px_32px] gap-2 text-xs font-semibold text-slate-500"><div>{vi ? 'Môn học' : 'Course'}</div><div>{vi ? 'Tín chỉ' : 'Credits'}</div><div>{vi ? 'Điểm (10)' : 'Score /10'}</div><div></div></div>
-    <div data-rows class="mt-1 grid gap-2"></div>
-    <button type="button" class="btn-ghost mt-3 py-2 text-sm" data-add>+ {vi ? 'Thêm môn' : 'Add course'}</button>
-  </div>
+    <fieldset class="grid gap-3 rounded-xl border border-slate-200 p-3">
+      <legend class="px-1 text-sm font-semibold text-slate-900">{vi ? 'GPA tích lũy và mục tiêu (tùy chọn)' : 'Cumulative GPA and target (optional)'}</legend>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="label" for="gpa-pg">{vi ? 'GPA tích lũy đã có (hệ 4)' : 'Current cumulative GPA (4.0)'}</label><input id="gpa-pg" class="input" inputmode="decimal" name="pg" placeholder={vi ? 'vd 3,05' : 'e.g. 3.05'} /></div>
+        <div><label class="label" for="gpa-pc">{vi ? 'Số tín chỉ đã tích lũy' : 'Credits earned so far'}</label><input id="gpa-pc" class="input" inputmode="decimal" name="pc" placeholder={vi ? 'vd 90' : 'e.g. 90'} /></div>
+        <div><label class="label" for="gpa-rc">{vi ? 'Số tín chỉ còn lại' : 'Credits remaining'}</label><input id="gpa-rc" class="input" inputmode="decimal" name="rc" placeholder={vi ? 'vd 40' : 'e.g. 40'} /></div>
+        <div><label class="label" for="gpa-tv">{vi ? 'Mục tiêu khác (hệ 4)' : 'Custom target (4.0)'}</label><input id="gpa-tv" class="input" inputmode="decimal" name="tv" placeholder={vi ? 'vd 3,0' : 'e.g. 3.0'} /></div>
+      </div>
+      <p class="text-xs text-slate-500">{vi ? 'Nhập GPA và tín chỉ của các học kỳ trước (không gồm các môn trong bảng trên); công cụ sẽ cộng thêm các môn trong bảng.' : 'Enter the GPA and credits of earlier semesters (excluding the courses listed above); the listed courses are added on top.'}</p>
+      <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="down" class="mt-1 h-4 w-4 shrink-0" />
+        <span data-reg="tt08">{vi ? 'Thuộc diện giảm hạng tốt nghiệp: học phần phải học lại vượt 5% tổng số tín chỉ của chương trình, hoặc bị kỷ luật từ mức cảnh cáo (Điều 14 TT 08/2021).' : 'Degree class lowered one level: retaken courses exceed 5% of total programme credits, or disciplined at warning level or above (Art. 14, Circular 08/2021).'}</span>
+        <span data-reg="tt56" hidden>{vi ? 'Thuộc diện giảm hạng tốt nghiệp: học phần phải học lại quá 10% khối lượng học tập chuẩn của chương trình, bị kỷ luật từ mức cảnh cáo, hoặc vi phạm liêm chính học thuật (Điều 17 TT 56/2026).' : 'Degree class lowered one level: retaken courses exceed 10% of the standard programme workload, disciplined at warning level or above, or academic-integrity violation (Art. 17, Circular 56/2026).'}</span>
+      </label>
+    </fieldset>
+    <input type="hidden" name="rows" value="" />
+    <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-copy>{vi ? 'Sao chép link kết quả' : 'Copy result link'}</button>
+      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-clear>{vi ? 'Xóa dữ liệu đã lưu' : 'Clear saved data'}</button>
+      <p class="w-full text-xs text-slate-500" data-st-note aria-live="polite"></p>
+    </div>
+  </form>
   <div class="card min-w-0" data-out></div>
 </div>
 
+<section class="card mt-5 min-w-0 text-sm text-slate-700">
+  <h2 class="text-lg font-bold text-slate-900">{vi ? 'Bảng quy đổi điểm hệ 10 sang điểm chữ và hệ 4' : '10-point score to letter grade and 4.0 scale'}</h2>
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full table-fixed border-collapse text-left"><colgroup><col class="w-14" /><col class="w-12" /><col /><col /></colgroup>
+      <thead class="bg-slate-50 text-slate-600"><tr><th class={th}>{vi ? 'Điểm chữ' : 'Letter'}</th><th class={th}>{vi ? 'Hệ 4' : '4.0 scale'}</th><th class={th}>{vi ? 'Hệ 10 (TT 08/2021)' : '10-point (Circular 08/2021)'}</th><th class={th}>{vi ? 'Hệ 10 (TT 56/2026)' : '10-point (Circular 56/2026)'}</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {LETTERS.map(([l, p, a, b]) => <tr><td class={`${td} font-semibold`}>{l}</td><td class={td}>{p}</td><td class={td}>{a}</td><td class={td}>{b}</td></tr>)}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2">{vi
+    ? 'TT 08/2021 (Điều 9, Điều 10) làm tròn điểm học phần đến 1 chữ số thập phân; TT 56/2026 (Điều 12, Điều 13) làm tròn đến 2 chữ số. Điểm P, I, X, R và học phần ngoài chương trình không tính vào điểm trung bình.'
+    : 'Circular 08/2021 (Art. 9, 10) rounds course scores to 1 decimal; Circular 56/2026 (Art. 12, 13) rounds to 2 decimals. P, I, X, R grades and courses outside the programme are not counted in the GPA.'}</p>
+  <p class="mt-2">{vi
+    ? 'Cả hai thông tư cho phép trường dùng nhiều mức điểm chữ hơn. Thang có điểm cộng mà nhiều trường áp dụng (không nằm trong thông tư, mỗi trường có thể khác):'
+    : 'Both circulars let universities add more letter levels. A plus scale used by many universities (not in the circulars; yours may differ):'}
+    {PLUSROWS.map(([l, p, r], i) => <span>{i ? '; ' : ' '}<b>{l}</b> = {p} ({r})</span>)}.</p>
+
+  <h2 class="mt-6 text-lg font-bold text-slate-900">{vi ? 'Xếp loại học lực theo điểm trung bình' : 'Academic classification by GPA'}</h2>
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full table-fixed border-collapse text-left"><colgroup><col class="w-24" /><col /><col /></colgroup>
+      <thead class="bg-slate-50 text-slate-600"><tr><th class={th}>{vi ? 'Xếp loại' : 'Class'}</th><th class={th}>{vi ? 'Thang 4' : '4.0 scale'}</th><th class={th}>{vi ? 'Thang 10 (trường đào tạo theo niên chế)' : '10-point (year-based programmes)'}</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {CLASSES.map(([l, a, b]) => <tr><td class={`${td} font-semibold`}>{l}</td><td class={td}>{a}</td><td class={td}>{b}</td></tr>)}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2">{vi
+    ? 'Theo khoản 5 Điều 10 TT 08/2021 và khoản 5 Điều 13 TT 56/2026 (hai bảng mốc giống nhau; TT 56/2026 làm tròn điểm trung bình đến hàng phần trăm trước khi xếp loại, nên 3,196 thành 3,20 và xếp Giỏi). Trường bạn có thể quy định chi tiết hơn trong quy chế đào tạo riêng.'
+    : 'Per Art. 10(5) of Circular 08/2021 and Art. 13(5) of Circular 56/2026 (same cut-offs; Circular 56/2026 rounds the GPA to 2 decimals before classifying, so 3.196 becomes 3.20). Your university may set further details in its own regulations.'}</p>
+  <p class="mt-2">{vi
+    ? 'Hạng tốt nghiệp lấy theo điểm trung bình tích lũy toàn khóa; loại Xuất sắc và Giỏi bị giảm một mức nếu học phần phải học lại vượt 5% tổng tín chỉ chương trình hoặc bị kỷ luật từ cảnh cáo (Điều 14 TT 08/2021); với khóa từ 2026 là quá 10% khối lượng học tập chuẩn, bị kỷ luật từ cảnh cáo hoặc vi phạm liêm chính học thuật (Điều 17 TT 56/2026). Điểm trung bình tích lũy phải từ loại Trung bình (2,0) trở lên mới đủ điều kiện xét tốt nghiệp.'
+    : 'The degree class follows the whole-course cumulative GPA; Excellent and Very good are lowered one level if retaken courses exceed 5% of programme credits or the student was disciplined (Art. 14, Circular 08/2021); for 2026+ intakes the threshold is 10% of the standard workload, plus academic-integrity violations (Art. 17, Circular 56/2026). A cumulative GPA of at least Average (2.0) is required to graduate.'}</p>
+  <p class="mt-2">{vi
+    ? `Ví dụ: Toán cao cấp 3 tín chỉ ${d(8.2)} điểm (B+ = ${d(3.5)}), Tiếng Anh 2 tín chỉ ${d(7.5)} (B = 3), Kinh tế vi mô 3 tín chỉ ${d(6.8)} (C+ = ${d(2.5)}): GPA = (3 × ${d(3.5)} + 2 × 3 + 3 × ${d(2.5)}) / 8 = ${d(3, 2)}, xếp loại Khá.`
+    : `Example: Calculus 3 credits ${d(8.2)} (B+ = ${d(3.5)}), English 2 credits ${d(7.5)} (B = 3), Microeconomics 3 credits ${d(6.8)} (C+ = ${d(2.5)}): GPA = (3 × ${d(3.5)} + 2 × 3 + 3 × ${d(2.5)}) / 8 = ${d(3, 2)}, class Good.`}</p>
+</section>
+
 <script>
   import { scale as vscale, bars } from '../../lib/viz.js';
-  import { computeGpa, classifyGpa, fmtDecimal, RANKS } from '../../lib/gpa.js';
+  import { computeGpa, classifyGpa, degreeClass, mergeGpa, planGpa, letterMix, parseDec, encodeCourses, decodeCourses, fmtDecimal, RANKS, MAX_COURSES } from '../../lib/gpa.js';
+  import { bindStudyForm, formQuery } from '../../scripts/study-state.js';
+
+  type Row = { name: string; credits: string; score: string; flag: string };
   document.querySelectorAll<HTMLElement>('[data-tool="gpa"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
+    const L = vi ? 'vi' : 'en';
+    const form = root.querySelector<HTMLFormElement>('[data-f]')!;
     const rows = root.querySelector<HTMLElement>('[data-rows]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
-    const plus = root.querySelector<HTMLInputElement>('[data-plus]')!;
-    // Mốc điểm chữ (A ≥8,5 … có B+, C+, D+) và mốc xếp loại nằm trong src/lib/gpa.js.
-    const RANK = RANKS[vi ? 'vi' : 'en'] as [number, string][];
-    const addRow = (name = '', cr = 3, sc = '') => {
+    const mini = root.querySelector<HTMLElement>('[data-mini]')!;
+    const addBtn = root.querySelector<HTMLButtonElement>('[data-add]')!;
+    const rowsEl = form.elements.namedItem('rows') as HTMLInputElement;
+    const advEl = form.elements.namedItem('adv') as HTMLInputElement;
+    const get = (k: string) => String(new FormData(form).get(k) ?? '');
+    // Mốc điểm chữ, mốc xếp loại và căn cứ từng điều nằm trong src/lib/gpa.js.
+    const RANK = RANKS[L] as [number, string][];
+    const f2 = (x: number) => fmtDecimal(x, L);
+    const FLAGS: [string, string][] = vi
+      ? [['', 'Tính vào GPA'], ['r', 'Lần học lại – tính vào GPA'], ['o', 'Điểm cũ đã học lại – không tính'], ['x', 'Không tính GPA (P, miễn, GDTC, QP-AN, ngoài chương trình…)']]
+      : [['', 'Counted in GPA'], ['r', 'Retake attempt – counted'], ['o', 'Old attempt replaced by a retake – not counted'], ['x', 'Not counted (pass/fail, exempt, PE, outside the programme…)']];
+    let ready = false;
+    let st: { save: () => void } | null = null;
+    let calc = () => {};
+
+    const addRow = (c: Partial<Row> = {}) => {
+      if (rows.children.length >= MAX_COURSES) return;
       const r = document.createElement('div');
-      r.className = 'grid grid-cols-[1fr_70px_80px_32px] gap-2';
-      r.innerHTML = `<input class="input py-1.5" data-n placeholder="${vi ? 'Tên môn' : 'Course'}" /><input class="input py-1.5" data-c type="number" min="0" max="20" /><input class="input py-1.5" data-s type="number" min="0" max="10" step="0.1" /><button type="button" class="text-slate-400 hover:text-rose-600" data-del aria-label="remove">✕</button>`;
-      (r.querySelector('[data-n]') as HTMLInputElement).value = name;
-      (r.querySelector('[data-c]') as HTMLInputElement).value = String(cr);
-      (r.querySelector('[data-s]') as HTMLInputElement).value = sc;
-      r.querySelector('[data-del]')!.addEventListener('click', () => { r.remove(); calc(); });
+      r.className = 'grid grid-cols-[minmax(0,1fr)_3rem_3.5rem_2.5rem] gap-2';
+      const inp = (key: string, value: string, aria: string, mode = '') => {
+        const el = document.createElement('input');
+        el.className = 'input min-h-10 min-w-0 px-2 py-2'; el.dataset[key] = ''; el.value = value; el.setAttribute('aria-label', aria);
+        if (mode) { el.inputMode = mode; el.classList.add('text-center'); el.maxLength = 5; } else el.maxLength = 60;
+        return el;
+      };
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'min-h-10 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-rose-600'; del.textContent = '✕';
+      del.setAttribute('aria-label', vi ? 'Xóa môn này' : 'Remove this course');
+      del.addEventListener('click', () => { r.remove(); calc(); });
+      const sel = document.createElement('select');
+      sel.className = 'input col-span-4 min-h-10 py-2 text-sm'; sel.dataset.fl = ''; sel.setAttribute('aria-label', vi ? 'Cách tính môn này' : 'How this course counts');
+      FLAGS.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; sel.append(o); });
+      sel.value = c.flag ?? '';
+      const nm = inp('n', c.name ?? '', vi ? 'Tên môn' : 'Course name');
+      nm.placeholder = vi ? 'Tên môn' : 'Course';
+      r.append(nm, inp('c', c.credits ?? '3', vi ? 'Số tín chỉ' : 'Credits', 'decimal'), inp('s', c.score ?? '', vi ? 'Điểm hệ 10' : 'Score out of 10', 'decimal'), del, sel);
       rows.appendChild(r);
     };
-    const calc = () => {
-      const list = Array.from(rows.querySelectorAll('div')).map((r) => ({
-        name: (r.querySelector('[data-n]') as HTMLInputElement)?.value.trim() || '',
-        credits: Number((r.querySelector('[data-c]') as HTMLInputElement)?.value),
-        score: (r.querySelector('[data-s]') as HTMLInputElement)?.value
-      }));
-      const res = computeGpa(list, plus.checked);
-      const marks: string[] = [];
+    const readRows = (): Row[] => Array.from(rows.children).map((r) => ({
+      name: (r.querySelector('[data-n]') as HTMLInputElement).value.trim(),
+      credits: (r.querySelector('[data-c]') as HTMLInputElement).value,
+      score: (r.querySelector('[data-s]') as HTMLInputElement).value,
+      flag: (r.querySelector('[data-fl]') as HTMLSelectElement).value,
+    }));
+    const amber = (s: string) => `<p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${s}</p>`;
+    const tile = (l: string, v: string) => `<div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${l}</div><div class="text-lg font-bold">${v}</div></div>`;
+
+    calc = () => {
+      const reg = get('reg') === 'tt56' ? 'tt56' : 'tt08';
+      const plus = get('scale') !== 'base';
+      const list = readRows();
+      const showFlags = advEl.checked || list.some((x) => x.flag);
+      rows.querySelectorAll<HTMLElement>('[data-fl]').forEach((s) => { s.hidden = !showFlags; });
+      root.querySelectorAll<HTMLElement>('[data-reg]').forEach((s) => { s.hidden = s.dataset.reg !== reg; });
+      addBtn.disabled = rows.children.length >= MAX_COURSES;
+      const res = computeGpa(list, plus, reg);
+      const cum = mergeGpa(get('pg'), get('pc'), res);
+      const rc = parseDec(get('rc'));
+      const badPrev = (get('pg').trim() !== '' || get('pc').trim() !== '') && !cum?.hasPrev;
+
       const items: { label: string; value: number; note: string; color: string }[] = [];
       list.forEach((x, i) => {
         const g = res.letters[i];
         if (!g) return;
-        marks.push(g.letter);
-        items.push({ label: x.name || `${vi ? 'Môn' : 'Course'} ${items.length + 1}`, value: Number(x.score), note: `${g.letter} · ${x.credits} ${vi ? 'TC' : 'cr'}`, color: `var(--viz-${g.point >= 3.5 ? 2 : g.point >= 2.5 ? 1 : g.point >= 1.5 ? 3 : 4})` });
+        items.push({
+          label: x.name || `${vi ? 'Môn' : 'Course'} ${items.length + 1}`, value: g.score,
+          note: `${g.letter} · ${x.credits.trim().replace('.', vi ? ',' : '.')} ${vi ? 'TC' : 'cr'}${g.excluded ? (vi ? ' · không tính' : ' · not counted') : ''}`,
+          color: g.excluded ? '#94a3b8' : `var(--viz-${g.point >= 3.5 ? 2 : g.point >= 2.5 ? 1 : g.point >= 1.5 ? 3 : 4})`,
+        });
       });
-      if (!res.credits) { out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập tín chỉ và điểm hệ 10 của từng môn.' : 'Enter credits and scores.'}</p>`; return; }
-      const g4 = res.g4 as number, g10 = res.g10 as number, cr = res.credits;
-      // Xếp loại theo giá trị chưa làm tròn; số hiển thị không được "chạm" mốc mà giá trị thật chưa tới.
-      // Cùng một chuỗi (VI dấu phẩy) cho số lớn, ghi chú sát mốc và thang xếp loại.
-      const { rank, shown, near } = classifyGpa(g4, vi ? 'vi' : 'en');
+
+      if (!cum) {
+        mini.textContent = vi ? 'Nhập tín chỉ và điểm hệ 10 của từng môn.' : 'Enter credits and scores for each course.';
+        out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập tín chỉ và điểm hệ 10 của từng môn, hoặc GPA tích lũy đã có ở phần mục tiêu.' : 'Enter credits and scores, or your current cumulative GPA in the target section.'}</p>${badPrev ? amber(vi ? 'GPA tích lũy phải từ 0 đến 4 và số tín chỉ đã tích lũy phải lớn hơn 0.' : 'Cumulative GPA must be 0–4 and credits earned must be above 0.') : ''}`;
+        if (ready) { rowsEl.value = encodeCourses(list); st?.save(); }
+        return;
+      }
+      // Số lớn là GPA tích lũy nếu có nhập kỳ trước, ngược lại là GPA các môn trong bảng.
+      const g4 = cum.g4;
+      const { rank, shown, near } = classifyGpa(g4, L, reg);
       const nearRank = near !== null ? RANK.find(([m]) => m === near)?.[1] : null;
-      const nearNote = nearRank
-        ? `<p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${vi
-          ? `Sát mốc ${nearRank}: GPA tính được là ${shown}, chưa tới ${String(near).replace('.', ',')}. Nếu quy chế trường bạn làm tròn GPA đến 2 chữ số thập phân thì thành ${g4.toFixed(2).replace('.', ',')} và đạt ${nearRank}. Hãy kiểm tra quy chế làm tròn của trường.`
-          : `Close to the ${nearRank} cut-off: your GPA is ${shown}, just below ${near}. If your university rounds GPA to 2 decimals it becomes ${g4.toFixed(2)} and qualifies; check your regulations.`}</p>`
-        : '';
-      out.innerHTML = `<div class="text-sm text-slate-500">GPA ${vi ? 'hệ 4' : '(4.0 scale)'}</div>
+      const nearNote = nearRank ? amber(vi
+        ? `Sát mốc ${nearRank}: GPA tính được là ${shown}, chưa tới ${String(near).replace('.', ',')}. TT 08/2021 không quy định làm tròn điểm trung bình; nếu quy chế trường bạn làm tròn đến 2 chữ số thập phân thì thành ${g4.toFixed(2).replace('.', ',')} và đạt ${nearRank}. Hãy kiểm tra quy chế của trường.`
+        : `Close to the ${nearRank} cut-off: your GPA is ${shown}, just below ${near}. Circular 08/2021 sets no GPA rounding; if your university rounds to 2 decimals it becomes ${g4.toFixed(2)} and qualifies. Check your regulations.`) : '';
+      const listCls = res.credits ? classifyGpa(res.g4 as number, L, reg) : null;
+      const crTxt = (x: number) => String(Math.round(x * 100) / 100).replace('.', vi ? ',' : '.');
+      mini.textContent = res.credits
+        ? `GPA ${listCls!.shown} · ${listCls!.rank} · ${crTxt(res.credits)} ${vi ? 'tín chỉ' : 'credits'}${cum.hasPrev ? ` · ${vi ? 'tích lũy' : 'cumulative'} ${shown}` : ''}`
+        : `${vi ? 'GPA tích lũy' : 'Cumulative GPA'} ${shown} · ${rank}`;
+
+      let h = `<div class="text-sm text-slate-500">${cum.hasPrev ? (vi ? 'GPA tích lũy (hệ 4)' : 'Cumulative GPA (4.0 scale)') : `GPA ${vi ? 'hệ 4' : '(4.0 scale)'}`}</div>
         <div class="text-5xl font-extrabold text-brand-700">${shown}</div>
-        <div class="mt-1 text-lg font-semibold">${vi ? 'Xếp loại' : 'Class'}: ${rank}</div>${nearNote}
-        <div class="mt-3 grid grid-cols-2 gap-3 text-sm"><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Hệ 10' : '10-point'}</div><div class="text-lg font-bold">${fmtDecimal(g10, vi ? 'vi' : 'en')}</div></div><div class="rounded-xl bg-slate-50 p-3"><div class="text-slate-500">${vi ? 'Tổng tín chỉ' : 'Credits'}</div><div class="text-lg font-bold">${cr}</div></div></div>
-        ${vscale(RANK.slice().reverse().map(([, l], i, arr) => ({ to: i < arr.length - 1 ? RANK[RANK.length - 2 - i][0] : 4.01, label: l, color: ['#dc2626', '#f59e0b', '#0d9488', '#2f6bff', '#7c3aed'][i] })), g4 + 1e-9, { min: 0, max: 4, comma: vi, valueText: shown, ariaLabel: `GPA ${shown}: ${rank}`, title: vi ? 'Vị trí trên thang xếp loại hệ 4' : 'Position on the 4.0 class scale' })}
-        ${bars(items, { max: 10, format: (x: number) => x.toFixed(1), title: vi ? 'Điểm hệ 10 từng môn (kèm điểm chữ, tín chỉ)' : 'Score /10 per course (letter, credits)' })}
-        <p class="mt-3 text-xs text-slate-500">${vi ? `Điểm chữ từng môn: ${marks.filter(Boolean).join(', ')}. Xếp loại theo Điều 10 Thông tư 08/2021/TT-BGDĐT (Xuất sắc từ 3,6; Giỏi từ 3,2; Khá từ 2,5; Trung bình từ 2,0). Bảng quy đổi điểm chữ do từng trường quy định – hãy đối chiếu quy chế trường bạn.` : 'Letter bands vary by university; check your own regulations.'}</p>`;
+        <div class="mt-1 text-lg font-semibold">${vi ? 'Xếp loại' : 'Class'}: ${rank}</div>${nearNote}`;
+      if (badPrev) h += amber(vi ? 'GPA tích lũy phải từ 0 đến 4 và số tín chỉ đã tích lũy phải lớn hơn 0; hiện chỉ tính các môn trong bảng.' : 'Cumulative GPA must be 0–4 with credits above 0; only the listed courses are used for now.');
+      const tiles = [];
+      if (cum.hasPrev && res.credits) tiles.push(tile(vi ? 'Các môn trong bảng' : 'Listed courses', `${listCls!.shown} <span class="text-sm font-medium text-slate-500">(${listCls!.rank})</span>`));
+      if (res.credits) tiles.push(tile(vi ? 'Trung bình hệ 10' : '10-point average', f2(res.g10 as number)));
+      tiles.push(tile(vi ? 'Tín chỉ tính GPA' : 'Credits counted', crTxt(cum.credits)));
+      if (res.excluded) tiles.push(tile(vi ? 'Tín chỉ không tính' : 'Credits not counted', crTxt(res.excluded)));
+      if (res.retake) tiles.push(tile(vi ? 'Tín chỉ học lại đã đánh dấu' : 'Retake credits marked', crTxt(res.retake)));
+      h += `<div class="mt-3 grid grid-cols-2 gap-3 text-sm">${tiles.join('')}</div>`;
+
+      // Hạng tốt nghiệp dự kiến (TT 08 Điều 14; TT 56 Điều 17).
+      const down = (form.elements.namedItem('down') as HTMLInputElement).checked;
+      const dc = degreeClass(g4, L, reg, down);
+      const basis = reg === 'tt56' ? (vi ? 'Điều 17 TT 56/2026' : 'Art. 17, Circular 56/2026') : (vi ? 'Điều 14 TT 08/2021' : 'Art. 14, Circular 08/2021');
+      if (!dc.eligible) h += amber(vi
+        ? `Điểm trung bình tích lũy dưới 2,0 (loại ${dc.base}): chưa đạt điều kiện về điểm để xét tốt nghiệp – cần từ loại Trung bình trở lên (${basis}).`
+        : `A cumulative GPA below 2.0 (${dc.base}) does not meet the graduation requirement of Average or above (${basis}).`);
+      else if (dc.lowered) h += amber(vi
+        ? `Hạng tốt nghiệp dự kiến: <b>${dc.rank}</b> (giảm một mức từ ${dc.base} theo ${basis}).`
+        : `Expected degree class: <b>${dc.rank}</b> (lowered one level from ${dc.base} under ${basis}).`);
+      else if (down) h += `<p class="mt-2 text-sm text-slate-600">${vi ? `Việc giảm hạng chỉ áp dụng cho loại Xuất sắc và Giỏi; hạng dự kiến vẫn là ${dc.rank}.` : `The one-level reduction only applies to Excellent and Very good; the expected class stays ${dc.rank}.`}</p>`;
+
+      // Kế hoạch: cần trung bình bao nhiêu ở số tín chỉ còn lại.
+      if (rc > 0) {
+        const custom = parseDec(get('tv'));
+        const targets: [number, string][] = RANK.slice(0, 4).map(([m, l]) => [m, l] as [number, string]);
+        if (custom > 0 && custom <= 4 && !targets.some(([m]) => Math.abs(m - custom) < 1e-9)) targets.push([custom, vi ? 'Mục tiêu của bạn' : 'Your target']);
+        targets.sort((a, b) => b[0] - a[0]);
+        const line = ([T, label]: [number, string]) => {
+          const p = planGpa({ gpa: g4, credits: cum.credits, remaining: rc, target: T })!;
+          let txt = '';
+          if (p.secured) txt = vi ? 'Đã chắc chắn đạt, dù các tín chỉ còn lại điểm thế nào.' : 'Already secured whatever the remaining grades.';
+          else if (!p.reachable) txt = vi ? `Không thể đạt: dù toàn điểm A, GPA cao nhất còn ${f2(Math.floor(p.max * 100 + 1e-7) / 100)}.` : `Not reachable: even with straight A's the maximum is ${f2(Math.floor(p.max * 100 + 1e-7) / 100)}.`;
+          else {
+            const need = Math.ceil(p.need * 100 - 1e-7) / 100;
+            const mix = letterMix(p.need, plus);
+            let m = '';
+            if (mix) {
+              const hiCr = Math.min(rc, Math.ceil(mix.share * rc - 1e-7));
+              m = hiCr >= rc || mix.hi.letter === mix.lo.letter
+                ? (vi ? ` – tức toàn bộ ${crTxt(rc)} tín chỉ từ điểm ${mix.hi.letter}` : ` – i.e. all ${crTxt(rc)} credits at ${mix.hi.letter} or better`)
+                : hiCr <= 0
+                  ? (vi ? ` – tức toàn bộ từ điểm ${mix.lo.letter}` : ` – i.e. all at ${mix.lo.letter} or better`)
+                  : (vi ? ` – ví dụ ${crTxt(hiCr)} tín chỉ điểm ${mix.hi.letter}, ${crTxt(rc - hiCr)} tín chỉ điểm ${mix.lo.letter}` : ` – e.g. ${crTxt(hiCr)} credits at ${mix.hi.letter} and ${crTxt(rc - hiCr)} at ${mix.lo.letter}`);
+            }
+            txt = `${vi ? 'Cần trung bình' : 'Need an average of'} <b>${f2(need)}</b>${m}.`;
+          }
+          return `<tr><td class="py-2 pr-3 align-top font-semibold">${label}<div class="text-xs font-normal text-slate-500">${vi ? 'từ' : 'from'} ${f2(T)}</div></td><td class="py-2">${txt}</td></tr>`;
+        };
+        h += `<table class="mt-4 w-full border-t border-slate-200 text-sm"><caption class="py-2 text-left text-xs font-semibold text-slate-500">${vi ? `Điểm trung bình (hệ 4) cần đạt ở ${crTxt(rc)} tín chỉ còn lại` : `GPA needed over the remaining ${crTxt(rc)} credits`}</caption><tbody class="divide-y divide-slate-100">${targets.map(line).join('')}</tbody></table>`;
+      } else if (get('rc').trim() !== '') h += amber(vi ? 'Số tín chỉ còn lại phải lớn hơn 0.' : 'Remaining credits must be above 0.');
+
+      const colors = ['#991b1b', '#dc2626', '#f59e0b', '#0d9488', '#2f6bff', '#7c3aed'];
+      h += vscale(RANK.slice().reverse().map(([, l], i, arr) => ({ to: i < arr.length - 1 ? RANK[RANK.length - 2 - i][0] : 4.01, label: l, color: colors[i] })), g4 + 1e-9, { min: 0, max: 4, comma: vi, valueText: shown, ariaLabel: `GPA ${shown}: ${rank}`, title: vi ? 'Vị trí trên thang xếp loại hệ 4' : 'Position on the 4.0 class scale' });
+      h += bars(items, { max: 10, format: (x: number) => String(x).replace('.', vi ? ',' : '.'), title: vi ? 'Điểm hệ 10 từng môn (kèm điểm chữ, tín chỉ)' : 'Score /10 per course (letter, credits)' });
+      h += `<p class="mt-3 text-xs text-slate-500">${vi
+        ? `Xếp loại theo ${reg === 'tt56' ? 'khoản 5 Điều 13 Thông tư 56/2026/TT-BGDĐT (khóa tuyển sinh từ 2026; điểm trung bình làm tròn 2 chữ số)' : 'khoản 5 Điều 10 Thông tư 08/2021/TT-BGDĐT (khóa tuyển sinh trước 2026)'}: Xuất sắc từ 3,6; Giỏi từ 3,2; Khá từ 2,5; Trung bình từ 2,0; Yếu từ 1,0; dưới 1,0 là Kém. Thang điểm chữ có dấu cộng, cách tính điểm học lại và cải thiện do từng trường quy định – trường bạn có thể khác, hãy đối chiếu quy chế đào tạo của trường.`
+        : `Classified under ${reg === 'tt56' ? 'Art. 13(5) of Circular 56/2026/TT-BGDĐT (2026+ intakes; GPA rounded to 2 decimals)' : 'Art. 10(5) of Circular 08/2021/TT-BGDĐT (intakes before 2026)'}. Plus grades, retake and grade-improvement rules are set by each university – check your own regulations.`}</p>`;
+      out.innerHTML = h;
+      if (ready) { rowsEl.value = encodeCourses(list); st?.save(); }
     };
-    [['Toán cao cấp', 3, '8.2'], ['Tiếng Anh', 2, '7.5'], ['Kinh tế vi mô', 3, '6.8'], ['', 3, '']].forEach(([n, c, s]) => addRow(n as string, c as number, s as string));
-    root.querySelector('[data-add]')!.addEventListener('click', () => { addRow(); });
-    root.addEventListener('input', calc);
-    plus.addEventListener('change', calc);
-    calc();
+
+    addBtn.addEventListener('click', () => { addRow(); calc(); });
+    st = bindStudyForm(root, form, {
+      key: 'tis:gpa:v1', lang: L,
+      // Link quá dài (nhiều môn, tên có dấu): bỏ tên môn.
+      shortQuery: () => { const p = new URLSearchParams(formQuery(form)); p.set('rows', encodeCourses(readRows(), false)); return p.toString(); },
+      onRun: () => {
+        if (ready) { calc(); return; }
+        const saved = decodeCourses(rowsEl.value);
+        const demo: Partial<Row>[] = vi
+          ? [{ name: 'Toán cao cấp', credits: '3', score: '8.2' }, { name: 'Tiếng Anh', credits: '2', score: '7.5' }, { name: 'Kinh tế vi mô', credits: '3', score: '6.8' }, {}]
+          : [{ name: 'Calculus', credits: '3', score: '8.2' }, { name: 'English', credits: '2', score: '7.5' }, { name: 'Microeconomics', credits: '3', score: '6.8' }, {}];
+        (saved.length ? saved : demo).forEach((c) => addRow(c));
+        ready = true;
+        calc();
+      },
+    });
+    form.addEventListener('input', calc);
+    form.addEventListener('change', calc);
   });
 </script>
