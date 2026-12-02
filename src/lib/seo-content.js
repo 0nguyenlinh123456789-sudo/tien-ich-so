@@ -967,7 +967,8 @@ export function buildRecordContent(record, opts = {}) {
           table: combos.map((c) => [`${c.n} cột TX, TX = giữa kỳ = ${c.t}`, show(c)]),
           faq: [
             { q: `TX 7, giữa kỳ 7 thì cuối kỳ bao nhiêu để được ${fmt1(X)}?`, a: `Với 3 cột TX: ${show(ex)}. Với 2 cột: ${show(combos.find((c) => c.n === 2 && c.t === 7))}; 4 cột: ${show(combos.find((c) => c.n === 4 && c.t === 7))}.` },
-            { q: 'Điểm trung bình môn làm tròn thế nào?', a: 'Làm tròn đến 1 chữ số thập phân (Điều 5 TT 22/2021), ví dụ 6,45 thành 6,5; 6,44 thành 6,4.' }
+            { q: 'Điểm trung bình môn làm tròn thế nào?', a: 'Làm tròn đến 1 chữ số thập phân (Điều 5 TT 22/2021), ví dụ 6,45 thành 6,5; 6,44 thành 6,4.' },
+            { q: 'Điểm thường xuyên, giữa kỳ của tôi khác ví dụ thì tính thế nào?', a: `Nhập các điểm thường xuyên và điểm giữa kỳ của bạn vào công cụ bên dưới (mục "Cần bao nhiêu?"), công cụ cho ra điểm cuối kỳ tối thiểu để đạt ${fmt1(X)} theo đúng công thức trên. Chọn "ĐTB học kỳ II cần đạt" nếu muốn biết học kỳ II cần bao nhiêu để điểm cả năm đạt ${fmt1(X)}.` }
           ]
         };
         break;
@@ -1000,6 +1001,12 @@ export function buildRecordContent(record, opts = {}) {
         table: cases.map((c) => [c.label, desc(c)]),
         faq: [
           { q: `Có 1 môn dưới ${LV === 3 ? '6,5' : LV === 2 ? '5,0' : '3,5'} có được ${name} không?`, a: `Không đạt mức ${name} theo Điều 9 k2; nhưng nếu chỉ vì môn đó mà bị hạ từ 2 bậc trở lên thì được điều chỉnh lên 1 bậc.` },
+          // Điều 15 k1 (danh hiệu), Điều 12 k1 (lên lớp) TT 22/2021; Điều 14 theo Điều 19 TT 89/2026/TT-BGDĐT (hiệu lực 01/12/2026).
+          LV === 3
+            ? { q: 'Học lực Tốt có phải là Học sinh Giỏi không?', a: 'Chưa chắc. Danh hiệu Học sinh Giỏi cuối năm cần cả kết quả học tập cả năm mức Tốt và kết quả rèn luyện cả năm mức Tốt; Học sinh Xuất sắc cần thêm ít nhất 6 môn tính điểm có điểm trung bình cả năm từ 9,0 trở lên (khoản 1 Điều 15 TT 22/2021).' }
+            : LV === 2
+              ? { q: 'Học lực Khá có được danh hiệu cuối năm không?', a: 'Điều 15 TT 22/2021 chỉ quy định hai danh hiệu cuối năm là Học sinh Xuất sắc và Học sinh Giỏi, đều cần học tập và rèn luyện cả năm mức Tốt. Ngoài ra hiệu trưởng có thể khen học sinh có thành tích đột xuất trong rèn luyện và học tập.' }
+              : { q: 'Học lực Chưa đạt thì có phải ở lại lớp không?', a: 'Chưa hẳn. Nếu rèn luyện cả năm từ mức Đạt, học sinh được kiểm tra, đánh giá lại trong kỳ nghỉ hè các môn có điểm trung bình cả năm dưới 5,0 và môn nhận xét Chưa đạt; kết quả đánh giá lại thay cho kết quả cả năm của môn đó để xét lên lớp (Điều 14, theo TT 89/2026/TT-BGDĐT hiệu lực 01/12/2026). Lên lớp cần học tập và rèn luyện cả năm từ mức Đạt và nghỉ không quá 45 buổi (Điều 12).' },
           { q: 'Tiểu học có xếp học lực theo điểm trung bình không?', a: 'Không. Tiểu học đánh giá theo TT 27/2020/TT-BGDĐT, không tính điểm trung bình; TT 22/2021 áp dụng cho THCS, THPT.' }
         ]
       };

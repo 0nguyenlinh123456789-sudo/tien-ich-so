@@ -1,43 +1,158 @@
 ---
+// IELTS overall + ước tính band Listening/Reading từ số câu đúng. Logic và nguồn chính thức: src/lib/ielts.js
+import { rawRows } from '../../lib/ielts.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
-const SKILLS = vi ? ['Listening', 'Reading', 'Writing', 'Speaking'] : ['Listening', 'Reading', 'Writing', 'Speaking'];
+const blk = 'flex min-w-0 cursor-pointer items-center rounded-xl border border-slate-300 p-3 text-sm has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
+// Bảng tra cứu tĩnh (render lúc build) từ cùng dữ liệu với công cụ.
+type RR = { from: number; to: number; band: number };
+const T = { l: rawRows('listening') as RR[], a: rawRows('academic') as RR[], g: rawRows('general') as RR[] };
+const rng = (rows: RR[], b: number) => { const r = rows.find((x) => x.band === b); return r ? (r.from === r.to ? String(r.from) : `${r.from}–${r.to}`) : '–'; };
+const BANDS = Array.from(new Set([...T.l, ...T.a, ...T.g].map((r) => r.band))).sort((x, y) => y - x);
+// Tên mức theo ielts.org; phần mô tả là diễn giải ngắn bằng lời của trang, không phải nguyên văn bảng mô tả của IELTS.
+const DESC: [number, string, string][] = vi ? [
+  [9, 'Expert', 'Thành thạo: dùng tiếng Anh chính xác, trôi chảy và hiểu trọn vẹn.'],
+  [8, 'Very good', 'Rất tốt: làm chủ ngôn ngữ, chỉ thỉnh thoảng sai sót nhỏ hoặc hiểu chưa đúng trong tình huống lạ.'],
+  [7, 'Good', 'Tốt: xử lý được ngôn ngữ phức tạp và lập luận chi tiết, đôi lúc còn thiếu chính xác.'],
+  [6, 'Competent', 'Khá: giao tiếp hiệu quả dù còn lỗi; dùng được ngôn ngữ tương đối phức tạp ở tình huống quen thuộc.'],
+  [5, 'Modest', 'Trung bình: nắm được ý chính trong đa số tình huống nhưng còn mắc nhiều lỗi.'],
+  [4, 'Limited', 'Hạn chế: chỉ xoay xở được trong tình huống quen thuộc, khó dùng ngôn ngữ phức tạp.'],
+  [3, 'Extremely limited', 'Rất hạn chế: chỉ hiểu và diễn đạt được ý chung trong tình huống rất quen thuộc.'],
+  [2, 'Intermittent', 'Lúc được lúc không: rất khó khăn khi nghe hiểu và diễn đạt.'],
+  [1, 'Non-user', 'Chưa dùng được tiếng Anh ngoài vài từ rời rạc.'],
+] : [
+  [9, 'Expert', 'Fully accurate, fluent use of English with complete understanding.'],
+  [8, 'Very good', 'In command of the language with only occasional slips or misunderstandings in unfamiliar situations.'],
+  [7, 'Good', 'Handles complex language and detailed reasoning, with some inaccuracies.'],
+  [6, 'Competent', 'Communicates effectively despite errors; copes with fairly complex language in familiar situations.'],
+  [5, 'Modest', 'Gets the overall meaning in most situations but makes many mistakes.'],
+  [4, 'Limited', 'Manages only in familiar situations; struggles with complex language.'],
+  [3, 'Extremely limited', 'Understands and conveys only general meaning in very familiar situations.'],
+  [2, 'Intermittent', 'Great difficulty understanding and expressing anything beyond the basics.'],
+  [1, 'Non-user', 'No real ability to use English beyond a few isolated words.'],
+];
+const th = 'px-2 py-2 text-left align-bottom text-xs font-semibold';
+const td = 'px-2 py-2 align-top';
+const est = vi ? 'ước tính, thang quy đổi thay đổi theo từng đề' : 'estimate; the conversion varies from test version to test version';
 ---
 <div data-tool="ielts" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 grid-cols-2 content-start gap-3" data-f>
     <svg class="viz-art col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="4" y="6" width="40" height="46" rx="5" fill="#fff" stroke="#2f6bff" stroke-width="2.5"/><path d="M12 18h24M12 26h24M12 34h16" stroke="#93b8ff" stroke-width="3" stroke-linecap="round"/><path d="M28 44l4 4 8-9" stroke="#16a34a" stroke-width="3" fill="none" stroke-linecap="round"/><g transform="translate(62 0)"><path d="M6 28a12 12 0 0124 0v8" fill="none" stroke="#0d9488" stroke-width="3"/><rect x="2" y="30" width="8" height="12" rx="3" fill="#0d9488"/><rect x="26" y="30" width="8" height="12" rx="3" fill="#0d9488"/></g><rect x="112" y="40" width="22" height="12" rx="2" fill="#2f6bff"/><rect x="140" y="30" width="22" height="22" rx="2" fill="#0d9488"/><rect x="168" y="20" width="22" height="32" rx="2" fill="#d97706"/><rect x="196" y="8" width="22" height="44" rx="2" fill="#e11d48"/><path d="M224 4l4 8 8 1-6 5 2 8-8-4-8 4 2-8-6-5 8-1z" fill="#f5b83d"/></svg>
-    {SKILLS.map((s, i) => <div><label class="label">{s}</label><input class="input text-lg" type="number" min="0" max="9" step="0.5" name={`s${i}`} value={['6.5', '7', '6', '6.5'][i]} /></div>)}
-    <p class="col-span-2 text-xs text-slate-500">{vi ? 'Overall = trung bình 4 kỹ năng, làm tròn đến 0,5 gần nhất; .25 làm tròn lên .5, .75 làm tròn lên số nguyên kế tiếp (quy tắc của IELTS).' : 'Overall = average of the four bands, rounded to the nearest half band (.25 rounds up to .5, .75 up to the next whole band).'}</p>
+    <div class="col-span-2"><span class="label">{vi ? 'Listening và Reading' : 'Listening and Reading'}</span>
+      <div class="grid grid-cols-2 gap-2">
+        <label class={blk}><input type="radio" name="lr" value="band" class="mr-2 shrink-0" checked />{vi ? 'Nhập band' : 'Enter bands'}</label>
+        <label class={blk}><input type="radio" name="lr" value="raw" class="mr-2 shrink-0" />{vi ? 'Nhập số câu đúng (/40)' : 'Enter correct answers (/40)'}</label>
+      </div></div>
+    <div data-p="band"><label class="label" for="ie-s0">Listening</label><input id="ie-s0" class="input text-lg" inputmode="decimal" name="s0" value="6.5" maxlength="3" /></div>
+    <div data-p="band"><label class="label" for="ie-s1">Reading</label><input id="ie-s1" class="input text-lg" inputmode="decimal" name="s1" value="7" maxlength="3" /></div>
+    <div data-p="raw" hidden><label class="label" for="ie-lraw">{vi ? 'Listening: số câu đúng' : 'Listening: correct answers'}</label><input id="ie-lraw" class="input text-lg" inputmode="numeric" name="lraw" value="30" maxlength="2" /></div>
+    <div data-p="raw" hidden><label class="label" for="ie-rraw">{vi ? 'Reading: số câu đúng' : 'Reading: correct answers'}</label><input id="ie-rraw" class="input text-lg" inputmode="numeric" name="rraw" value="27" maxlength="2" /></div>
+    <div data-p="raw" class="col-span-2" hidden><span class="label">{vi ? 'Bài Reading' : 'Reading test'}</span>
+      <div class="grid grid-cols-2 gap-2">
+        <label class={blk}><input type="radio" name="rt" value="ac" class="mr-2 shrink-0" checked />Academic</label>
+        <label class={blk}><input type="radio" name="rt" value="gt" class="mr-2 shrink-0" />General Training</label>
+      </div></div>
+    <div><label class="label" for="ie-s2">Writing</label><input id="ie-s2" class="input text-lg" inputmode="decimal" name="s2" value="6" maxlength="3" /></div>
+    <div><label class="label" for="ie-s3">Speaking</label><input id="ie-s3" class="input text-lg" inputmode="decimal" name="s3" value="6.5" maxlength="3" /></div>
+    <p class="col-span-2 text-xs text-slate-500">{vi ? 'Overall = trung bình 4 kỹ năng, làm tròn đến nửa band gần nhất; phần lẻ .25 làm tròn lên .5, .75 làm tròn lên band nguyên kế tiếp (quy tắc của IELTS). Band từng kỹ năng là số nguyên hoặc lẻ .5.' : 'Overall = average of the four bands, rounded to the nearest half band (.25 rounds up to .5, .75 up to the next whole band). Each skill band is a whole or half band.'}</p>
+    <div class="col-span-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-copy>{vi ? 'Sao chép link kết quả' : 'Copy result link'}</button>
+      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-clear>{vi ? 'Xóa dữ liệu đã lưu' : 'Clear saved data'}</button>
+      <p class="w-full text-xs text-slate-500" data-st-note aria-live="polite"></p>
+    </div>
   </form>
-  <div class="card min-w-0" data-out></div>
+  <div class="card min-w-0" data-out aria-live="polite"></div>
 </div>
+
+<section class="card mt-5 min-w-0 text-sm text-slate-700">
+  <h2 class="text-lg font-bold text-slate-900">{vi ? 'Bảng quy đổi số câu đúng sang band Listening, Reading' : 'Correct answers to band: Listening and Reading'}</h2>
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full table-fixed border-collapse text-left"><colgroup><col class="w-12" /><col /><col /><col /></colgroup>
+      <thead class="bg-slate-50 text-slate-600"><tr><th class={th}>Band</th><th class={th}>Listening</th><th class={th}>{vi ? 'Reading Academic' : 'Academic Reading'}</th><th class={th}>{vi ? 'Reading General' : 'General Training Reading'}</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {BANDS.map((b) => <tr><td class={`${td} font-semibold`}>{b.toFixed(1)}</td><td class={td}>{rng(T.l, b)}</td><td class={td}>{rng(T.a, b)}</td><td class={td}>{rng(T.g, b)}</td></tr>)}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2">{vi
+    ? 'Số câu đúng trên 40 câu. Đây là mức trung bình do IELTS và IDP IELTS công bố (ielts.org, ielts.idp.com); số câu cần cho mỗi band thay đổi đôi chút theo từng đề nên kết quả chỉ là ước tính. Ô có dấu "–" là mức bảng công bố không nêu. Cùng một band, bài General Training thường cần nhiều câu đúng hơn bài Academic.'
+    : 'Correct answers out of 40. These are the average marks published by IELTS and IDP IELTS (ielts.org, ielts.idp.com); the marks needed for each band vary slightly between test versions, so results are estimates. "–" means the published table gives no figure. General Training usually needs more correct answers than Academic for the same band.'}</p>
+
+  <h2 class="mt-6 text-lg font-bold text-slate-900">{vi ? 'Cách làm tròn overall' : 'How the overall band is rounded'}</h2>
+  <p class="mt-2">{vi
+    ? 'Cộng 4 band rồi chia 4, làm tròn đến nửa band gần nhất. Ví dụ: 6.5 + 6.5 + 5.0 + 7.0 = 25 → trung bình 6.25 → overall 6.5; 4.0 + 3.5 + 4.0 + 4.0 → 3.875 → 4.0; 6.5 + 6.5 + 5.5 + 6.0 → 6.125 → 6.0. Muốn overall 6.5 cần tổng 4 kỹ năng từ 25; overall 7.0 cần tổng từ 27.'
+    : 'Add the four bands, divide by 4 and round to the nearest half band. Examples: 6.5 + 6.5 + 5.0 + 7.0 = 25 → average 6.25 → overall 6.5; 4.0 + 3.5 + 4.0 + 4.0 → 3.875 → 4.0; 6.5 + 6.5 + 5.5 + 6.0 → 6.125 → 6.0. An overall 6.5 needs a total of at least 25; 7.0 needs at least 27.'}</p>
+
+  <h2 class="mt-6 text-lg font-bold text-slate-900">{vi ? 'Ý nghĩa các band điểm' : 'What each band means'}</h2>
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full table-fixed border-collapse text-left"><colgroup><col class="w-12" /><col class="w-24" /><col /></colgroup>
+      <thead class="bg-slate-50 text-slate-600"><tr><th class={th}>Band</th><th class={th}>{vi ? 'Tên mức (IELTS)' : 'Level (IELTS)'}</th><th class={th}>{vi ? 'Diễn giải ngắn' : 'In short'}</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        {DESC.map(([b, n, t]) => <tr><td class={`${td} font-semibold`}>{b}</td><td class={td}>{n}</td><td class={td}>{t}</td></tr>)}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-2 text-xs text-slate-500">{vi ? `Kết quả từ số câu đúng: ${est}. Tên mức theo ielts.org; phần diễn giải do trang tóm lược. Cập nhật 12/2026.` : `Results from correct answers: ${est}. Level names per ielts.org; the short descriptions are our own summary. Updated 12/2026.`}</p>
+</section>
 
 <script>
   import { scale, bars } from '../../lib/viz.js';
+  import { rawToBand, parseBand, overallBand, needForOverall } from '../../lib/ielts.js';
+  import { bindStudyForm } from '../../scripts/study-state.js';
   const SK = ['Listening', 'Reading', 'Writing', 'Speaking'];
   document.querySelectorAll<HTMLElement>('[data-tool="ielts"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
-    const round = (x: number) => { const f = x - Math.floor(x); return Math.floor(x) + (f >= 0.75 ? 1 : f >= 0.25 ? 0.5 : 0); };
+    const get = (k: string) => String(new FormData(form).get(k) ?? '');
+    const b1 = (x: number) => x.toFixed(1);
+    const msg = (s: string) => `<p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800">${s}</p>`;
+    let ready = false;
+    let st: { save: () => void } | null = null;
     const calc = () => {
-      const v = [0, 1, 2, 3].map((i) => Number((form.elements.namedItem(`s${i}`) as HTMLInputElement).value));
-      if (v.some((x) => !(x >= 0 && x <= 9))) { out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập điểm từ 0 đến 9 cho cả 4 kỹ năng.' : 'Enter 0–9 for all four skills.'}</p>`; return; }
-      const avg = v.reduce((a, b) => a + b, 0) / 4;
-      const o = round(avg);
-      const sum = v.reduce((a, b) => a + b, 0);
-      // Smallest increase of one skill that lifts the overall by 0.5.
-      const need = (target: number) => Math.max(0, (target - 0.25) * 4 - sum);
-      const next = o + 0.5;
-      out.innerHTML = `<div class="text-sm text-slate-500">Overall band</div>
-        <div class="text-6xl font-extrabold text-brand-700">${o.toFixed(1)}</div>
-        <div class="mt-1 text-sm text-slate-600">${vi ? 'Trung bình' : 'Average'}: ${avg.toFixed(3)}</div>
-        ${scale([{ to: 4, label: '0–3.5', color: '#dc2626' }, { to: 5, label: '4–4.5', color: '#ea580c' }, { to: 6, label: '5–5.5', color: '#f59e0b' }, { to: 7, label: '6–6.5', color: '#0d9488' }, { to: 8, label: '7–7.5', color: '#2f6bff' }, { to: 9.01, label: '8–9', color: '#7c3aed' }], o, { min: 0, max: 9, valueText: o.toFixed(1), ariaLabel: `Overall band ${o.toFixed(1)} / 9`, title: vi ? 'Vị trí trên thang 0–9' : 'Position on the 0–9 scale' })}
-        ${bars(SK.map((name, i) => ({ label: name, value: v[i], color: `var(--viz-${i + 1})`, hi: v[i] === Math.min(...v) && Math.min(...v) < Math.max(...v) })), { max: 9, format: (x: number) => x.toFixed(1), marks: [{ value: o, label: `Overall ${o.toFixed(1)}` }], title: vi ? 'Điểm từng kỹ năng (kỹ năng thấp nhất được tô nổi)' : 'Band per skill (lowest highlighted)' })}
-        ${o < 9 ? `<p class="mt-3 rounded-xl bg-brand-50 p-3 text-sm">${vi ? `Để đạt <b>${next.toFixed(1)}</b>, tổng 4 kỹ năng cần tăng thêm <b>${need(next).toFixed(1)}</b> band (ví dụ nâng một kỹ năng thêm ${Math.ceil(need(next) * 2) / 2}).` : `To reach <b>${next.toFixed(1)}</b>, add <b>${need(next).toFixed(1)}</b> band in total.`}</p>` : ''}`;
+      const raw = get('lr') === 'raw';
+      root.querySelectorAll<HTMLElement>('[data-p]').forEach((p) => { p.hidden = p.dataset.p !== (raw ? 'raw' : 'band'); });
+      const errs: string[] = [];
+      const v: number[] = [NaN, NaN, NaN, NaN];
+      let rawNote = '';
+      if (raw) {
+        const gt = get('rt') === 'gt';
+        const defs: [number, string, string, string][] = [[0, 'listening', get('lraw'), 'Listening'], [1, gt ? 'general' : 'academic', get('rraw'), `Reading (${gt ? 'General Training' : 'Academic'})`]];
+        const parts: string[] = [];
+        defs.forEach(([i, kind, val, name]) => {
+          const r = rawToBand(kind, val);
+          if (!r) errs.push(vi ? `${name}: nhập số câu đúng từ 0 đến 40.` : `${name}: enter correct answers from 0 to 40.`);
+          else if (r.band === null) errs.push(vi
+            ? `${name}: bảng quy đổi công bố chỉ có từ ${r.min} câu đúng trở lên. Hãy chọn "Nhập band" nếu bạn đã biết band.`
+            : `${name}: the published table starts at ${r.min} correct answers. Choose "Enter bands" if you know the band.`);
+          else { v[i] = r.band; parts.push(`${name} ${Number(val)}/40 ≈ band ${b1(r.band)}`); }
+        });
+        if (parts.length) rawNote = `<p class="mt-2 rounded-xl bg-slate-50 p-3 text-sm">${parts.join('; ')} <span class="text-slate-500">(${vi ? 'ước tính, thang quy đổi thay đổi theo từng đề' : 'estimate; the conversion varies from test version to test version'})</span></p>`;
+      } else { v[0] = parseBand(get('s0')); v[1] = parseBand(get('s1')); }
+      v[2] = parseBand(get('s2')); v[3] = parseBand(get('s3'));
+      const badBand = (raw ? [2, 3] : [0, 1, 2, 3]).filter((i) => !Number.isFinite(v[i])).map((i) => SK[i]);
+      if (badBand.length) errs.push(vi
+        ? `${badBand.join(', ')}: band từ 0 đến 9, là số nguyên hoặc lẻ .5 (ví dụ 6, 6.5, 7).`
+        : `${badBand.join(', ')}: bands run from 0 to 9 in whole or half steps (e.g. 6, 6.5, 7).`);
+      const o = errs.length ? null : overallBand(v);
+      if (!o) { out.innerHTML = errs.map(msg).join('<div class="mt-2"></div>') + rawNote; if (ready) st?.save(); return; }
+      const ov = o.overall;
+      const next = ov + 0.5;
+      const need = ov < 9 ? needForOverall(o.sum, next) : null;
+      const min = Math.min(...v), max = Math.max(...v);
+      out.innerHTML = `<div class="text-sm text-slate-500">Overall band${raw ? (vi ? ' (ước tính)' : ' (estimate)') : ''}</div>
+        <div class="text-6xl font-extrabold text-brand-700">${b1(ov)}</div>
+        <div class="mt-1 text-sm text-slate-600">${vi ? 'Trung bình' : 'Average'}: ${o.avg.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')} → ${vi ? 'làm tròn' : 'rounded to'} ${b1(ov)}</div>${rawNote}
+        ${scale([{ to: 4, label: '0–3.5', color: '#dc2626' }, { to: 5, label: '4–4.5', color: '#ea580c' }, { to: 6, label: '5–5.5', color: '#f59e0b' }, { to: 7, label: '6–6.5', color: '#0d9488' }, { to: 8, label: '7–7.5', color: '#2f6bff' }, { to: 9.01, label: '8–9', color: '#7c3aed' }], ov, { min: 0, max: 9, valueText: b1(ov), ariaLabel: `Overall band ${b1(ov)} / 9`, title: vi ? 'Vị trí trên thang 0–9' : 'Position on the 0–9 scale' })}
+        ${bars(SK.map((name, i) => ({ label: name, value: v[i], color: `var(--viz-${i + 1})`, hi: v[i] === min && min < max })), { max: 9, format: (x: number) => x.toFixed(1), marks: [{ value: ov, label: `Overall ${b1(ov)}` }], title: vi ? 'Điểm từng kỹ năng (kỹ năng thấp nhất được tô nổi)' : 'Band per skill (lowest highlighted)' })}
+        ${need !== null && need > 0 ? `<p class="mt-3 rounded-xl bg-brand-50 p-3 text-sm">${vi
+          ? `Để overall lên <b>${b1(next)}</b>, tổng 4 kỹ năng cần tăng thêm <b>${b1(need)}</b> band (từ ${b1(o.sum)} lên ${b1(o.sum + need)})${need === 0.5 ? ', ví dụ một kỹ năng tăng 0.5' : ''}.`
+          : `To reach an overall <b>${b1(next)}</b>, the four bands must gain <b>${b1(need)}</b> in total (from ${b1(o.sum)} to ${b1(o.sum + need)}).`}</p>` : ''}`;
+      if (ready) st?.save();
     };
+    st = bindStudyForm(root, form, { key: 'tis:ielts:v1', lang: vi ? 'vi' : 'en', onRun: () => { ready = true; calc(); } });
     form.addEventListener('input', calc);
-    calc();
+    form.addEventListener('change', calc);
   });
 </script>
