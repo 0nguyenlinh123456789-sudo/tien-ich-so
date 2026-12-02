@@ -78,6 +78,9 @@ Link thật từ người thật là tín hiệu mạnh nhất để Google tin 
 ## Việc 4 — Bật các kênh tiền (mỗi việc 5–10 phút; xong thì dán kết quả cho Claude)
 
 **4a. Hoa hồng Shopee/Lazada (Accesstrade — bạn đã có tài khoản)**
+
+> Từ 02/12/2026 các thẻ gợi ý Shopee / Lazada / Amazon đang **ẩn** trên web vì chưa có mã hoa hồng (web chỉ gắn nhãn "Tài trợ" cho link thật sự có hoa hồng). Làm xong việc này và dán link cho Claude là các thẻ tự hiện lại.
+
 1. Đăng nhập https://pub.accesstrade.vn.
 2. Menu **Chiến dịch** → gõ `Shopee` → bấm **Đăng ký** chiến dịch Shopee. Làm tương tự với `Lazada`. Đợi được duyệt (thường 1–3 ngày, có email báo).
 3. Khi đã duyệt: menu **Công cụ** → **Deep link** (có nơi ghi *Tạo link sâu*). Chọn chiến dịch Shopee, dán `https://shopee.vn/` vào ô link, bấm **Tạo link**, copy link kết quả. Làm tương tự cho Lazada với `https://www.lazada.vn/`.
