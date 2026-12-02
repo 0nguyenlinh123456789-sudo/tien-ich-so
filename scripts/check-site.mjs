@@ -6,6 +6,8 @@
  * one <h1>, a meta description; no "undefined"/"NaN"/"Infinity" in visible text;
  * no grid that makes the page wider than a phone; the export note is not a modal;
  * on address pages the lookup box comes before the ward table.
+ * Wave 2 (p9): noindex pages are not in the sitemap; affiliate blocks carry a visible "Tài trợ" tag; the
+ * sticky header is one row; only career pages suggest Portfolio as a next step; no unused font weight ships.
  * CHECK_SITE_ROOT=<dir> points the check at another root (used by test/check-site.test.mjs).
  */
 import fs from 'node:fs';
@@ -81,6 +83,17 @@ for (const sec of fs.readdirSync(PUBLISHED)) {
   }
 }
 
+// Sitemap text (all sitemap-*.xml files), used to check that noindex pages are not listed.
+const sitemap = fs.readdirSync(DIST).filter((f) => /^sitemap-\d+\.xml$/.test(f)).map((f) => fs.readFileSync(path.join(DIST, f), 'utf8')).join('\n');
+
+// Font payload (audit mob-8): weight 500 was dropped, so no stylesheet may reference its files again.
+const ASTRO = path.join(DIST, '_astro');
+if (fs.existsSync(ASTRO)) {
+  for (const f of fs.readdirSync(ASTRO)) {
+    if (f.endsWith('.css') && /be-vietnam-pro-[a-z]+-500-normal/.test(fs.readFileSync(path.join(ASTRO, f), 'utf8'))) fail(`_astro/${f}`, 'ships the Be Vietnam Pro 500 weight again (see src/styles/fonts.css)');
+  }
+}
+
 // 2) Inspect every HTML page.
 const pages = [];
 (function walk(d) {
@@ -108,6 +121,18 @@ for (const p of pages) {
   if (wide) fail(rel, `grid wider than a phone, add grid-cols-1: class="${wide}"`);
   // Exports never wait behind a modal (audit home-3): the support note is a small corner toast.
   if (/<div[^>]*id="dl-gate"[^>]*class="[^"]*\binset-0\b/.test(html)) fail(rel, '#dl-gate is a full-screen modal');
+  // Audit prog-index-1: a noindex page (flagged record, or a lunar / good-day page whose date has passed) is not in the sitemap.
+  const canonical = (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
+  if (canonical && sitemap && /<meta name="robots" content="noindex/.test(html) && sitemap.includes(`<loc>${canonical}</loc>`)) fail(rel, 'noindex page is listed in the sitemap');
+  // Audit home-9: affiliate cards carry a visible "Tài trợ" tag, as the policy pages promise.
+  for (const m of html.matchAll(/<aside[^>]*data-sponsored[^>]*>([\s\S]*?)<\/aside>/g)) {
+    if (!/class="sponsor-tag"/.test(m[1])) fail(rel, 'affiliate block without a visible sponsor tag');
+  }
+  // Audit mob-10: the sticky header is a single row; the section chips live outside it.
+  const head = (html.match(/<header[^>]*data-site-header[^>]*>([\s\S]*?)<\/header>/) || [])[1];
+  if (head && /<nav[^>]*class="[^"]*md:hidden/.test(head)) fail(rel, 'sticky header has a second (mobile) row');
+  // Audit home-8 / cross-1: only the career pages (/cong-cu, /en/tools) may suggest Portfolio as a next step.
+  if (/data-next="portfolio"/.test(html) && !/^(cong-cu|en\/tools)\//.test(rel)) fail(rel, 'Portfolio suggested as a next step outside the career tools');
   // Address pages (audit prog-address-1): the lookup box comes before the long ward table.
   const addrAt = html.indexOf('data-tool="address"');
   const tableAt = html.indexOf('<table');

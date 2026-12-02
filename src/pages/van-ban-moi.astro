@@ -1,65 +1,73 @@
 ---
+// Audit home-10: only documents that touch the site's calculators, each with one line on what changes for
+// the reader. The list itself is written by scripts/legal-watch.mjs (src/data/legal-updates.json, `impact`
+// flag); the explanations come from src/lib/legal-impact.js, which builds them from the figures the
+// calculators already use. A flagged document without a checked note says so instead of guessing.
 import Layout from '../layouts/Layout.astro';
 import data from '../data/legal-updates.json';
+import { impactItems } from '../lib/legal-impact.js';
+import { getTool, toolUrl } from '../data/tools.js';
 
-const items = data.items || [];
-const topics = (data.topics || []).filter((t: any) => items.some((i: any) => i.topics.includes(t.id)));
-const label = Object.fromEntries((data.topics || []).map((t: any) => [t.id, t.label]));
-const updated = data.updatedAt ? new Date(data.updatedAt).toLocaleDateString('vi-VN') : '';
+const all = (data as any).items || [];
+const items = impactItems(all);
+const label = Object.fromEntries(((data as any).topics || []).map((t: any) => [t.id, t.label]));
+const updated = (data as any).updatedAt ? new Date((data as any).updatedAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '';
+const dmy = (iso: string) => iso.split('-').reverse().join('/');
+const tools = (ids: string[]) => ids.map((id) => getTool(id)).filter(Boolean) as any[];
 const jsonLd = {
-  '@context': 'https://schema.org', '@type': 'ItemList', name: 'Văn bản pháp luật mới',
+  '@context': 'https://schema.org', '@type': 'ItemList', name: 'Văn bản pháp luật mới ảnh hưởng tới công cụ tính',
   itemListElement: items.slice(0, 30).map((i: any, n: number) => ({ '@type': 'ListItem', position: n + 1, name: `${i.code} – ${i.title}`, url: i.url }))
 };
 ---
-<Layout title="Văn bản pháp luật mới: lương, thuế, bảo hiểm" description="Luật, Nghị định, Thông tư mới về tiền lương, thuế TNCN, bảo hiểm, lao động, hợp đồng, nhà đất – cập nhật hằng ngày từ Cổng TTĐT Chính phủ." lang="vi" jsonLd={jsonLd}>
+<Layout title="Văn bản mới về lương, thuế, bảo hiểm: thay đổi gì" description="Nghị định, thông tư mới làm thay đổi cách tính lương, thuế TNCN, bảo hiểm xã hội: mỗi văn bản một dòng giải thích, ngày áp dụng và công cụ liên quan." lang="vi" jsonLd={jsonLd}>
   <nav class="mb-3 text-sm text-slate-500"><a href="/" class="hover:text-brand-700">Trang chủ</a> / Văn bản mới</nav>
-  <h1 class="text-3xl font-black md:text-4xl">Văn bản pháp luật mới</h1>
+  <h1 class="text-3xl font-bold md:text-4xl">Văn bản pháp luật mới</h1>
   <p class="mt-2 max-w-3xl text-slate-600">
-    Tự động cập nhật hằng ngày từ <b>{data.source}</b>. Chỉ hiển thị văn bản quy phạm (Luật, Nghị định, Nghị quyết, Thông tư, Quyết định của Thủ tướng) liên quan lương, thuế, bảo hiểm, lao động, hợp đồng, nhà đất và thủ tục. Mỗi văn bản đã qua kiểm tra tự động: đúng nguồn chính thống, số hiệu và ngày hợp lệ, tệp gốc tải được.
+    Trang này chỉ liệt kê văn bản về tiền lương, thuế thu nhập cá nhân và bảo hiểm, tức là những văn bản có thể làm thay đổi kết quả của các công cụ tính trên trang. Danh sách lấy hằng ngày từ <b>{(data as any).source}</b>; phần "Thay đổi gì cho bạn" do trang viết sau khi đối chiếu văn bản gốc.
   </p>
-  {updated && <p class="mt-1 text-xs text-slate-500">Lần quét gần nhất: {updated} · {items.length} văn bản</p>}
-
-  <div class="mt-6 flex flex-wrap gap-2" data-filter>
-    <button type="button" data-t="" class="rounded-full border border-brand-600 bg-brand-600 px-3 py-1.5 text-sm font-medium text-white">Tất cả</button>
-    {topics.map((t: any) => <button type="button" data-t={t.id} class="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-600">{t.label}</button>)}
-  </div>
+  {updated && <p class="mt-1 text-xs text-slate-500">Lần quét gần nhất: {updated} · {items.length} văn bản liên quan trong {all.length} văn bản mới đã xem</p>}
 
   {items.length === 0 ? (
-    <p class="card mt-6 text-slate-600">Chưa có văn bản nào phù hợp trong lần quét gần nhất.</p>
+    <p class="card mt-6 text-slate-600">Chưa có văn bản mới nào ảnh hưởng tới các công cụ trong lần quét gần nhất.</p>
   ) : (
-    <ul class="mt-6 grid gap-3" data-list>
+    <ul class="mt-6 grid max-w-3xl grid-cols-1 gap-3" data-legal-list>
       {items.map((i: any) => (
-        <li class="card" data-topics={i.topics.join(' ')}>
+        <li class="card min-w-0" data-code={i.code}>
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="rounded-md bg-slate-900 px-2 py-0.5 font-semibold text-white">{i.code}</span>
             <span class="text-slate-500">{i.type} · ban hành {i.date}</span>
-            {i.topics.map((t: string) => <span class="rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">{label[t] || t}</span>)}
-            {i.impact && <span class="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">Có thể ảnh hưởng công cụ tính lương</span>}
+            {i.topics.filter((t: string) => ['luong', 'thue', 'baohiem'].includes(t)).map((t: string) => <span class="rounded-full bg-brand-50 px-2 py-0.5 text-brand-700">{label[t] || t}</span>)}
           </div>
-          <p class="mt-2 font-semibold text-slate-900">{i.title}</p>
-          <div class="mt-2 flex flex-wrap gap-4 text-sm">
-            <a href={i.url} target="_blank" rel="noopener" class="font-semibold text-brand-600 hover:underline">Xem trên Cổng Chính phủ →</a>
-            {i.file && <a href={i.file} target="_blank" rel="noopener" class="text-slate-600 hover:underline">Tải văn bản gốc</a>}
+          <h2 class="mt-2 text-base font-semibold text-slate-900">{i.title}</h2>
+          {i.note ? (
+            <div class="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-slate-800 ring-1 ring-emerald-200">
+              <b>Thay đổi gì cho bạn:</b> {i.note.text}
+              <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <span class="rounded-full bg-white px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">Áp dụng từ {dmy(i.note.effectiveFrom)}</span>
+                {i.note.applied
+                  ? <span class="rounded-full bg-emerald-600 px-2 py-0.5 font-semibold text-white">Công cụ đã dùng số liệu mới</span>
+                  : <span class="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-900">Công cụ chưa đổi số liệu</span>}
+              </div>
+            </div>
+          ) : (
+            <p class="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+              Trang chưa đối chiếu văn bản này với các công cụ, nên chưa có giải thích. Hãy đọc văn bản gốc trước khi dựa vào kết quả tính có liên quan.
+            </p>
+          )}
+          {tools(i.tools).length > 0 && (
+            <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span class="text-slate-500">{i.note ? 'Công cụ liên quan:' : 'Công cụ cùng lĩnh vực:'}</span>
+              {tools(i.tools).map((tl) => <a href={toolUrl(tl, 'vi')} class="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">{tl.icon} {tl.title.vi}</a>)}
+            </p>
+          )}
+          <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <a href={i.url} target="_blank" rel="noopener" class="inline-flex min-h-10 items-center font-semibold text-brand-600 hover:underline">Xem trên Cổng Chính phủ →</a>
+            {i.file && <a href={i.file} target="_blank" rel="noopener" class="inline-flex min-h-10 items-center text-slate-600 hover:underline">Tải văn bản gốc</a>}
           </div>
         </li>
       ))}
     </ul>
   )}
 
-  <p class="mt-8 text-xs text-slate-500">Danh sách mang tính tra cứu nhanh; giá trị pháp lý theo văn bản gốc trên Công báo và Cổng TTĐT Chính phủ. Văn bản chưa chắc đã có hiệu lực ngay tại ngày ban hành – xem điều khoản hiệu lực trong văn bản.</p>
+  <p class="mt-8 max-w-3xl text-xs text-slate-500">Thông tin để tra cứu nhanh; giá trị pháp lý theo văn bản gốc trên Công báo và Cổng TTĐT Chính phủ. Văn bản về thủ tục, biểu mẫu xem ở <a class="underline" href="/bieu-mau-nha-nuoc">Biểu mẫu nhà nước</a>. Thấy số liệu của công cụ chưa khớp văn bản mới? <a class="underline" href="/lien-he">Báo cho trang</a>.</p>
 </Layout>
-
-<script>
-  const box = document.querySelector<HTMLElement>('[data-filter]');
-  box?.addEventListener('click', (ev) => {
-    const b = (ev.target as HTMLElement).closest<HTMLElement>('[data-t]');
-    if (!b) return;
-    const t = b.dataset.t!;
-    box.querySelectorAll<HTMLElement>('[data-t]').forEach((x) => {
-      const on = x === b;
-      x.classList.toggle('bg-brand-600', on); x.classList.toggle('text-white', on); x.classList.toggle('border-brand-600', on);
-      x.classList.toggle('bg-white', !on); x.classList.toggle('text-slate-600', !on); x.classList.toggle('border-slate-300', !on);
-    });
-    document.querySelectorAll<HTMLElement>('[data-list] > li').forEach((li) => { li.hidden = !!t && !li.dataset.topics!.split(' ').includes(t); });
-  });
-</script>

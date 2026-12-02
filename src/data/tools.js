@@ -1,4 +1,5 @@
 // Central registry for sections & tools (drives routing, nav, sitemap).
+import { relatedIds, RELATED_PAGES } from './related-tools.js';
 
 export const SECTIONS = {
   life: {
@@ -637,7 +638,20 @@ export const VN_ONLY_TOOL_IDS = new Set([
 ]);
 export const INTL_ONLY_TOOL_IDS = new Set(['mortgage', 'tip']);
 
+// Order of tools inside a section page, the search index and the "ví dụ tính sẵn" lists.
+// English edition: studio and global calculators first.
 const PRIORITY_ORDER = ['portfolio', 'documents', 'compress', 'qr', 'forms', 'fire', 'mortgage', 'salary', 'pitannual', 'loan', 'savings', 'bmi', 'gpa', 'ielts', 'numerology', 'tarot'];
+// Vietnamese edition (audit home-6): what the homepage H1 and the section descriptions promise comes first:
+// địa chỉ mới, lương & thuế, lịch âm, điện nước, BHXH. Portfolio/CV stay first only inside their own section.
+const PRIORITY_ORDER_VI = [
+  'address', 'salary', 'lunar', 'electric', 'pitannual', 'overtime', 'severance', 'lumpsum', 'maternity', 'pension', 'retireage',
+  'water', 'holidays', 'hkd', 'vat', 'loan', 'savings', 'truocba', 'fx', 'fire',
+  'diemtb', 'gpa', 'ielts', 'bmi', 'pregnancy', 'age', 'datediff', 'countdown', 'percent', 'convert', 'area',
+  'goodday', 'numerology', 'tarot',
+  'documents', 'forms', 'compress', 'qr', 'moneywords', 'portfolio', 'textcount'
+];
+/** Tool ids, most wanted first, for a language. Tools not listed keep their registry order after these. */
+export const toolPriority = (lang = 'vi') => (lang === 'en' ? PRIORITY_ORDER : PRIORITY_ORDER_VI);
 
 for (const t of TOOLS) {
   /** @type {any} */ (t).market = VN_ONLY_TOOL_IDS.has(t.id) ? 'vn' : INTL_ONLY_TOOL_IDS.has(t.id) ? 'intl' : 'global';
@@ -645,10 +659,11 @@ for (const t of TOOLS) {
 
 export const getTool = (id) => TOOLS.find((t) => t.id === id);
 
-function sortByPriority(list) {
+function sortByPriority(list, lang = 'en') {
+  const order = toolPriority(lang);
   return [...list].sort((a, b) => {
-    const ia = PRIORITY_ORDER.indexOf(a.id);
-    const ib = PRIORITY_ORDER.indexOf(b.id);
+    const ia = order.indexOf(a.id);
+    const ib = order.indexOf(b.id);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
   });
 }
@@ -658,7 +673,7 @@ export function primaryToolsIn(section, lang = 'vi') {
   const filtered = lang === 'en'
     ? all.filter((t) => /** @type {any} */ (t).market !== 'vn')
     : all.filter((t) => /** @type {any} */ (t).market !== 'intl');
-  return sortByPriority(filtered);
+  return sortByPriority(filtered, lang);
 }
 
 export function secondaryToolsIn(section, lang = 'vi') {
@@ -692,36 +707,23 @@ export function marketBadge(toolOrId, lang = 'vi') {
   };
 }
 
+/**
+ * Up to 3 things people usually do right after using a tool (audit home-8, cross-1, trust-1, study-discover).
+ * The map lives in ./related-tools.js. A tool without an entry gets the other tools of its own section.
+ * Returns tool objects; a static page (`page:<key>` in the map) comes back as { id, icon, title, desc, href }.
+ */
 export function nextStepToolsFor(toolId, lang = 'vi') {
-  const mapVi = {
-    salary: ['documents', 'portfolio', 'pitannual', 'fire'],
-    pitannual: ['salary', 'documents', 'portfolio', 'savings'],
-    severance: ['documents', 'portfolio', 'forms', 'lumpsum'],
-    overtime: ['salary', 'documents', 'portfolio', 'savings'],
-    lumpsum: ['pension', 'retireage', 'savings', 'documents'],
-    maternity: ['pregnancy', 'savings', 'salary', 'documents'],
-    hkd: ['qr', 'vat', 'moneywords', 'portfolio'],
-    documents: ['portfolio', 'compress', 'forms', 'salary'],
-    portfolio: ['documents', 'compress', 'qr', 'fire'],
-    compress: ['documents', 'portfolio', 'forms', 'qr'],
-    forms: ['documents', 'portfolio', 'compress', 'severance'],
-    qr: ['portfolio', 'hkd', 'moneywords', 'vat']
-  };
-  const mapEn = {
-    portfolio: ['documents', 'compress', 'qr', 'fire'],
-    documents: ['portfolio', 'compress', 'forms', 'fire'],
-    compress: ['documents', 'portfolio', 'qr', 'forms'],
-    mortgage: ['loan', 'fire', 'savings', 'portfolio'],
-    fire: ['savings', 'mortgage', 'loan', 'portfolio'],
-    loan: ['mortgage', 'savings', 'fire', 'documents'],
-    bmi: ['pregnancy', 'age', 'convert', 'portfolio'],
-    gpa: ['ielts', 'documents', 'portfolio', 'compress'],
-    ielts: ['gpa', 'documents', 'portfolio', 'compress']
-  };
-  const fallbackVi = ['portfolio', 'documents', 'compress', 'salary'];
-  const fallbackEn = ['portfolio', 'documents', 'compress', 'fire'];
-  const ids = (lang === 'en' ? mapEn[toolId] || fallbackEn : mapVi[toolId] || fallbackVi).filter((id) => id !== toolId);
-  return ids.slice(0, 3).map((id) => getTool(id)).filter(Boolean);
+  const self = getTool(toolId);
+  const out = [];
+  const push = (item) => { if (item && item.id !== toolId && !out.some((x) => x.id === item.id)) out.push(item); };
+  for (const key of relatedIds(toolId, lang)) {
+    if (key.startsWith('page:')) {
+      const p = RELATED_PAGES[key.slice(5)];
+      if (p && (!p.lang || p.lang.includes(lang))) push({ id: key, ...p });
+    } else push(getTool(key));
+  }
+  if (out.length < 3 && self) for (const t of primaryToolsIn(self.section, lang)) push(t);
+  return out.slice(0, 3);
 }
 export const toolsIn = (section) => TOOLS.filter((t) => t.section === section);
 

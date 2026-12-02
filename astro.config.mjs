@@ -6,6 +6,7 @@ import { defineConfig } from 'astro/config';
 import tailwindcss from '@tailwindcss/vite';
 import sitemap from '@astrojs/sitemap';
 import { applyAdCsp } from './scripts/ad-csp.mjs';
+import { isNoindexRecord } from './src/lib/record-index.js';
 
 const site = JSON.parse(readFileSync(new URL('./src/config/site.json', import.meta.url), 'utf8'));
 const monetization = JSON.parse(readFileSync(new URL('./src/config/monetization.json', import.meta.url), 'utf8'));
@@ -35,6 +36,9 @@ const SECTION_SLUG = {
 };
 const BUILD_DATE = new Date().toISOString();
 const RECORD_LASTMOD = new Map();
+// Record pages kept out of the sitemap: "noindex": true in the record JSON, or a lunar / good-day page whose
+// date has passed (same rule as the robots meta, see src/lib/record-index.js).
+const NOINDEX_PATHS = new Set();
 const PUBLISHED = fileURLToPath(new URL('./src/data/published/', import.meta.url));
 const IS_BUILD = process.argv.includes('build');
 for (const dir of IS_BUILD ? readdirSync(PUBLISHED) : []) {
@@ -47,8 +51,11 @@ for (const dir of IS_BUILD ? readdirSync(PUBLISHED) : []) {
       const lang = rec.lang === 'en' ? 'en' : 'vi';
       const sec = SECTION_SLUG[rec.section || dir]?.[lang];
       const date = rec.publishedAt ? new Date(rec.publishedAt) : null;
-      if (!sec || !rec.slug || !date || Number.isNaN(+date)) continue;
-      RECORD_LASTMOD.set(`${lang === 'en' ? '/en' : ''}/${sec}/${rec.slug}`, date.toISOString());
+      if (!sec || !rec.slug) continue;
+      const url = `${lang === 'en' ? '/en' : ''}/${sec}/${rec.slug}`;
+      if (isNoindexRecord(rec)) NOINDEX_PATHS.add(url);
+      if (!date || Number.isNaN(+date)) continue;
+      RECORD_LASTMOD.set(url, date.toISOString());
     } catch { /* malformed record: falls back to build date */ }
   }
 }
@@ -65,7 +72,7 @@ export default defineConfig({
     adCsp,
     sitemap({
       entryLimit: 40000,
-      filter: (page) => !page.includes('/404'),
+      filter: (page) => !page.includes('/404') && !NOINDEX_PATHS.has(cleanPath(page)),
       serialize: (item) => ({ ...item, lastmod: RECORD_LASTMOD.get(cleanPath(item.url)) || BUILD_DATE })
     })
   ],

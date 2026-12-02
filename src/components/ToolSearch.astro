@@ -1,101 +1,161 @@
 ---
-// Instant client-side tool finder — shows clean search bar by default, reveals results only when typing.
-import { TOOLS, toolUrl, getTool, marketBadge } from '../data/tools.js';
+// Site search (audit home-5). Two looks, one script:
+//   variant="box"    – a visible search field (homepage hero, 404 page); results open under it.
+//   variant="header" – a 🔍 button for the page header; the field and results open in a panel under the header.
+// The index is not in the page: /data/search-<lang>.json is fetched the first time the field is used
+// (src/pages/data/search-[lang].json.js). Matching and ranking live in src/lib/tool-search.js.
+import { toolUrl, getTool } from '../data/tools.js';
 
-interface Props { lang?: 'vi' | 'en'; popular?: string[]; id?: string; }
-const { lang = 'vi', popular, id = 'tool-search' } = Astro.props;
+interface Props { lang?: 'vi' | 'en'; popular?: string[]; id?: string; variant?: 'box' | 'header'; }
+const { lang = 'vi', popular, id = 'tool-search', variant = 'box' } = Astro.props;
 const vi = lang === 'vi';
+const header = variant === 'header';
 const defaultPop = vi
-  ? ['portfolio', 'documents', 'compress', 'salary', 'pitannual', 'lunar', 'electric', 'qr']
-  : ['portfolio', 'documents', 'compress', 'fire', 'mortgage', 'loan', 'bmi', 'gpa'];
-const popList = (popular && popular.length ? popular : defaultPop).filter((p) => getTool(p));
-const fold = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
-
-const items = TOOLS.map((tl: any) => {
-  const b = marketBadge(tl, lang);
-  const rank = popList.indexOf(tl.id);
-  const marketPenalty = !vi && tl.market === 'vn' ? 500 : vi && tl.market === 'intl' ? 200 : 0;
-  return {
-    id: tl.id,
-    href: toolUrl(tl, lang),
-    icon: tl.icon,
-    title: tl.title[lang],
-    desc: tl.desc?.[lang] || '',
-    badgeLabel: b.label,
-    badgeCls: b.cls,
-    key: fold([tl.title.vi, tl.title.en, tl.seo?.vi, tl.seo?.en, tl.desc?.vi, tl.desc?.en, tl.slug?.vi, tl.slug?.en].join(' ').replace(/-/g, ' ')),
-    rank,
-    sortScore: (rank < 0 ? 100 : rank) + marketPenalty
-  };
-}).sort((a, b) => a.sortScore - b.sortScore);
+  ? ['address', 'salary', 'lunar', 'electric', 'pitannual', 'lumpsum']
+  : ['portfolio', 'documents', 'compress', 'fire', 'mortgage', 'bmi'];
+const pop = (popular && popular.length ? popular : defaultPop).map((p) => getTool(p)).filter(Boolean).slice(0, 6) as any[];
+const homeHref = vi ? '/' : '/en';
+const T = vi
+  ? { label: 'Tìm công cụ', ph: 'Tìm: lương, thuế, lịch âm, phường xã, tiền điện…', phShort: 'Bạn cần tính hay tra gì?', go: 'Tìm', often: 'Hay dùng:', all: 'Xem tất cả công cụ', close: 'Đóng tìm kiếm' }
+  : { label: 'Search tools', ph: 'Search: resume, mortgage, BMI, GPA, unit converter…', phShort: 'What do you need?', go: 'Search', often: 'Popular:', all: 'See all tools', close: 'Close search' };
 ---
-<div class="tool-search relative" data-tool-search>
-  <label for={id} class="sr-only">{vi ? 'Tìm công cụ' : 'Search tools'}</label>
-  <div class="relative flex items-center">
-    <span class="pointer-events-none absolute left-3.5 text-base opacity-60">🔍</span>
-    <input
-      id={id}
-      type="search"
-      class="w-full rounded-2xl border border-slate-200 bg-white py-3 pr-20 pl-10 text-sm font-medium text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none"
-      autocomplete="off"
-      enterkeyhint="search"
-      placeholder={vi ? 'Tìm nhanh: portfolio, cv, ảnh thẻ, lương, thuế, lịch âm…' : 'Quick search: portfolio, resume, id photo, fire, mortgage, bmi…'}
-      aria-controls={`${id}-list`}
-    />
-    <span class="pointer-events-none absolute right-3.5 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500" data-ts-status>
-      {vi ? `${items.length} công cụ` : `${items.length} tools`}
-    </span>
-  </div>
+{header && (
+  <button type="button" data-ts-toggle={`${id}-panel`} aria-expanded="false" aria-controls={`${id}-panel`} aria-label={T.label}
+    class="ml-auto inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-700 transition hover:border-brand-500 hover:text-brand-700 md:ml-1">
+    <span aria-hidden="true">🔍</span><span class="hidden lg:inline">{T.label}</span>
+  </button>
+)}
+<div id={`${id}-panel`} hidden={header} data-tool-search data-variant={variant} data-lang={lang} data-index={`/data/search-${lang}.json`}
+  class={header ? 'absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-slate-200 bg-white shadow-xl' : 'tool-search relative'}>
+  <div class={header ? 'mx-auto max-w-3xl px-4 py-3' : ''}>
+    <form role="search" class="relative flex items-center gap-2" action={homeHref}>
+      <label for={id} class="sr-only">{T.label}</label>
+      <span class="pointer-events-none absolute left-3.5 text-base opacity-60" aria-hidden="true">🔍</span>
+      <input
+        id={id}
+        type="search"
+        class="min-w-0 flex-1 rounded-2xl border border-slate-300 bg-white py-3 pr-3 pl-10 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 focus:outline-none sm:text-sm"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="search"
+        placeholder={header ? T.phShort : T.ph}
+        aria-controls={`${id}-list`}
+      />
+      <button type="submit" class="btn-primary shrink-0 px-4 py-3 text-sm">{T.go}</button>
+      {header && <button type="button" data-ts-close class="grid h-11 w-10 shrink-0 place-items-center rounded-xl text-xl text-slate-500 hover:bg-slate-100" aria-label={T.close}>×</button>}
+    </form>
+    <p class="sr-only" role="status" aria-live="polite" data-ts-status></p>
 
-  <ul id={`${id}-list`} hidden class="mt-2 grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl sm:grid-cols-2 lg:grid-cols-3">
-    {items.map((it) => (
-      <li data-k={it.key} hidden>
-        <a href={it.href} class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5 transition hover:border-brand-400 hover:bg-white hover:shadow-xs">
-          <span class="text-2xl" aria-hidden="true">{it.icon}</span>
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-bold text-slate-900">{it.title}</span>
-            <span class="block truncate text-xs text-slate-500">{it.desc}</span>
-          </span>
-        </a>
-      </li>
-    ))}
-  </ul>
-  <p class="mt-2 rounded-xl bg-white px-3 py-2 text-xs font-medium text-slate-500 shadow-xs" data-ts-empty hidden>
-    {vi ? 'Không tìm thấy công cụ phù hợp.' : 'No matching tool found.'}
-  </p>
+    <ul id={`${id}-list`} data-ts-list hidden class="mt-2 grid grid-cols-1 gap-2 rounded-2xl border border-slate-200 bg-white p-2 text-left text-slate-900 shadow-xl sm:grid-cols-2"></ul>
+
+    <div data-ts-empty hidden class="mt-2 rounded-2xl border border-slate-200 bg-white p-3 text-left text-sm text-slate-700 shadow-xs">
+      <p>
+        {vi ? 'Chưa thấy công cụ khớp với ' : 'Nothing matches '}<b data-ts-q class="break-words"></b>.
+        {vi ? ' Thử từ ngắn hơn, ví dụ: lương, thuế, lịch âm, tiền điện, phường xã.' : ' Try a shorter word, e.g. resume, mortgage, BMI, GPA.'}
+      </p>
+    </div>
+
+    <div data-ts-pop hidden={!header} class="mt-2 flex flex-wrap items-center gap-2 text-left text-xs">
+      <span class="font-semibold text-slate-500">{T.often}</span>
+      {pop.map((tl) => (
+        <a href={toolUrl(tl, lang)} class="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 font-semibold text-slate-700 hover:border-brand-400 hover:text-brand-700">{tl.icon} {tl.title[lang]}</a>
+      ))}
+      <a href={homeHref} class="inline-flex min-h-10 items-center px-2 font-semibold text-brand-700 underline">{T.all} →</a>
+    </div>
+  </div>
 </div>
 
 <script>
-  const fold = (s: string) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  import { prepare, searchRows } from '../lib/tool-search.js';
+  import { escapeHtml } from '../lib/format.js';
+
+  type Row = { u: string; i: string; t: string; d: string };
+  const loads = new Map<string, Promise<any[]>>();
+  const load = (url: string) => {
+    if (!loads.has(url)) {
+      loads.set(url, fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then(prepare).catch((e) => { loads.delete(url); throw e; }));
+    }
+    return loads.get(url)!;
+  };
+
   document.querySelectorAll<HTMLElement>('[data-tool-search]').forEach((root) => {
+    const vi = root.dataset.lang !== 'en';
+    const isHeader = root.dataset.variant === 'header';
+    const url = root.dataset.index!;
+    const form = root.querySelector('form')!;
     const input = root.querySelector('input')!;
-    const list = root.querySelector<HTMLUListElement>('ul')!;
-    const items = Array.from(root.querySelectorAll<HTMLLIElement>('li[data-k]'));
+    const list = root.querySelector<HTMLUListElement>('[data-ts-list]')!;
     const empty = root.querySelector<HTMLElement>('[data-ts-empty]')!;
+    const pop = root.querySelector<HTMLElement>('[data-ts-pop]')!;
     const status = root.querySelector<HTMLElement>('[data-ts-status]')!;
-    const defaultLabel = status.textContent || '';
-    const vi = document.documentElement.lang !== 'en';
-    const MAX = 9;
-    const run = () => {
-      const words = fold(input.value).trim().slice(0, 80).split(/\s+/).filter(Boolean);
-      if (!words.length) {
-        list.hidden = true;
-        empty.hidden = true;
-        status.textContent = defaultLabel;
+    const toggle = isHeader ? document.querySelector<HTMLButtonElement>(`[data-ts-toggle="${root.id}"]`) : null;
+    let first = '';
+    let seq = 0;
+
+    const render = async () => {
+      const q = input.value.trim().slice(0, 80);
+      const mine = ++seq;
+      if (!q) {
+        first = '';
+        list.hidden = true; empty.hidden = true; pop.hidden = !isHeader; status.textContent = '';
         return;
       }
-      let shown = 0;
-      for (const li of items) {
-        const ok = words.every((w) => (li.dataset.k || '').includes(w));
-        const show = ok && shown < MAX;
-        li.hidden = !show;
-        if (show) shown++;
+      let rows: Row[] = [];
+      try { rows = searchRows(await load(url), q, 8); } catch {
+        if (mine !== seq) return;
+        first = '';
+        list.hidden = true; pop.hidden = false; empty.hidden = true;
+        status.textContent = vi ? 'Không tải được danh mục công cụ.' : 'Could not load the tool list.';
+        return;
       }
-      list.hidden = shown === 0;
-      empty.hidden = shown > 0;
-      status.textContent = vi ? `${shown} kết quả` : `${shown} found`;
+      if (mine !== seq) return; // a newer keystroke already rendered
+      first = rows[0]?.u || '';
+      list.innerHTML = rows.map((r) =>
+        `<li class="min-w-0"><a href="${escapeHtml(r.u)}" class="flex min-h-12 min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 transition hover:border-brand-400 hover:bg-white"><span class="text-2xl" aria-hidden="true">${escapeHtml(r.i)}</span><span class="min-w-0 flex-1"><span class="block truncate text-sm font-bold text-slate-900">${escapeHtml(r.t)}</span><span class="block truncate text-xs text-slate-500">${escapeHtml(r.d)}</span></span></a></li>`).join('');
+      list.hidden = rows.length === 0;
+      empty.hidden = rows.length > 0;
+      pop.hidden = rows.length > 0;
+      if (!rows.length) empty.querySelector('[data-ts-q]')!.textContent = `“${q}”`;
+      status.textContent = vi ? `${rows.length} kết quả` : `${rows.length} found`;
     };
-    input.addEventListener('input', run);
-    if (input.value) run();
+
+    const warm = () => { load(url).catch(() => {}); };
+    input.addEventListener('focus', warm, { once: true });
+    input.addEventListener('input', render);
+    // Enter / the phone keyboard's "Tìm" key opens the best match.
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      await render();
+      if (first) location.href = first;
+    });
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown') { const a = list.querySelector('a'); if (a) { ev.preventDefault(); a.focus(); } }
+      if (ev.key === 'Escape') { if (input.value) { input.value = ''; render(); } else close(); }
+    });
+
+    const open = () => {
+      if (!isHeader) return;
+      root.hidden = false;
+      toggle?.setAttribute('aria-expanded', 'true');
+      warm();
+      input.focus();
+    };
+    const close = () => {
+      if (!isHeader || root.hidden) return;
+      root.hidden = true;
+      toggle?.setAttribute('aria-expanded', 'false');
+      toggle?.focus();
+    };
+    toggle?.addEventListener('click', () => (root.hidden ? open() : close()));
+    root.querySelector('[data-ts-close]')?.addEventListener('click', close);
+    if (isHeader) {
+      document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !root.hidden && document.activeElement !== input) close(); });
+      document.addEventListener('pointerdown', (ev) => {
+        const t = ev.target as Node;
+        if (!root.hidden && !root.contains(t) && !toggle?.contains(t)) { root.hidden = true; toggle?.setAttribute('aria-expanded', 'false'); }
+      });
+    }
+    if (input.value) render();
   });
 </script>

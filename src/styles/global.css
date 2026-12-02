@@ -13,6 +13,11 @@
   --color-brand-700: #1a45b8;
   --color-gold-400: #f5b83d;
   --font-sans: "Be Vietnam Pro", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Font payload (audit mob-8): the site UI uses three weights, 400 / 600 / 700. font-medium, font-extrabold and
+     font-black map onto them, so a tool page downloads 6 font files instead of 10 (see fonts.css). */
+  --font-weight-medium: 400;
+  --font-weight-extrabold: 700;
+  --font-weight-black: 700;
 }
 
 @layer base {
@@ -53,6 +58,17 @@
   .prose-lite h3 { @apply mt-4 mb-2 text-lg font-semibold; }
   .prose-lite ul { @apply mb-3 list-disc pl-6; }
 }
+
+/* Horizontal chip rows scroll without showing a scrollbar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Export note on phones (audit mob-6): download-gate.js moves #dl-gate into the page flow, under the card
+   that holds the pressed button, and adds .dl-inline. It is then an ordinary block, not an overlay. */
+#dl-gate.dl-inline { position: relative; inset: auto; margin: .75rem 0 0; max-width: none; box-shadow: none; }
+
+/* Small "Tài trợ" / "Quảng cáo" tag on affiliate cards and ad slots (audit home-9). */
+.sponsor-tag { display: inline-block; border-radius: .25rem; background: #f1f5f9; padding: 0 .35rem; font-size: .625rem; line-height: 1rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #475569; }
 
 /* ---- viz (src/lib/viz.js): bảng màu phân loại 6 màu, tương phản >= 3:1 trên nền trắng ---- */
 :root {
@@ -105,7 +121,7 @@
 .viz-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .6rem; }
 .viz-stat { border-radius: .85rem; padding: .7rem .85rem; border: 1px solid; min-width: 0; }
 .viz-stat-l { font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; opacity: .85; }
-.viz-stat-v { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.viz-stat-v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .viz-tone-brand { background: #eef6ff; border-color: #d9eaff; color: #1a45b8; }
 .viz-tone-green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .viz-tone-amber { background: #fffbeb; border-color: #fde68a; color: #b45309; }
@@ -126,7 +142,7 @@
 .viz-scale-in span { position: absolute; top: 0; bottom: 0; }
 .viz-scale-bar small { position: absolute; top: 1.05rem; transform: translateX(-50%); font-size: .7rem; color: var(--viz-muted); font-variant-numeric: tabular-nums; }
 .viz-needle { position: absolute; top: .35rem; bottom: .7rem; width: 3px; margin-left: -1.5px; background: #0f172a; border-radius: 2px; }
-.viz-needle em { position: absolute; top: -.35rem; left: 50%; transform: translate(-50%, -50%); font-style: normal; font-size: .75rem; font-weight: 800; background: #0f172a; color: #fff; border-radius: 6px; padding: 0 .35rem; white-space: nowrap; }
+.viz-needle em { position: absolute; top: -.35rem; left: 50%; transform: translate(-50%, -50%); font-style: normal; font-size: .75rem; font-weight: 700; background: #0f172a; color: #fff; border-radius: 6px; padding: 0 .35rem; white-space: nowrap; }
 .viz-scale-l { list-style: none; margin: .35rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem .75rem; font-size: .75rem; color: #475569; }
 .viz-scale-l li { display: flex; align-items: center; gap: .3rem; }
 .viz-scale-l i { width: .65rem; height: .65rem; border-radius: 3px; }
@@ -139,7 +155,7 @@
 .lunar-today > :last-child { margin-bottom: 1rem; }
 .lunar-today-top { background: linear-gradient(160deg, #be123c, #e11d48 55%, #f97316); padding: 1rem 1rem 1.1rem; }
 .lunar-art { margin: 0 auto .25rem; }
-.lunar-big { font-size: 5.5rem; line-height: 1; font-weight: 800; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.12); font-variant-numeric: tabular-nums; }
+.lunar-big { font-size: 5.5rem; line-height: 1; font-weight: 700; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.12); font-variant-numeric: tabular-nums; }
 .lunar-cc { background: #fff7ed; border: 1px solid #fed7aa; border-radius: .75rem; padding: .4rem .25rem; overflow-wrap: anywhere; }
 .lunar-hour { display: flex; flex-direction: column; min-width: 0; border-radius: .6rem; padding: .3rem .5rem; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); font-size: .8125rem; }
 .lunar-hour span { color: #475569; font-size: .75rem; font-variant-numeric: tabular-nums; }
@@ -149,9 +165,9 @@
 .lunar-ld { align-self: flex-end; font-size: .68rem; color: #94a3b8; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lunar-cell.is-sun .lunar-sd { color: #e11d48; }
 .lunar-cell.is-m1 { background: #fff1f2; border-color: #fecdd3; }
-.lunar-cell.is-m1 .lunar-ld { color: #be123c; font-weight: 800; }
+.lunar-cell.is-m1 .lunar-ld { color: #be123c; font-weight: 700; }
 .lunar-cell.is-ram { background: #fffbeb; border-color: #fde68a; }
-.lunar-cell.is-ram .lunar-ld { color: #b45309; font-weight: 800; }
+.lunar-cell.is-ram .lunar-ld { color: #b45309; font-weight: 700; }
 .lunar-cell.is-today { background: var(--color-brand-600); border-color: var(--color-brand-600); box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-brand-300); }
 .lunar-cell.is-today .lunar-sd, .lunar-cell.is-today .lunar-ld { color: #fff; }
 .lunar-dot { display: inline-block; width: .4rem; height: .4rem; border-radius: 999px; background: #10b981; flex: none; }
@@ -164,7 +180,7 @@
 
 /* ---- Vòng tròn tiến độ / ô đếm (Countdown, tool đời sống) ---- */
 .cd-unit { min-width: 0; border-radius: 1rem; padding: .6rem .4rem; background: linear-gradient(180deg, #eef6ff, #d9eaff); text-align: center; }
-.cd-unit b { display: block; font-size: clamp(1.6rem, 8vw, 2.25rem); line-height: 1.1; font-weight: 800; color: var(--color-brand-700); font-variant-numeric: tabular-nums; }
+.cd-unit b { display: block; font-size: clamp(1.6rem, 8vw, 2.25rem); line-height: 1.1; font-weight: 700; color: var(--color-brand-700); font-variant-numeric: tabular-nums; }
 @media (min-width: 768px) { .cd-unit b { font-size: 3.5rem; } }
 .cd-unit small { font-size: .75rem; color: #64748b; }
 .cd-ev { position: relative; overflow: hidden; border-top: 4px solid var(--c, var(--viz-1)); }
@@ -192,15 +208,15 @@
 /* ---- Van menh: than so hoc / tarot / ngay tot (dot 4) ---- */
 .nm-badge { flex: none; align-self: center; display: grid; place-items: center; width: 9.5rem; height: 9.5rem; border-radius: 999px; padding: 5px; background: conic-gradient(from 210deg, #f59e0b, #c026d3, #7c3aed, #f59e0b); box-shadow: 0 10px 25px -10px rgba(109,40,217,.6); }
 .nm-badge-in { display: grid; place-items: center; align-content: center; width: 100%; height: 100%; border-radius: 999px; background: radial-gradient(circle at 30% 25%, #8b5cf6, #5b21b6 70%); color: #fff; text-align: center; }
-.nm-badge-n { font-size: 4rem; line-height: 1; font-weight: 900; background: linear-gradient(180deg, #fff, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
+.nm-badge-n { font-size: 4rem; line-height: 1; font-weight: 700; background: linear-gradient(180deg, #fff, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
 .nm-badge-l { margin-top: .25rem; padding: 0 .75rem; font-size: .65rem; letter-spacing: .05em; text-transform: uppercase; color: #fde68a; }
 .nm-pyr { display: grid; gap: .5rem; justify-items: center; padding: 1rem .5rem; border-radius: 1rem; background: linear-gradient(180deg, #faf5ff, #fffbeb); }
 .nm-pyr-row { display: flex; justify-content: center; gap: .5rem; min-width: 0; max-width: 100%; }
 .nm-pk { min-width: 0; width: 7.5rem; max-width: 46vw; border-radius: .9rem; padding: .45rem .5rem; text-align: center; background: #fff; border: 2px solid var(--c); box-shadow: 0 4px 10px -6px var(--c); }
-.nm-pk b { display: block; font-size: 1.6rem; line-height: 1.1; font-weight: 900; color: var(--c); }
+.nm-pk b { display: block; font-size: 1.6rem; line-height: 1.1; font-weight: 700; color: var(--c); }
 .nm-pk small { display: block; font-size: .68rem; color: #475569; overflow-wrap: anywhere; }
 .nm-cell { border-radius: 1rem; padding: 1rem; border: 1px solid color-mix(in srgb, var(--c) 30%, #fff); border-top: 4px solid var(--c); background: color-mix(in srgb, var(--c) 7%, #fff); }
-.nm-cell-n { font-size: 1.9rem; line-height: 1.2; font-weight: 900; color: var(--c); }
+.nm-cell-n { font-size: 1.9rem; line-height: 1.2; font-weight: 700; color: var(--c); }
 .nm-chips { display: flex; flex-wrap: wrap; gap: .5rem .9rem; margin-top: .5rem; min-width: 0; }
 .nm-word { display: inline-flex; flex-wrap: wrap; gap: .2rem; min-width: 0; }
 .nm-chip { display: inline-flex; flex-direction: column; align-items: center; min-width: 1.6rem; border-radius: .5rem; padding: .1rem .2rem; background: #f5f3ff; border: 1px solid #ddd6fe; line-height: 1.1; }

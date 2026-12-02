@@ -7,11 +7,13 @@ import Layout from '../layouts/Layout.astro';
 import ToolRenderer from './ToolRenderer.astro';
 import AffiliateCards from './AffiliateCards.astro';
 import AdSlot from './AdSlot.astro';
+import LegalBasis from './LegalBasis.astro';
 import { donateInfo, donateUrl } from '../lib/monetize.js';
 import { SECTIONS, toolsIn, primaryToolsIn, secondaryToolsIn, marketBadge, nextStepToolsFor, getTool, toolUrl, sectionUrl, recordUrl, homeUrl } from '../data/tools.js';
 import { buildRecordContent } from '../lib/seo-content.js';
 import { MERGED, UNCHANGED } from '../lib/provinces-2025.js';
 import { provinceSlug } from '../lib/admin-lookup.js';
+import { isExpiredRecord } from '../lib/record-index.js';
 import ADMIN from '../data/admin-units-2025.json';
 import { t } from '../i18n/ui.js';
 import site from '../config/site.json';
@@ -24,8 +26,10 @@ interface Props {
   record?: any;
   related?: any[];
   popular?: any[];
+  /** Record pages only: robots noindex (`"noindex": true` in the record JSON, or a date-bound page whose date has passed). */
+  noindex?: boolean;
 }
-const { kind, sectionId, lang, toolId, record, related = [], popular = [] } = Astro.props;
+const { kind, sectionId, lang, toolId, record, related = [], popular = [], noindex = false } = Astro.props;
 const vi = lang === 'vi';
 const section = (SECTIONS as any)[sectionId];
 const L = t(lang);
@@ -36,7 +40,7 @@ const nextSteps = toolId ? nextStepToolsFor(toolId, lang) : [];
 const primaryTools = primaryToolsIn(sectionId, lang);
 const secondaryTools = secondaryToolsIn(sectionId, lang);
 
-// These tools already render offers and ads inside MonetizedResult.
+// These tools already render offers, ads and the "Căn cứ số liệu" block inside MonetizedResult.
 const LEGACY_MONETIZED = ['salary', 'loan', 'fire', 'numerology', 'tarot', 'goodday', 'compress', 'moneywords', 'documents', 'portfolio', 'fx'];
 // Under a tool: one small support link, no bank box and no paid packages.
 const hasDonate = Boolean(donateInfo() || donateUrl());
@@ -48,7 +52,9 @@ const isAddress = kind === 'record' && toolId === 'address';
 // Address record pages: the tool's own province directory is hidden by CSS ([data-addr-record] in global.css)
 // and shown once here, after the ward table. Drop both once AddressTool takes a directory={false} prop.
 const addrCode = isAddress ? Number(record?.params?.province) || 0 : 0;
-const addrDir = isAddress ? (() => {
+// The Vietnamese "Đời sống" index also lists the 34 province pages (audit home-11: a fixed hub, not a random few).
+const provinceHub = kind === 'index' && sectionId === 'life' && vi;
+const addrDir = isAddress || provinceHub ? (() => {
   const n = new Map<number, number>();
   for (const [, p] of ADMIN.wards as [string, number][]) n.set(p, (n.get(p) || 0) + 1);
   return (ADMIN.provinces as [string, string, number][]).map(([, short, code], i) => ({ short, code, n: n.get(i) || 0 }))
@@ -102,8 +108,15 @@ if (faqs.length) {
 const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.market === 'intl' && vi)
   ? toolsIn(sectionId)
   : primaryTools;
+
+// Section index: pre-computed pages grouped under their tool (audit home-11), a few per tool, with a link to the rest.
+const exampleGroups = kind === 'index'
+  ? primaryTools.concat(secondaryTools).map((tl: any) => ({ tool: tl, items: popular.filter((r: any) => r.tool === tl.id) })).filter((g: any) => g.items.length > 0)
+  : [];
+// These lists are examples computed in advance, not a traffic ranking, so they are not called "phổ biến".
+const listTitle = kind === 'record' ? L.related : vi ? 'Ví dụ tính sẵn' : 'Worked examples';
 ---
-<Layout title={title} description={description} lang={lang} alternate={alternate} jsonLd={jsonLd}>
+<Layout title={title} description={description} lang={lang} alternate={alternate} jsonLd={jsonLd} noindex={noindex}>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
     <nav class="text-sm text-slate-500" aria-label="breadcrumb">
       {crumbs.map((c, i) => (
@@ -118,6 +131,13 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
   </div>
 
   <h1 class="text-2xl font-extrabold md:text-4xl">{h1}</h1>
+
+  {kind === 'record' && tool && isExpiredRecord(record) && (
+    <p class="mt-3 max-w-3xl rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200" data-expired>
+      {vi ? 'Trang này nói về thời gian đã qua. ' : 'This page is about a date that has passed. '}
+      <a href={toolUrl(tool, lang)} class="font-semibold underline">{vi ? `Mở công cụ ${tool.title.vi} →` : `Open ${tool.title.en} →`}</a>
+    </p>
+  )}
 
   {/* Contextual Market Logic Banner when viewing a region-specific tool in the opposite edition */}
   {kind !== 'index' && tool && (tool as any).market === 'vn' && !vi && (
@@ -188,6 +208,35 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
         </div>
       )}
 
+      {provinceHub && addrDir.length > 0 && (
+        <section class="card mt-10" data-province-hub>
+          <h2 class="text-lg font-bold">🗺️ Phường, xã mới theo tỉnh, thành</h2>
+          <p class="mt-1 text-sm text-slate-600">Danh sách phường, xã sau sáp nhập của từng tỉnh, thành. Muốn tra theo tên cũ, dùng <a class="font-semibold text-brand-700 underline" href={toolUrl('address', 'vi')}>ô tra cứu phường, xã</a>.</p>
+          <ul class="mt-3 grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm sm:grid-cols-3 lg:grid-cols-4">
+            {addrDir.map((p) => (
+              <li class="min-w-0"><a class="inline-flex min-h-10 items-center underline decoration-slate-300 hover:text-brand-700" href={`/doi-song/${provinceSlug(p)}`}>{p.short}</a> <span class="text-slate-400">{p.n}</span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {exampleGroups.length > 0 && (
+        <section class="mt-10" data-examples>
+          <h2 class="mb-1 text-xl font-bold">{vi ? 'Ví dụ tính sẵn theo công cụ' : 'Worked examples by tool'}</h2>
+          <p class="mb-3 text-sm text-slate-600">{vi ? 'Mỗi công cụ vài trường hợp hay gặp; mở công cụ để tính với số của bạn.' : 'A few common cases per tool; open the tool to use your own numbers.'}</p>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {exampleGroups.map((g: any) => (
+              <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
+                <a href={toolUrl(g.tool, lang)} class="font-bold text-slate-900 hover:text-brand-700">{g.tool.icon} {g.tool.title[lang]}</a>
+                <ul class="mt-2 grid grid-cols-1 gap-1 text-sm">
+                  {g.items.map((r: any) => <li class="min-w-0"><a href={recordUrl(r)} class="inline-flex min-h-10 items-center text-slate-700 underline decoration-slate-300 hover:text-brand-700">{r.title}</a></li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <AffiliateCards context={section.context} lang={lang} limit={4} />
     </>
   )}
@@ -196,6 +245,7 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
     <>
       <p class="mt-1.5 text-sm text-slate-500">{tool!.desc[lang]}</p>
       <div class="mt-6"><ToolRenderer toolId={toolId!} lang={lang} /></div>
+      {!LEGACY_MONETIZED.includes(toolId!) && <LegalBasis toolId={toolId!} lang={lang} class="mt-4" />}
       {!LEGACY_MONETIZED.includes(toolId!) && (<><AffiliateCards context={section.context} tool={toolId} lang={lang} limit={4} /><AdSlot lang={lang} />{hasDonate && <p class="mt-4 text-center text-sm text-slate-500 print:hidden">{vi ? 'Thấy hữu ích?' : 'Found this useful?'} <a href={supportHref} class="font-semibold text-brand-700 underline">☕ {vi ? 'Ủng hộ' : 'Support the site'}</a></p>}</>)}
       {toolFaq.length > 0 && (
         <section class="mt-10 max-w-3xl">
@@ -263,6 +313,7 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
         <>
           <h2 class="mt-10 mb-3 text-xl font-bold">{lang === 'vi' ? 'Tự tính lại với thông số của bạn' : 'Recalculate with your own numbers'}</h2>
           <ToolRenderer toolId={toolId!} lang={lang} preset={record.params} autorun={true} />
+          {!LEGACY_MONETIZED.includes(toolId!) && <LegalBasis toolId={toolId!} lang={lang} class="mt-4" />}
         </>
       )}
       {content.faq.length > 0 && (
@@ -276,26 +327,17 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
     </>
   )}
 
-  {/* Smart Inbound Next-Step Value Funnel: Converts single-tool visitors into Studio users */}
+  {/* What people usually do next (audit home-8, cross-1, trust-1): related tools from src/data/related-tools.js. */}
   {kind !== 'index' && nextSteps.length > 0 && (
-    <section class="mt-10 rounded-3xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/80 via-white to-amber-50/60 p-5 shadow-2xs">
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span class="inline-block rounded-full bg-indigo-600 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-white uppercase">
-            {vi ? '⚡ Bước tiếp theo đề xuất' : '⚡ Recommended Next Step'}
-          </span>
-          <h2 class="mt-0.5 text-base font-extrabold text-slate-900">
-            {vi ? 'Làm tiếp trong 1 chạm' : '1-Click Next Steps'}
-          </h2>
-        </div>
-      </div>
-      <div class="grid gap-3 sm:grid-cols-3">
+    <section class="mt-10 print:hidden" data-next-steps>
+      <h2 class="mb-3 text-xl font-bold">{vi ? 'Việc thường làm tiếp theo' : 'What people do next'}</h2>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {nextSteps.map((nt: any) => (
-          <a href={toolUrl(nt, lang)} class="group flex items-start gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs transition hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-md">
-            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-2xl transition group-hover:scale-110">{nt.icon}</span>
+          <a href={nt.href || toolUrl(nt, lang)} data-next={nt.id} class="group flex min-w-0 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-md">
+            <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-2xl" aria-hidden="true">{nt.icon}</span>
             <span class="min-w-0 flex-1">
-              <span class="block font-bold text-slate-900 group-hover:text-indigo-700">{nt.title[lang]}</span>
-              <span class="mt-1 inline-block text-xs font-extrabold text-indigo-600">{vi ? 'Mở ngay →' : 'Open →'}</span>
+              <span class="block font-bold text-slate-900 group-hover:text-brand-700">{nt.title[lang]}</span>
+              <span class="mt-0.5 block text-xs text-slate-500">{nt.desc?.[lang]}</span>
             </span>
           </a>
         ))}
@@ -303,12 +345,12 @@ const peerTools = ((tool as any)?.market === 'vn' && !vi) || ((tool as any)?.mar
     </section>
   )}
 
-  {(related.length > 0 || popular.length > 0) && (
-    <section class="mt-10">
-      <h2 class="mb-3 text-xl font-bold">{kind === 'record' ? L.related : L.popular}</h2>
-      <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+  {kind !== 'index' && (kind === 'record' ? related : popular).length > 0 && (
+    <section class="mt-10" data-examples>
+      <h2 class="mb-3 text-xl font-bold">{listTitle}</h2>
+      <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {(kind === 'record' ? related : popular).map((r: any) => (
-          <li><a href={recordUrl(r)} class="block rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm hover:border-brand-300 hover:text-brand-700">{r.title}</a></li>
+          <li class="min-w-0"><a href={recordUrl(r)} class="block rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm hover:border-brand-300 hover:text-brand-700">{r.title}</a></li>
         ))}
       </ul>
     </section>

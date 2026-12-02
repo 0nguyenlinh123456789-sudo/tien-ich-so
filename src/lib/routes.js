@@ -2,7 +2,8 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SECTIONS, TOOLS, toolsIn } from '../data/tools.js';
+import { SECTIONS, TOOLS, toolsIn, toolPriority } from '../data/tools.js';
+import { isNoindexRecord, pickDiverse, nearestSiblings, recordFamily, vnToday } from './record-index.js';
 
 // Resolve from the project root: inside the Vite SSR bundle import.meta.url points at dist/chunks,
 // so a relative URL would miss the folder and the build would silently emit zero record pages.
@@ -69,24 +70,27 @@ export function getSectionPaths(sectionId, lang) {
   records.forEach((r) => { (byTool[r.tool] ||= []).push(r); });
 
   const pick = (r) => ({ slug: r.slug, title: r.title, tool: r.tool, section: r.section, lang: r.lang });
+  // Lists of pre-computed pages (audit home-11, prog-index-1): a few per family and per tool, tools taking
+  // turns, instead of "the last 60 files by slug". Noindexed and date-expired records are never listed.
+  const today = vnToday();
+  const toolOrder = toolPriority(lang);
+  // The 34 province pages get their own directory on the section page, so they stay out of this list.
+  const forIndex = records.filter((r) => r.tool !== 'address');
+  const toolList = (list) => {
+    const live = list.filter((r) => !isNoindexRecord(r, today));
+    const families = new Set(live.map(recordFamily)).size || 1;
+    return pickDiverse(live, { limit: 24, perFamily: Math.ceil(24 / families), perTool: 24, toolOrder, today });
+  };
   const paths = [
-    { params: { slug: undefined }, props: { kind: 'index', sectionId, lang, popular: records.slice(-60).reverse().map(pick) } },
+    { params: { slug: undefined }, props: { kind: 'index', sectionId, lang, popular: pickDiverse(forIndex, { limit: 32, perFamily: 2, perTool: 4, toolOrder, today }).map(pick) } },
     ...tools.map((tool) => ({
       params: { slug: tool.slug[lang] },
-      props: { kind: 'tool', sectionId, lang, toolId: tool.id, popular: (byTool[tool.id] || []).slice(-24).reverse().map(pick) }
+      props: { kind: 'tool', sectionId, lang, toolId: tool.id, popular: toolList(byTool[tool.id] || []).map(pick) }
     }))
   ];
   for (const r of records) {
-    const siblings = byTool[r.tool];
-    const i = siblings.indexOf(r);
-    const related = [];
-    for (let k = 1; related.length < 8 && k < siblings.length; k++) {
-      const a = siblings[i - k];
-      const b = siblings[i + k];
-      if (b) related.push(pick(b));
-      if (a && related.length < 8) related.push(pick(a));
-    }
-    paths.push({ params: { slug: r.slug }, props: { kind: 'record', sectionId, lang, toolId: r.tool, record: r, related } });
+    const related = nearestSiblings(r, byTool[r.tool], { limit: 8, today }).map(pick);
+    paths.push({ params: { slug: r.slug }, props: { kind: 'record', sectionId, lang, toolId: r.tool, record: r, related, noindex: isNoindexRecord(r, today) } });
   }
 
   g.__SECTION_PATHS_CACHE__ ||= {};
