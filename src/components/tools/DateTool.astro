@@ -1,5 +1,6 @@
 ---
 // mode "age": age from date of birth; mode "diff": days between dates / add days.
+import { HOLIDAY_YEARS } from '../../lib/holidays-vn.js';
 interface Props { lang?: 'vi' | 'en'; mode: 'age' | 'diff'; }
 const { lang = 'vi', mode } = Astro.props;
 const vi = lang === 'vi';
@@ -18,9 +19,15 @@ const vi = lang === 'vi';
       <>
         <div><label class="label">{vi ? 'Từ ngày' : 'Start date'}</label><input class="input text-lg" type="date" name="a" /></div>
         <div><label class="label">{vi ? 'Đến ngày' : 'End date'}</label><input class="input text-lg" type="date" name="b" /></div>
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="incl" /> {vi ? 'Tính cả ngày cuối' : 'Include end date'}</label>
+        <label class="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="incl" /> {vi ? 'Tính cả ngày cuối' : 'Include end date'}</label>
+        <fieldset class="grid gap-1 rounded-xl bg-slate-50 p-3 text-sm">
+          <legend class="sr-only">{vi ? 'Cách đếm ngày làm việc' : 'How business days are counted'}</legend>
+          <div class="text-xs font-semibold text-slate-600">{vi ? 'Cách đếm ngày làm việc' : 'How business days are counted'}</div>
+          <label class="flex min-h-10 items-center gap-2"><input type="checkbox" name="hol" checked={vi} /> <span>{vi ? `Trừ ngày lễ, Tết Việt Nam (có dữ liệu năm ${HOLIDAY_YEARS.join(', ')})` : `Skip Vietnamese public holidays (data for ${HOLIDAY_YEARS.join(', ')})`}</span></label>
+          <label class="flex min-h-10 items-center gap-2"><input type="checkbox" name="sat" /> <span>{vi ? 'Thứ Bảy cũng là ngày làm việc' : 'Saturday is a working day'}</span></label>
+        </fieldset>
         <hr class="my-2 border-slate-200" />
-        <div class="grid grid-cols-[1fr_auto] items-end gap-2"><div><label class="label">{vi ? 'Cộng/trừ số ngày vào "Từ ngày"' : 'Add/subtract days to start'}</label><input class="input" type="number" name="add" value="90" min="-100000" max="100000" /></div><label class="mb-3 flex items-center gap-1 text-sm"><input type="checkbox" name="biz" /> {vi ? 'Chỉ ngày làm việc' : 'Business days'}</label></div>
+        <div class="grid grid-cols-[1fr_auto] items-end gap-2"><div><label class="label">{vi ? 'Cộng/trừ số ngày vào "Từ ngày"' : 'Add/subtract days to start'}</label><input class="input" type="number" name="add" value="90" min="-100000" max="100000" /></div><label class="mb-1 flex min-h-10 items-center gap-1 text-sm"><input type="checkbox" name="biz" /> {vi ? 'Chỉ ngày làm việc' : 'Business days'}</label></div>
       </>
     )}
   </form>
@@ -29,7 +36,8 @@ const vi = lang === 'vi';
 
 <script>
   import { statCards, timeline, progress, barStack, bars } from '../../lib/viz.js';
-  import { ymdDiff, birthdays, lunarAge } from '../../lib/date-diff.js';
+  import { ymdDiff, birthdays, lunarAge, workingDays, addWorkingDays } from '../../lib/date-diff.js';
+  import { occasionName, HOLIDAY_YEARS } from '../../lib/holidays-vn.js';
   document.querySelectorAll<HTMLElement>('[data-tool="date"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const mode = root.dataset.mode;
@@ -73,18 +81,38 @@ const vi = lang === 'vi';
       } else {
         let days = Math.round((+b - +a) / 864e5);
         if (f.get('incl')) days += Math.sign(days || 1);
-        let biz = 0;
-        for (let d = new Date(Math.min(+a, +b)); d < new Date(Math.max(+a, +b)); d.setDate(d.getDate() + 1)) if (d.getDay() % 6) biz++;
-        const raw = Math.abs(Math.round((+b - +a) / 864e5));
+        // Ngày làm việc: trừ ngày nghỉ hằng tuần và (nếu chọn) ngày lễ, nghỉ bù của các năm có dữ liệu – logic ở date-diff.js.
+        const incl = !!f.get('incl'), satWork = !!f.get('sat'), skipHolidays = !!f.get('hol');
+        const wd = workingDays(a, b, { inclusive: incl, satWork, skipHolidays });
+        const biz = wd.count, raw = wd.count + wd.rest + wd.skipped.length;
         const [y, m, d] = ymd(new Date(Math.min(+a, +b)), new Date(Math.max(+a, +b)));
         const add = Math.max(-100000, Math.min(100000, Number(f.get('add')) || 0));
-        const res = new Date(a);
-        if (f.get('biz')) { let left = Math.abs(add); const s = Math.sign(add); while (left > 0 && !isNaN(+res)) { res.setDate(res.getDate() + s); if (res.getDay() % 6) left--; } }
-        else res.setDate(res.getDate() + add);
+        const ar = f.get('biz') ? addWorkingDays(a, add, { satWork, skipHolidays }) : null;
+        const res = ar ? ar.date : new Date(a);
+        if (!ar) res.setDate(res.getDate() + add);
+        const week = satWork ? (vi ? 'T2–T7' : 'Mon–Sat') : (vi ? 'T2–T6' : 'Mon–Fri');
+        const dm = (s: string) => `${Number(s.slice(8, 10))}/${Number(s.slice(5, 7))}/${s.slice(0, 4)}`;
+        // Ghi rõ đã trừ những ngày lễ nào và năm nào chưa có dữ liệu (tên ngày lễ lấy từ holidays-vn.js, không có chuỗi người dùng).
+        const holNote = (r: { skipped: { date: string; key: string; comp: boolean }[]; uncovered: number[] }) => {
+          if (!skipHolidays) return vi ? 'Chưa trừ ngày lễ, Tết.' : 'Public holidays are not excluded.';
+          const by = new Map<string, string[]>();
+          [...r.skipped].sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((h) => by.set(h.key, [...(by.get(h.key) || []), dm(h.date) + (h.comp ? (vi ? ' (nghỉ bù)' : ' (in lieu)') : '')]));
+          const parts: string[] = [];
+          if (r.skipped.length) parts.push((vi ? `Đã trừ ${r.skipped.length} ngày lễ, nghỉ bù: ` : `Skipped ${r.skipped.length} holiday day(s): `) + [...by].map(([k, v]) => `${occasionName(k, vi)} ${v.join(', ')}`).join('; ') + '.');
+          else if (!r.uncovered.length) parts.push(vi ? 'Không có ngày lễ nào rơi vào ngày làm việc trong khoảng này.' : 'No public holiday falls on a working day in this range.');
+          if (r.uncovered.length) {
+            const ys = r.uncovered.length > 4 ? `${r.uncovered[0]}–${r.uncovered[r.uncovered.length - 1]}` : r.uncovered.join(', ');
+            parts.push(vi ? `Chỉ có dữ liệu ngày lễ năm ${HOLIDAY_YEARS.join(', ')}; phần thuộc năm ${ys} chưa trừ ngày lễ.` : `Holiday data covers ${HOLIDAY_YEARS.join(', ')} only; holidays in ${ys} are not excluded.`);
+          }
+          if (r.skipped.length) parts.push(vi ? 'Tết và Quốc khánh theo lịch khu vực công (Thông báo 11483/TB-BNV), nghỉ bù theo Điều 111 Bộ luật Lao động; doanh nghiệp có thể nghỉ khác.' : 'Tết and National Day follow the public-sector schedule; companies may differ.');
+          return parts.join(' ');
+        };
+        const bizLabel = vi ? `Ngày làm việc (${week}${skipHolidays ? ', trừ lễ' : ''})` : `Business days (${week})`;
         out.innerHTML = big(vi ? 'Khoảng cách' : 'Difference', `${n(Math.abs(days))} ${vi ? 'ngày' : 'days'}`)
-          + `<div class="mt-4 grid grid-cols-2 gap-3">${tile(vi ? 'Năm/tháng/ngày' : 'Y/M/D', `${y} / ${m} / ${d}`)}${tile(vi ? 'Số tuần' : 'Weeks', `${n(Math.floor(Math.abs(days) / 7))} + ${Math.abs(days) % 7}d`)}${tile(vi ? 'Ngày làm việc (T2–T6)' : 'Business days', n(biz))}${tile(vi ? 'Giờ' : 'Hours', n(Math.abs(days) * 24))}</div>
-          <div class="mt-4 rounded-xl bg-brand-50 p-3"><div class="text-xs text-slate-500">${fmt(a)} ${add >= 0 ? '+' : '−'} ${Math.abs(add)} ${f.get('biz') ? (vi ? 'ngày làm việc' : 'business days') : (vi ? 'ngày' : 'days')}</div><div class="text-lg font-bold">${fmt(res)}</div></div>`
-          + (biz || raw - biz > 0 ? barStack([{ label: vi ? 'Ngày làm việc (T2–T6)' : 'Weekdays (Mon–Fri)', value: biz }, { label: vi ? 'Thứ Bảy, Chủ nhật' : 'Weekend days', value: raw - biz, color: 'var(--viz-3)' }], { title: vi ? `Trong ${n(raw)} ngày (không tính ngày cuối)` : `Within ${n(raw)} days (end date excluded)`, format: (x: number) => n(x) }) : '')
+          + `<div class="mt-4 grid grid-cols-2 gap-3">${tile(vi ? 'Năm/tháng/ngày' : 'Y/M/D', `${y} / ${m} / ${d}`)}${tile(vi ? 'Số tuần' : 'Weeks', `${n(Math.floor(Math.abs(days) / 7))} + ${Math.abs(days) % 7}d`)}${tile(bizLabel, n(biz))}${tile(vi ? 'Giờ' : 'Hours', n(Math.abs(days) * 24))}</div>
+          <p class="mt-2 text-xs text-slate-600" data-hol-note>${holNote(wd)}</p>
+          <div class="mt-4 rounded-xl bg-brand-50 p-3"><div class="text-xs text-slate-500">${fmt(a)} ${add >= 0 ? '+' : '−'} ${Math.abs(add)} ${ar ? (vi ? 'ngày làm việc' : 'business days') : (vi ? 'ngày' : 'days')}</div><div class="text-lg font-bold">${fmt(res)}</div>${ar ? `<div class="mt-1 text-xs text-slate-600" data-add-note>${holNote(ar)}</div>` : ''}</div>`
+          + (raw > 0 ? barStack([{ label: vi ? `Ngày làm việc (${week})` : `Working days (${week})`, value: biz }, { label: satWork ? (vi ? 'Chủ nhật' : 'Sundays') : (vi ? 'Thứ Bảy, Chủ nhật' : 'Weekend days'), value: wd.rest, color: 'var(--viz-3)' }, ...(wd.skipped.length ? [{ label: vi ? 'Ngày lễ, nghỉ bù' : 'Public holidays', value: wd.skipped.length, color: 'var(--viz-2)' }] : [])], { title: vi ? `Trong ${n(raw)} ngày (${incl ? 'tính cả' : 'không tính'} ngày cuối)` : `Within ${n(raw)} days (end date ${incl ? 'included' : 'excluded'})`, format: (x: number) => n(x) }) : '')
           + bars([{ label: vi ? 'Tuần trọn' : 'Full weeks', value: Math.floor(Math.abs(days) / 7), color: 'var(--viz-1)' }, { label: vi ? 'Ngày lẻ' : 'Extra days', value: Math.abs(days) % 7, color: 'var(--viz-2)' }], { max: Math.max(7, Math.floor(Math.abs(days) / 7)), format: (x: number) => n(x), title: vi ? 'Quy ra tuần' : 'In weeks' });
       }
     };

@@ -176,21 +176,25 @@ export const TOOLS = [
     seo: { vi: 'Tính số ngày giữa hai ngày, cộng trừ ngày, ngày làm việc', en: 'Date Calculator – days between dates, add days, workdays' },
     desc: { vi: 'Khoảng cách, cộng trừ ngày.', en: 'Days between, add days.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Đếm số ngày, tuần, tháng giữa hai mốc; cộng hoặc trừ số ngày từ một ngày bất kỳ; đếm ngày làm việc trừ thứ Bảy, Chủ nhật cho hạn hợp đồng.', en: 'Count days, weeks and months between two dates, add or subtract days from any date, and count business days excluding weekends. Handy for deadlines.' },
+    meta: { vi: 'Đếm số ngày, tuần, tháng giữa hai mốc; cộng hoặc trừ ngày từ một ngày bất kỳ; đếm ngày làm việc, trừ cuối tuần và ngày lễ, Tết năm 2027.', en: 'Count days, weeks and months between two dates, add or subtract days from any date, and count business days excluding weekends. Handy for deadlines.' },
     faq: [
       { q: { vi: 'Có tính cả ngày cuối không?', en: 'Is the end date included?' }, a: { vi: 'Mặc định không. Chọn "Tính cả ngày cuối" khi cần đếm cả hai đầu, ví dụ số ngày nghỉ phép.', en: 'Not by default; tick "Include end date" to count both ends.' } },
-      { q: { vi: 'Ngày làm việc tính thế nào?', en: 'How are business days counted?' }, a: { vi: 'Từ thứ Hai đến thứ Sáu, chưa trừ ngày lễ.', en: 'Monday to Friday; public holidays are not excluded.' } }
+      { q: { vi: 'Ngày làm việc tính thế nào?', en: 'How are business days counted?' }, a: { vi: 'Mặc định từ thứ Hai đến thứ Sáu, có lựa chọn tính cả thứ Bảy. Công cụ trừ ngày lễ, Tết và ngày nghỉ bù của năm 2027 (Điều 111, 112 Bộ luật Lao động 2019, Nghị quyết 28/2026/QH16, Thông báo 11483/TB-BNV) và ghi rõ đã trừ những ngày nào. Phần thuộc năm khác chưa trừ ngày lễ.', en: 'Monday to Friday by default, with an option to count Saturdays. You can also skip Vietnamese public holidays: the data covers 2027 only, and the result lists the days that were skipped.' } }
     ]
   },
   {
     id: 'convert', section: 'life', icon: '📏',
     slug: { vi: 'doi-don-vi', en: 'unit-converter' },
     title: { vi: 'Đổi đơn vị', en: 'Unit Converter' },
-    seo: { vi: 'Đổi đơn vị online – cm sang inch, kg sang pound, °F sang °C', en: 'Unit Converter – cm to inches, kg to lbs, °F to °C' },
-    desc: { vi: 'Độ dài, cân nặng, nhiệt độ.', en: 'Length, weight, temperature.' },
+    seo: { vi: 'Đổi đơn vị: sào, công ra m², chỉ vàng ra gam, cm sang inch', en: 'Unit Converter – cm to inches, kg to lbs, °F to °C' },
+    desc: { vi: 'Sào, chỉ vàng, lạng, cm, inch.', en: 'Length, weight, temperature.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Quy đổi nhanh độ dài, cân nặng, nhiệt độ, diện tích, thể tích giữa hệ mét và hệ Anh – Mỹ: cm, m, inch, feet, kg, pound, °C, °F. Kết quả hiện ngay khi gõ.', en: 'Convert length, weight, temperature, area and volume between metric and imperial units: cm, inches, feet, kg, lbs, °C and °F. Results update as you type.' },
+    meta: { vi: 'Đổi sào, mẫu, công ra m² theo từng vùng; chỉ, lượng vàng ra gam; lạng, yến, tạ ra kg; cùng cm – inch, kg – pound, °C – °F. Kết quả hiện ngay khi gõ.', en: 'Convert length, weight, temperature, area and volume between metric and imperial units: cm, inches, feet, kg, lbs, °C and °F. Results update as you type.' },
     faq: [
+      // Sào, mẫu, công: đơn vị tập quán theo vùng; chỉ, lượng: Phụ lục IV NĐ 86/2012/NĐ-CP – số liệu và nguồn ở src/lib/units.js.
+      { q: { vi: '1 sào bằng bao nhiêu m²?', en: 'How many m² is one sào?' }, a: { vi: 'Tùy vùng: sào Bắc Bộ 360 m², sào Trung Bộ khoảng 500 m² (có tài liệu ghi 497 m²), Nam Bộ gọi là công, 1 công = 1.000 m². Ở cả ba vùng 1 mẫu = 10 sào. Đây là đơn vị tập quán, không phải đơn vị đo pháp định, nên hãy chọn đúng vùng khi đổi.', en: 'It depends on the region: 360 m² in the North, about 500 m² in Central Vietnam (some sources say 497 m²) and 1,000 m² in the South, where it is called a công. These are customary units, not legal ones.' } },
+      { q: { vi: '1 chỉ vàng bằng bao nhiêu gam?', en: 'How many grams is one chỉ of gold?' }, a: { vi: '1 chỉ = 3,75 g; 1 lượng (1 cây) = 10 chỉ = 37,5 g; 1 phân = 0,375 g, theo Phụ lục IV Nghị định 86/2012/NĐ-CP.', en: '1 chỉ = 3.75 g; 1 lượng (cây, tael) = 10 chỉ = 37.5 g, under Decree 86/2012/NĐ-CP, Appendix IV.' } },
+      { q: { vi: '1 lạng, 1 yến, 1 tạ bằng bao nhiêu?', en: 'What are lạng, yến and tạ?' }, a: { vi: '1 lạng = 100 g, 1 yến = 10 kg, 1 tạ = 100 kg, 1 tấn = 1.000 kg. Một cân là 1 kg, tức 10 lạng.', en: 'Vietnamese market units: 1 lạng = 100 g, 1 yến = 10 kg, 1 tạ = 100 kg, 1 tấn = 1,000 kg.' } },
       { q: { vi: '1 inch bằng bao nhiêu cm?', en: 'How many cm in an inch?' }, a: { vi: 'Đúng 2,54 cm (định nghĩa quốc tế từ 1959).', en: 'Exactly 2.54 cm (international definition since 1959).' } },
       { q: { vi: '1 kg bằng bao nhiêu pound?', en: 'How many pounds in a kg?' }, a: { vi: 'Khoảng 2,2046 lb; 1 lb = 0,45359237 kg.', en: 'About 2.2046 lb; 1 lb = 0.45359237 kg exactly.' } },
       { q: { vi: 'Đổi độ F sang độ C thế nào?', en: 'How to convert °F to °C?' }, a: { vi: '°C = (°F − 32) × 5/9. Ví dụ 100°F ≈ 37,8°C.', en: '°C = (°F − 32) × 5/9; 100°F ≈ 37.8°C.' } }
@@ -199,25 +203,26 @@ export const TOOLS = [
   {
     id: 'tip', section: 'life', icon: '🧾',
     slug: { vi: 'tinh-tien-tip', en: 'tip-calculator' },
-    title: { vi: 'Tính tiền tip', en: 'Tip Calculator' },
-    seo: { vi: 'Tính tiền tip & chia hóa đơn', en: 'Tip Calculator – tip and split the bill' },
-    desc: { vi: 'Tip, chia hóa đơn.', en: 'Tip and split the bill.' },
+    title: { vi: 'Chia tiền hóa đơn', en: 'Tip Calculator' },
+    seo: { vi: 'Chia tiền hóa đơn nhóm – có phí phục vụ, VAT, làm tròn', en: 'Tip Calculator – tip and split the bill' },
+    desc: { vi: 'Chia đều, có phí phục vụ, VAT.', en: 'Tip and split the bill.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Nhập tổng hóa đơn, phần trăm tiền tip và số người để biết tiền tip, tổng cần trả và mỗi người góp bao nhiêu. Có làm tròn cho dễ chia khi đi ăn nhóm.', en: 'Enter the bill, a tip percentage and the number of people to see the tip, the total and each person’s share, with rounding to make splitting easier.' },
+    meta: { vi: 'Nhập tiền hóa đơn và số người để biết mỗi người góp bao nhiêu. Tính thêm phí phục vụ, thuế VAT, tiền tip và làm tròn lên nghìn đồng cho dễ chuyển khoản.', en: 'Enter the bill, a tip percentage and the number of people to see the tip, the total and each person’s share, with rounding to make splitting easier.' },
     faq: [
-      { q: { vi: 'Ở Mỹ tip bao nhiêu là chuẩn?', en: 'How much should I tip in the US?' }, a: { vi: 'Nhà hàng thường 15–20%, dịch vụ tốt 20% trở lên. Đây là thông lệ, không phải quy định.', en: 'Restaurants commonly 15–20%, 20%+ for great service. A custom, not a rule.' } },
-      { q: { vi: 'Tip tính trên giá trước hay sau thuế?', en: 'Tip before or after tax?' }, a: { vi: 'Phổ biến là tính trên giá trước thuế; nhiều người tính trên tổng cho đơn giản.', en: 'Commonly on the pre-tax amount; many simply tip on the total.' } }
+      { q: { vi: 'Phí phục vụ và VAT được cộng thế nào?', en: 'How much should I tip in the US?' }, a: { vi: 'Công cụ tính phí phục vụ trên tiền món, rồi tính VAT trên tiền món cộng phí phục vụ, như cách nhiều nhà hàng ghi "giá chưa gồm phí phục vụ và VAT". Hóa đơn đã cộng sẵn thì nhập số tổng, để phí phục vụ là "Không có" và VAT là "Đã gồm trong hóa đơn".', en: 'Restaurants commonly 15–20%, 20%+ for great service. A custom, not a rule.' } },
+      { q: { vi: 'Làm tròn thì tiền dư tính sao?', en: 'Tip before or after tax?' }, a: { vi: 'Phần mỗi người được làm tròn lên, nên tổng thu có thể nhiều hơn hóa đơn vài nghìn đồng. Công cụ ghi rõ số dư để cả nhóm biết và tự quyết định để lại làm tiền tip hay trả cho người ứng tiền.', en: 'Commonly on the pre-tax amount; many simply tip on the total.' } }
     ]
   },
   {
     id: 'area', section: 'life', icon: '📐',
     slug: { vi: 'tinh-dien-tich', en: 'area-calculator' },
     title: { vi: 'Tính diện tích', en: 'Area Calculator' },
-    seo: { vi: 'Tính diện tích, chu vi hình chữ nhật, tam giác, hình tròn', en: 'Area Calculator – rectangle, triangle, circle, trapezoid' },
+    seo: { vi: 'Tính diện tích đất 4 cạnh, hình chữ nhật, tam giác, tròn', en: 'Area Calculator – rectangle, triangle, circle, trapezoid' },
     desc: { vi: 'Diện tích, chu vi, công thức.', en: 'Area, perimeter, formula.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib + src/config.
-    meta: { vi: 'Tính diện tích, chu vi hình vuông, chữ nhật, tam giác, hình tròn, hình thang từ số đo bạn nhập. Hiện công thức và các bước thay số để kiểm tra lại.', en: 'Find the area and perimeter of squares, rectangles, triangles, circles and trapezoids from your measurements, with the formula and worked steps.' },
+    meta: { vi: 'Tính diện tích, chu vi hình vuông, chữ nhật, tam giác, tròn, hình thang và mảnh đất 4 cạnh không đều; đổi ra sào, mẫu, công. Có công thức để kiểm tra lại.', en: 'Find the area and perimeter of squares, rectangles, triangles, circles and trapezoids from your measurements, with the formula and worked steps.' },
     faq: [
+      { q: { vi: 'Tính diện tích mảnh đất 4 cạnh không đều thế nào?', en: 'How do I find the area of an irregular four-sided plot?' }, a: { vi: 'Đo 4 cạnh và một đường chéo. Đường chéo chia thửa đất thành hai tam giác; tính mỗi tam giác bằng công thức Heron rồi cộng lại. Chỉ biết 4 cạnh thì chưa đủ, vì hình có thể xô lệch mà độ dài cạnh không đổi. Kết quả đổi được ra sào, mẫu, công theo từng vùng.', en: 'Measure the four sides and one diagonal. The diagonal splits the plot into two triangles; find each with Heron’s formula and add them. Four sides alone are not enough, because the shape can flex without the sides changing.' } },
       { q: { vi: 'Công thức diện tích hình tam giác?', en: 'Triangle area formula?' }, a: { vi: 'S = đáy × chiều cao ÷ 2. Nếu chỉ biết 3 cạnh, dùng công thức Heron: S = √(p(p−a)(p−b)(p−c)), với p là nửa chu vi.', en: 'A = base × height ÷ 2, or Heron’s formula from three sides.' } },
       { q: { vi: '1 mét vuông bằng bao nhiêu cm²?', en: 'How many cm² in 1 m²?' }, a: { vi: '1 m² = 10.000 cm²; 1 ha = 10.000 m².', en: '1 m² = 10,000 cm²; 1 ha = 10,000 m².' } }
     ]
@@ -251,12 +256,15 @@ export const TOOLS = [
     id: 'holidays', section: 'life', icon: '🏖️',
     slug: { vi: 'lich-nghi-le-2027', en: 'vietnam-public-holidays-2027' },
     title: { vi: 'Lịch nghỉ lễ 2027', en: 'Vietnam Holidays 2027' },
-    seo: { vi: 'Lịch nghỉ lễ, nghỉ Tết 2027 chính thức – còn bao nhiêu ngày', en: 'Vietnam Public Holidays 2027' },
+    seo: { vi: 'Lịch nghỉ lễ, Tết 2027: mỗi dịp nghỉ mấy ngày, nghỉ bù', en: 'Vietnam Public Holidays 2027' },
     desc: { vi: 'Tết, 30/4, 2/9, 24/11 – còn mấy ngày.', en: 'Tết, 30/4, 2/9, 24/11 dates.' },
     // Meta description (120–155 ký tự); số liệu khớp src/lib/holidays-vn.js (Điều 112 BLLĐ 2019 + Điều 2 khoản 1 NQ 28/2026/QH16).
-    meta: { vi: 'Ngày nghỉ Tết, Giỗ Tổ, 30/4 – 1/5, 2/9 và Ngày Văn hóa 24/11 năm 2027 theo BLLĐ 2019, NQ 28/2026/QH16, Thông báo 11483/TB-BNV, kèm số ngày còn lại.', en: 'Vietnam public holiday dates for 2027 – Tết, Hùng Kings Day, 30 April, 1 May, 2 September and Culture Day (24 November) – with the days left to each.' },
+    meta: { vi: 'Lịch nghỉ lễ 2027 cho người nghỉ thứ Bảy, Chủ nhật: Tết 7 ngày, dịp 30/4 và Quốc khánh mỗi dịp 4 ngày, kèm nghỉ bù theo Điều 111 BLLĐ và số ngày còn lại.', en: 'Vietnam public holiday dates for 2027 – Tết, Hùng Kings Day, 30 April, 1 May, 2 September and Culture Day (24 November) – with the days left to each.' },
     faq: [
       { q: { vi: 'Tết Nguyên đán 2027 nghỉ mấy ngày?', en: 'How long is Tết 2027?' }, a: { vi: 'Cán bộ, công chức, viên chức nghỉ 7 ngày liên tục từ thứ Năm 04/02 đến thứ Tư 10/02/2027 (Thông báo 11483/TB-BNV). Doanh nghiệp tự chọn lịch, tối thiểu 5 ngày.', en: 'Public sector: 7 days, 4–10 Feb 2027.' } },
+      // Số ngày nghỉ liên tục: tính theo Điều 111 khoản 3 BLLĐ 2019 (holidayBreaks trong src/lib/holidays-vn.js), chưa có thông báo hoán đổi.
+      { q: { vi: '30/4 – 1/5/2027 nghỉ mấy ngày?', en: 'How long is the 30 April – 1 May 2027 break?' }, a: { vi: 'Ngày 30/4/2027 là thứ Sáu, 1/5 là thứ Bảy. Người nghỉ thứ Bảy, Chủ nhật được nghỉ bù thứ Hai 3/5 theo Điều 111 khoản 3 Bộ luật Lao động 2019, tức 4 ngày liên tục từ 30/4 đến hết 3/5. Người chỉ nghỉ Chủ nhật nghỉ 3 ngày, từ 30/4 đến 2/5. Đây là kết quả tính theo luật; chưa có thông báo hoán đổi ngày làm việc cho dịp này.', en: '30 April 2027 is a Friday and 1 May a Saturday. With a Saturday–Sunday weekly rest, Monday 3 May is a day in lieu under Labour Code Art. 111(3): 4 days, 30 April – 3 May. With Sunday-only rest it is 3 days. This is computed from the law; no working-day swap has been announced.' } },
+      { q: { vi: 'Tết Dương lịch và Giỗ Tổ 2027 nghỉ mấy ngày?', en: 'How long are the New Year and Hung Kings breaks in 2027?' }, a: { vi: 'Ngày 1/1/2027 và Giỗ Tổ 16/4/2027 đều rơi vào thứ Sáu. Người nghỉ thứ Bảy, Chủ nhật có 3 ngày nghỉ liên tục mỗi dịp (1–3/1 và 16–18/4); người chỉ nghỉ Chủ nhật nghỉ 1 ngày.', en: '1 January and Hung Kings Day (16 April) both fall on a Friday in 2027: 3 days with a Saturday–Sunday weekly rest, 1 day with Sunday-only rest.' } },
       { q: { vi: 'Một năm có bao nhiêu ngày nghỉ lễ?', en: 'How many public holidays?' }, a: { vi: 'Theo Điều 112 Bộ luật Lao động 2019: Tết Dương lịch 1 ngày, Tết Âm lịch 5 ngày, Giỗ Tổ 1 ngày, 30/4 1 ngày, 1/5 1 ngày, Quốc khánh 2 ngày (11 ngày). Từ 1/7/2026 có thêm Ngày Văn hóa Việt Nam 24/11 theo Điều 2 Nghị quyết 28/2026/QH16 – tổng 12 ngày hưởng nguyên lương.', en: '12 paid days: 11 under the Labour Code 2019, Art. 112, plus Vietnam Culture Day (24 Nov) under Resolution 28/2026/QH16 from 1 Jul 2026.' } },
       { q: { vi: 'Ngày 24/11/2027 có được nghỉ không?', en: 'Is 24 November 2027 a day off?' }, a: { vi: 'Có. Ngày 24/11 hằng năm là Ngày Văn hóa Việt Nam; người lao động được nghỉ làm việc và hưởng nguyên lương (Điều 2 khoản 1 Nghị quyết 28/2026/QH16, hiệu lực 1/7/2026). Năm 2027 ngày này là thứ Tư.', en: 'Yes. 24 November is Vietnam Culture Day, a paid day off under Resolution 28/2026/QH16. In 2027 it falls on a Wednesday.' } }
     ]
@@ -673,7 +681,7 @@ export const VN_ONLY_TOOL_IDS = new Set([
   'salary', 'pitannual', 'maternity', 'lumpsum', 'pension', 'retireage',
   'severance', 'hkd', 'truocba', 'overtime', 'goodday'
 ]);
-export const INTL_ONLY_TOOL_IDS = new Set(['mortgage', 'tip']);
+export const INTL_ONLY_TOOL_IDS = new Set(['mortgage']); // 'tip': trang tiếng Việt nay là chia hóa đơn bằng VND nên thuộc nhóm dùng chung
 
 // Order of tools inside a section page, the search index and the "ví dụ tính sẵn" lists.
 // English edition: studio and global calculators first.

@@ -1,62 +1,116 @@
 ---
-import { UNITS } from '../../lib/units.js';
+import { UNITS, LAND_REGIONS } from '../../lib/units.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
+const DEFAULT_NOTE = vi ? 'Hệ số chuyển đổi theo định nghĩa quốc tế: 1 inch = 2,54 cm; 1 lb = 0,45359237 kg.' : 'Exact international definitions: 1 in = 2.54 cm; 1 lb = 0.45359237 kg.';
+const PILL = 'min-h-10 rounded-full border px-3 py-1.5 text-sm font-semibold';
 ---
 <div data-tool="convert" data-lang={lang} class="grid gap-5">
   <div class="flex flex-wrap gap-2" data-cats>
-    {Object.entries(UNITS).map(([k, c], i) => <button type="button" data-cat={k} class={`rounded-full border px-3 py-1.5 text-sm font-semibold ${i === 0 ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`}>{c.icon} {c.name[lang]}</button>)}
+    {Object.entries(UNITS).map(([k, c], i) => <button type="button" data-cat={k} aria-pressed={i === 0 ? 'true' : 'false'} class={`${PILL} ${i === 0 ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`}>{c.icon} {c.name[lang]}</button>)}
   </div>
   <div class="card grid min-w-0 items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
     <svg class="viz-art sm:col-span-3" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="4" y="18" width="100" height="22" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/><path d="M16 18v8M28 18v12M40 18v8M52 18v12M64 18v8M76 18v12M88 18v8" stroke="#d97706" stroke-width="2"/><path d="M114 22h18m-6-6 6 6-6 6M132 36h-18m6-6-6 6 6 6" stroke="#64748b" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M150 50h40l-6-22h-28z" fill="#d9eaff" stroke="#2f6bff" stroke-width="2.5" stroke-linejoin="round"/><circle cx="170" cy="22" r="6" fill="none" stroke="#2f6bff" stroke-width="2.5"/><rect x="204" y="10" width="14" height="40" rx="7" fill="#fff" stroke="#e11d48" stroke-width="2.5"/><circle cx="211" cy="44" r="6" fill="#e11d48"/><path d="M211 40V22" stroke="#e11d48" stroke-width="4" stroke-linecap="round"/></svg>
-    <div class="min-w-0"><input class="input text-2xl" type="number" step="any" data-v value="170" aria-label={vi ? "Giá trị cần đổi" : "Value to convert"} /><select class="input mt-2" data-from aria-label={vi ? "Đổi từ đơn vị" : "From unit"}></select></div>
-    <button type="button" class="btn-ghost text-xl" data-swap aria-label="swap">⇄</button>
+    <!-- Sào, mẫu, công khác nhau theo vùng: bắt chọn vùng rõ ràng, không đoán giúp người dùng. -->
+    <div class="min-w-0 sm:col-span-3" data-regions hidden>
+      <div class="label">{vi ? 'Vùng (sào, mẫu, công mỗi vùng một khác)' : 'Region (sào, mẫu and công differ by region)'}</div>
+      <div class="flex flex-wrap gap-2">
+        {Object.entries(LAND_REGIONS).map(([k, r], i) => <button type="button" data-region={k} aria-pressed={i === 0 ? 'true' : 'false'} class={`${PILL} ${i === 0 ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`}>{r[lang]}</button>)}
+      </div>
+    </div>
+    <div class="min-w-0"><input class="input text-2xl" type="number" step="any" inputmode="decimal" data-v value="170" aria-label={vi ? "Giá trị cần đổi" : "Value to convert"} /><select class="input mt-2" data-from aria-label={vi ? "Đổi từ đơn vị" : "From unit"}></select></div>
+    <button type="button" class="btn-ghost min-h-10 min-w-10 text-xl" data-swap aria-label={vi ? 'Đảo chiều' : 'Swap'}>⇄</button>
     <div class="min-w-0"><div class="input bg-slate-50 text-2xl font-bold text-brand-700" data-res>—</div><select class="input mt-2" data-to aria-label={vi ? "Sang đơn vị" : "To unit"}></select></div>
     <div class="min-w-0 sm:col-span-3" data-sc></div>
   </div>
   <div class="card min-w-0"><h2 class="mb-2 text-sm font-semibold text-slate-700">{vi ? 'Bảng quy đổi nhanh' : 'Quick conversion table'}</h2><div class="table-wrap"><table class="data-table"><tbody data-all></tbody></table></div></div>
-  <p class="text-xs text-slate-500">{vi ? 'Hệ số chuyển đổi theo định nghĩa quốc tế: 1 inch = 2,54 cm; 1 lb = 0,45359237 kg.' : 'Exact international definitions: 1 in = 2.54 cm; 1 lb = 0.45359237 kg.'}</p>
+  <p class="text-xs text-slate-500" data-note data-default={DEFAULT_NOTE}>{DEFAULT_NOTE}</p>
 </div>
 
 <script>
-  import { UNITS, convert, feetInches } from '../../lib/units.js';
+  import { UNITS, LAND_REGIONS, convert, feetInches } from '../../lib/units.js';
   import { statCards } from '../../lib/viz.js';
   document.querySelectorAll<HTMLElement>('[data-tool="convert"]').forEach((root) => {
     const lang = root.dataset.lang === 'en' ? 'en' : 'vi';
     const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const v = $<HTMLInputElement>('[data-v]'), from = $<HTMLSelectElement>('[data-from]'), to = $<HTMLSelectElement>('[data-to]');
+    const regionsEl = $('[data-regions]'), noteEl = $('[data-note]');
+    const PILL = 'min-h-10 rounded-full border px-3 py-1.5 text-sm font-semibold';
+    const U = (): Record<string, any> => (UNITS as any)[cat].units;
     let cat = Object.keys(UNITS)[0];
+    let region = Object.keys(LAND_REGIONS)[0];
+    let touched = false; // người dùng đã tự gõ giá trị thì không ghi đè khi đổi nhóm đơn vị
     const fmt = (x: number) => Number.isFinite(x) ? x.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', { maximumFractionDigits: 4 }) : '—';
     // "Feet + inch" chỉ là cách hiển thị (5′ 6,9″) nên chỉ có ở ô "Sang đơn vị".
     const FTIN = 'ftin';
     const ftin = (x: number) => { const r = feetInches(convert(cat, x, from.value, 'in')); return `${r.neg ? '−' : ''}${r.ft}′ ${r.inch.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}″`; };
     const out = (x: number, k: string) => (k === FTIN ? ftin(x) : fmt(convert(cat, x, from.value, k)));
-    const fill = () => {
-      const u = UNITS[cat].units;
+    // Đơn vị theo vùng chỉ hiện trong danh sách chọn khi đúng vùng đang chọn; bảng quy đổi nhanh vẫn liệt kê cả ba vùng để so sánh.
+    const shown = ([, x]: [string, any]) => !x.region || x.region === region;
+    const pills = (sel: string, attr: string, cur: string) => root.querySelectorAll<HTMLElement>(sel).forEach((x) => {
+      const on = x.getAttribute(attr) === cur;
+      x.className = `${PILL} ${on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`;
+      x.setAttribute('aria-pressed', String(on));
+    });
+    const fill = (wantFrom?: string, wantTo?: string) => {
+      const u = U(), c = (UNITS as any)[cat];
+      const list = Object.entries(u).filter(shown);
       const opt = ([k, x]: any) => `<option value="${k}">${x.name[lang]}</option>`;
-      from.innerHTML = Object.entries(u).filter(([k]) => k !== FTIN).map(opt).join(''); to.innerHTML = Object.entries(u).map(opt).join('');
-      const keys = Object.keys(u); from.value = UNITS[cat].pair[0]; to.value = UNITS[cat].pair[1] || keys[1];
+      from.innerHTML = list.filter(([k]) => k !== FTIN).map(opt).join(''); to.innerHTML = list.map(opt).join('');
+      const keys = list.map(([k]) => k);
+      // Mặc định của nhóm; với đơn vị theo vùng thì lấy đơn vị đầu tiên của vùng đang chọn.
+      const regional = keys.find((k) => u[k].region);
+      const pick = (want: string | undefined, fallback: string) => (want && keys.includes(want) ? want : keys.includes(fallback) ? fallback : (u[fallback]?.region && regional) || keys[0]);
+      from.value = pick(wantFrom && wantFrom !== FTIN ? wantFrom : undefined, c.pair[0]);
+      to.value = pick(wantTo, c.pair[1] || keys[1]);
+      regionsEl.hidden = !c.regional;
+      noteEl.textContent = c.note ? c.note[lang] : noteEl.dataset.default || '';
+      pills('[data-cat]', 'data-cat', cat); pills('[data-region]', 'data-region', region);
     };
     const calc = () => {
       const x = Number(v.value);
       $('[data-res]').textContent = v.value === '' ? '—' : out(x, to.value);
-      $('[data-all]').innerHTML = Object.entries(UNITS[cat].units).map(([k, u]: any) => `<tr class="${k === to.value ? 'bg-brand-50' : ''}"><td>${u.name[lang]}${k === from.value ? ` <span class="ml-1 rounded bg-slate-100 px-1.5 text-[11px] text-slate-500">${lang === 'vi' ? 'đang nhập' : 'input'}</span>` : ''}</td><td class="num font-semibold">${v.value === '' ? '—' : out(x, k)}</td></tr>`).join('');
+      $('[data-all]').innerHTML = Object.entries(U()).map(([k, u]: any) => `<tr class="${k === to.value ? 'bg-brand-50' : ''}"><td>${u.name[lang]}${k === from.value ? ` <span class="ml-1 rounded bg-slate-100 px-1.5 text-[11px] text-slate-500">${lang === 'vi' ? 'đang nhập' : 'input'}</span>` : ''}</td><td class="num font-semibold">${v.value === '' ? '—' : out(x, k)}</td></tr>`).join('');
       // Thẻ hệ số: 1 đơn vị nguồn = ? đơn vị đích (và ngược lại); bỏ qua đơn vị ft+in hiển thị dạng chữ.
-      const U = UNITS[cat].units as any;
+      const u = U();
       const r1 = convert(cat, 1, from.value, to.value), r2 = convert(cat, 1, to.value, from.value);
       $('[data-sc]').innerHTML = cat !== 'temp' && from.value !== to.value && to.value !== 'ftin' && from.value !== 'ftin' && Number.isFinite(r1) && Number.isFinite(r2)
-        ? statCards([{ label: `1 ${U[from.value].name[lang]} =`, value: `${fmt(r1)} ${U[to.value].name[lang]}`, tone: 'brand' }, { label: `1 ${U[to.value].name[lang]} =`, value: `${fmt(r2)} ${U[from.value].name[lang]}`, tone: 'green' }])
+        ? statCards([{ label: `1 ${u[from.value].name[lang]} =`, value: `${fmt(r1)} ${u[to.value].name[lang]}`, tone: 'brand' }, { label: `1 ${u[to.value].name[lang]} =`, value: `${fmt(r2)} ${u[from.value].name[lang]}`, tone: 'green' }])
         : '';
     };
     root.querySelectorAll<HTMLButtonElement>('[data-cat]').forEach((b) => b.addEventListener('click', () => {
       cat = b.dataset.cat!;
-      root.querySelectorAll('[data-cat]').forEach((x) => x.className = `rounded-full border px-3 py-1.5 text-sm font-semibold ${x === b ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300'}`);
+      const def = (UNITS as any)[cat].def;
+      if (!touched && def != null) v.value = String(def);
       fill(); calc();
+    }));
+    root.querySelectorAll<HTMLButtonElement>('[data-region]').forEach((b) => b.addEventListener('click', () => {
+      // Đổi vùng: đơn vị không theo vùng (m², ha) giữ nguyên, đơn vị theo vùng chuyển sang đơn vị đầu tiên của vùng mới.
+      const u = U(), keepFrom = u[from.value]?.region ? undefined : from.value, keepTo = u[to.value]?.region ? undefined : to.value;
+      region = b.dataset.region!;
+      const first = Object.entries(u).find(([, x]: any) => x.region === region)?.[0];
+      fill(keepFrom || first, keepTo || first); calc();
     }));
     // ft+in cannot be a source: swapping "cm → ft+in" gives "ft → cm".
     $('[data-swap]').addEventListener('click', () => { const t = from.value; from.value = to.value === FTIN ? 'ft' : to.value; to.value = t; calc(); });
+    v.addEventListener('input', () => { touched = true; });
     [v, from, to].forEach((el) => el.addEventListener('input', calc));
-    fill(); calc();
+    // Liên kết sâu ?cat=land&from=sao_bac&to=m2&v=1: chỉ nhận khóa có trong UNITS, không chèn chuỗi từ URL vào HTML.
+    const q = new URLSearchParams(location.search);
+    const qc = q.get('cat') || '', qf = q.get('from') || '', qt = q.get('to') || '', qv = q.get('v');
+    let wf: string | undefined, wt: string | undefined;
+    if (Object.prototype.hasOwnProperty.call(UNITS, qc)) {
+      cat = qc;
+      const u = U();
+      if (Object.prototype.hasOwnProperty.call(u, qf)) wf = qf;
+      if (Object.prototype.hasOwnProperty.call(u, qt)) wt = qt;
+      const r = (wf && u[wf].region) || (wt && u[wt].region);
+      if (r) region = r;
+      const def = (UNITS as any)[cat].def;
+      if (qv !== null && qv !== '' && Number.isFinite(Number(qv))) { v.value = String(Number(qv)); touched = true; }
+      else if (def != null) v.value = String(def);
+    }
+    fill(wf, wt); calc();
   });
 </script>

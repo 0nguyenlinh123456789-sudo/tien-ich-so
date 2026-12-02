@@ -1,27 +1,34 @@
 ---
+import { toolUrl } from '../../data/tools.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
-// [id, label, inputs]
-const SHAPES: [string, string, string[]][] = [
+// [id, label, inputs, default values?]
+const SHAPES: [string, string, string[], string[]?][] = [
   ['rect', vi ? 'Hình chữ nhật' : 'Rectangle', [vi ? 'Chiều dài' : 'Length', vi ? 'Chiều rộng' : 'Width']],
   ['square', vi ? 'Hình vuông' : 'Square', [vi ? 'Cạnh' : 'Side']],
   ['tri', vi ? 'Tam giác (đáy, cao)' : 'Triangle (base, height)', [vi ? 'Đáy' : 'Base', vi ? 'Chiều cao' : 'Height']],
   ['tri3', vi ? 'Tam giác (3 cạnh)' : 'Triangle (3 sides)', ['a', 'b', 'c']],
   ['circle', vi ? 'Hình tròn' : 'Circle', [vi ? 'Bán kính' : 'Radius']],
   ['trap', vi ? 'Hình thang' : 'Trapezoid', [vi ? 'Đáy lớn' : 'Base a', vi ? 'Đáy nhỏ' : 'Base b', vi ? 'Chiều cao' : 'Height']],
-  ['para', vi ? 'Hình bình hành' : 'Parallelogram', [vi ? 'Đáy' : 'Base', vi ? 'Chiều cao' : 'Height']]
+  ['para', vi ? 'Hình bình hành' : 'Parallelogram', [vi ? 'Đáy' : 'Base', vi ? 'Chiều cao' : 'Height']],
+  // Mảnh đất 4 cạnh không đều: 4 cạnh đo lần lượt quanh thửa + đường chéo AC (src/lib/area.js).
+  ['quad', vi ? 'Mảnh đất 4 cạnh' : 'Land plot (4 sides)', [vi ? 'Cạnh AB' : 'Side AB', vi ? 'Cạnh BC' : 'Side BC', vi ? 'Cạnh CD' : 'Side CD', vi ? 'Cạnh DA' : 'Side DA', vi ? 'Đường chéo AC' : 'Diagonal AC'], ['20', '15', '18', '12', '25']]
 ];
+const QUAD_HELP = vi
+  ? 'Đo 4 cạnh lần lượt quanh thửa đất (A → B → C → D) và đường chéo nối góc A với góc C.'
+  : 'Measure the four sides in order around the plot (A → B → C → D) and the diagonal from corner A to corner C.';
 ---
-<div data-tool="area" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
+<div data-tool="area" data-lang={lang} data-convert-url={`${toolUrl('convert', lang)}?cat=land`} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="6" y="10" width="54" height="38" rx="2" fill="#d9eaff" stroke="#2f6bff" stroke-width="2.5"/><path d="M6 54h54M6 51v6M60 51v6" stroke="#64748b" stroke-width="1.5"/><path d="M80 48l26-38 26 38z" fill="#ccfbf1" stroke="#0d9488" stroke-width="2.5" stroke-linejoin="round"/><path d="M106 10v38" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="172" cy="29" r="20" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/><path d="M172 29h20" stroke="#d97706" stroke-width="2"/><circle cx="172" cy="29" r="2.5" fill="#d97706"/><path d="M206 48l8-36h20l-8 36z" fill="#ffe4e6" stroke="#e11d48" stroke-width="2.5" stroke-linejoin="round"/></svg>
     <div class="flex flex-wrap gap-2">
-      {SHAPES.map(([id, l], i) => <label class="cursor-pointer"><input type="radio" name="shape" value={id} checked={i === 0} class="peer sr-only" /><span class="block rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white">{l}</span></label>)}
+      {SHAPES.map(([id, l], i) => <label class="cursor-pointer"><input type="radio" name="shape" value={id} checked={i === 0} class="peer sr-only" /><span class="flex min-h-10 items-center rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white">{l}</span></label>)}
     </div>
-    {SHAPES.map(([id, , inputs], i) => (
+    {SHAPES.map(([id, , inputs, defs], i) => (
       <div data-shape={id} hidden={i !== 0} class="grid grid-cols-2 gap-2">
-        {inputs.map((l, k) => <div><label class="label">{l}</label><input class="input" type="number" min="0" step="any" name={`${id}${k}`} value={['5', '3', '4'][k] || '2'} /></div>)}
+        {id === 'quad' && <p class="col-span-2 text-sm text-slate-600">{QUAD_HELP}</p>}
+        {inputs.map((l, k) => <div><label class="label">{l}</label><input class="input" type="number" inputmode="decimal" min="0" step="any" name={`${id}${k}`} value={(defs || ['5', '3', '4'])[k] || '2'} /></div>)}
       </div>
     ))}
     <div><label class="label">{vi ? 'Đơn vị' : 'Unit'}</label><select class="input" name="u"><option value="m">m</option><option value="cm">cm</option><option value="mm">mm</option><option value="km">km</option></select></div>
@@ -31,6 +38,8 @@ const SHAPES: [string, string, string[]][] = [
 
 <script>
   import { escapeHtml as esc } from '../../lib/format.js';
+  import { quadFromDiagonal } from '../../lib/area.js';
+  import { landEquivalents } from '../../lib/units.js';
   document.querySelectorAll<HTMLElement>('[data-tool="area"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
@@ -43,7 +52,8 @@ const SHAPES: [string, string, string[]][] = [
       tri3: ([a, b, c]) => { const p = (a + b + c) / 2; const s = p * (p - a) * (p - b) * (p - c); return [s > 0 ? Math.sqrt(s) : NaN, a + b + c, vi ? 'Công thức Heron: S = √(p(p−a)(p−b)(p−c)), p = nửa chu vi' : "Heron's formula"]; },
       circle: ([r]) => [Math.PI * r * r, 2 * Math.PI * r, vi ? 'S = π × r²; chu vi = 2πr' : 'A = πr²; C = 2πr'],
       trap: ([a, b, h]) => [((a + b) * h) / 2, NaN, vi ? 'S = (đáy lớn + đáy nhỏ) × cao ÷ 2' : 'A = (a + b) × h ÷ 2'],
-      para: ([a, h]) => [a * h, NaN, vi ? 'S = đáy × chiều cao' : 'A = b × h']
+      para: ([a, h]) => [a * h, NaN, vi ? 'S = đáy × chiều cao' : 'A = b × h'],
+      quad: ([ab, bc, cd, da, ac]) => { const q = quadFromDiagonal(ab, bc, cd, da, ac); return [q.area, q.perimeter, vi ? 'Đường chéo AC chia thửa đất thành hai tam giác ABC và ACD; mỗi tam giác tính bằng công thức Heron rồi cộng lại: S = S(ABC) + S(ACD).' : "The diagonal AC splits the plot into triangles ABC and ACD; each is found with Heron's formula: A = A(ABC) + A(ACD)."]; }
     };
     // Hình vẽ minh họa đúng tỉ lệ (nếu một chiều quá mỏng thì nới tối thiểu 14px, khi đó ghi "không theo tỉ lệ").
     const figure = (shape: string, v: number[], u: string) => {
@@ -72,6 +82,15 @@ const SHAPES: [string, string, string[]][] = [
       } else if (shape === 'circle') {
         pts = [[-a, -a], [a, a]];
         labels = [[a / 2, 0, `r = ${L(a)}`, 't']];
+      } else if (shape === 'quad') {
+        // Tọa độ từ area.js (B phía trên AC nên đổi dấu y vì trục y của SVG hướng xuống). Nhãn 'o' đặt ra phía ngoài hình.
+        const q = quadFromDiagonal(v[0], v[1], v[2], v[3], v[4]);
+        if (!q.ok) return '';
+        pts = q.points.map(([x, y]: number[]) => [x, -y] as [number, number]);
+        const mid = (i: number, j: number): [number, number] => [(pts[i][0] + pts[j][0]) / 2, (pts[i][1] + pts[j][1]) / 2];
+        labels = [[...mid(0, 1), L(v[0]), 'o'], [...mid(1, 2), L(v[1]), 'o'], [...mid(2, 3), L(v[2]), 'o'], [...mid(3, 0), L(v[3]), 'o'],
+          ...['A', 'B', 'C', 'D'].map((n, i) => [pts[i][0], pts[i][1], n, 'v'] as [number, number, string, string])];
+        extra = 'diag';
       }
       const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
       const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
@@ -94,9 +113,17 @@ const SHAPES: [string, string, string[]][] = [
           const hx = shape === 'trap' ? X((a - b) / 2 + b / 2) : X(a * 0.3), top = shape === 'trap' ? Y(0) : Y(0), bot = Y(shape === 'trap' ? c : b);
           body += `<path d="M${hx} ${top}V${bot}" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M${hx} ${bot}h7v-7h-7" fill="none" stroke="#e11d48" stroke-width="1.2"/>`;
         }
+        if (extra === 'diag') body += `<path d="M${X(pts[0][0])} ${Y(pts[0][1])}L${X(pts[2][0])} ${Y(pts[2][1])}" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="4 3"/>`;
       }
+      // Tâm hình (pixel) để đẩy nhãn 'o' (cạnh) và 'v' (đỉnh) ra phía ngoài.
+      const gx = pts.reduce((s, p) => s + X(p[0]), 0) / pts.length, gy = pts.reduce((s, p) => s + Y(p[1]), 0) / pts.length;
       const txt = labels.map(([x, y, t, side]) => {
         const px = X(x), py = Y(y);
+        if (side === 'o' || side === 'v') {
+          const len = Math.hypot(px - gx, py - gy) || 1, ux = (px - gx) / len, uy = (py - gy) / len, r = side === 'v' ? 9 : 8;
+          const anchor = ux > 0.35 ? 'start' : ux < -0.35 ? 'end' : 'middle';
+          return `<text x="${(px + ux * r).toFixed(1)}" y="${(py + uy * r + 4).toFixed(1)}" text-anchor="${anchor}"${side === 'v' ? ' fill="#e11d48"' : ''}>${esc(t)}</text>`;
+        }
         const [dx, dy, anchor] = side === 'b' ? [0, 16, 'middle'] : side === 't' ? [0, -7, 'middle'] : side === 'l' ? [-6, 4, 'end'] : [6, 4, 'start'];
         return `<text x="${(px + dx).toFixed(1)}" y="${(py + dy).toFixed(1)}" text-anchor="${anchor}">${esc(t)}</text>`;
       }).join('');
@@ -107,17 +134,31 @@ const SHAPES: [string, string, string[]][] = [
       const f = new FormData(form);
       const shape = String(f.get('shape'));
       root.querySelectorAll<HTMLElement>('[data-shape]').forEach((el) => (el.hidden = el.dataset.shape !== shape));
-      const vals = [0, 1, 2].map((k) => Number(f.get(`${shape}${k}`)) || 0);
-      const u = String(f.get('u'));
+      const vals = [0, 1, 2, 3, 4].map((k) => Number(f.get(`${shape}${k}`)) || 0);
+      const u = ['m', 'cm', 'mm', 'km'].includes(String(f.get('u'))) ? String(f.get('u')) : 'm';
       const [s, p, formula] = FORMULA[shape](vals);
-      if (!Number.isFinite(s) || s <= 0) { out.innerHTML = `<p class="text-slate-500">${vi ? 'Nhập kích thước hợp lệ (3 cạnh phải tạo được tam giác).' : 'Enter valid sizes.'}</p>`; return; }
+      if (!Number.isFinite(s) || s <= 0) {
+        const q = shape === 'quad' ? quadFromDiagonal(vals[0], vals[1], vals[2], vals[3], vals[4]) : null;
+        const tri = q && q.bad === 2 ? 'ACD (CD, DA, AC)' : 'ABC (AB, BC, AC)';
+        out.innerHTML = `<p class="text-slate-500">${q
+          ? (vi ? `Số đo chưa khớp: không dựng được tam giác ${tri}. Đường chéo AC phải ngắn hơn tổng và dài hơn hiệu của hai cạnh kề nó – hãy đo lại.` : `These measurements do not fit: triangle ${tri} cannot be formed. The diagonal must be shorter than the sum and longer than the difference of the two sides next to it.`)
+          : (vi ? 'Nhập kích thước hợp lệ (3 cạnh phải tạo được tam giác).' : 'Enter valid sizes.')}</p>`;
+        return;
+      }
       const toM2 = { m: 1, cm: 1e-4, mm: 1e-6, km: 1e6 }[u]!;
+      const m2 = s * toM2;
+      // Quy đổi ruộng đất (cùng hệ số với công cụ Đổi đơn vị – units.js): hiện cho mảnh đất 4 cạnh hoặc diện tích cỡ thửa đất.
+      const land = shape === 'quad' || (m2 >= 100 && m2 < 1e9)
+        ? `<div class="mt-4"><div class="mb-1 text-sm font-semibold text-slate-700">${vi ? 'Quy ra sào, mẫu, công' : 'In Vietnamese land units'}</div><div class="table-wrap"><table class="data-table"><tbody>${landEquivalents(m2).filter((x: any) => !x.key.startsWith('mau_') || x.value >= 1).map((x: any) => `<tr><td>${vi ? x.vi : x.en} <span class="text-xs text-slate-500">(${n(x.m2)} m²)</span></td><td class="num font-semibold">${n(x.value)}</td></tr>`).join('')}</tbody></table></div><p class="mt-1 text-xs text-slate-500">${vi ? 'Sào, mẫu, công là đơn vị tập quán, mỗi vùng một khác. Số tự đo chỉ để tham khảo; khi mua bán, làm giấy tờ thì theo số m² trên giấy tờ đất.' : 'Sào, mẫu and công are customary units that differ by region. Your own measurement is only a guide; use the m² figure on the land papers for any transaction.'} <a class="font-semibold text-brand-700 underline" href="${esc(root.dataset.convertUrl || '')}">${vi ? 'Đổi đơn vị ruộng đất' : 'Land unit converter'}</a></p></div>`
+        : '';
+      const q = shape === 'quad' ? quadFromDiagonal(vals[0], vals[1], vals[2], vals[3], vals[4]) : null;
       out.innerHTML = `<div class="text-sm text-slate-500">${vi ? 'Diện tích' : 'Area'}</div>
-        <div class="text-4xl font-extrabold text-brand-700">${n(s)} ${u}²</div>
+        <div class="break-words text-4xl font-extrabold text-brand-700">${n(s)} ${u}²</div>
         ${Number.isFinite(p) ? `<div class="mt-1 text-lg font-semibold">${vi ? 'Chu vi' : 'Perimeter'}: ${n(p)} ${u}</div>` : ''}
-        <div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm">${formula}</div>
-        ${u !== 'm' ? `<div class="mt-2 text-sm text-slate-600">= ${n(s * toM2)} m²</div>` : ''}
+        <div class="mt-3 rounded-xl bg-slate-50 p-3 text-sm">${formula}${q ? `<div class="mt-1 text-slate-600">${vi ? 'Tam giác' : 'Triangle'} ABC: ${n(q.t1)} ${u}² · ${vi ? 'tam giác' : 'triangle'} ACD: ${n(q.t2)} ${u}²</div>` : ''}</div>
+        ${u !== 'm' ? `<div class="mt-2 text-sm text-slate-600">= ${n(m2)} m²</div>` : ''}
         ${u === 'm' && s >= 1000 ? `<div class="mt-2 text-sm text-slate-600">= ${n(s / 10000)} ha</div>` : ''}
+        ${land}
         ${figure(shape, vals, u)}`;
     };
     form.addEventListener('input', calc);
