@@ -101,6 +101,9 @@ export function solarToLunar(dd, mm, yy, tz = 7) {
   const k = INT((dayNumber - 2415021.076998695) / 29.530588853);
   let monthStart = getNewMoonDay(k + 1, tz);
   if (monthStart > dayNumber) monthStart = getNewMoonDay(k, tz);
+  // Hiếm khi ước lượng k theo tuần trăng trung bình vẫn rơi sau ngày đang xét (vd 7/5/2054, 9/4/2062): lùi thêm một
+  // tuần trăng, nếu không ngày âm sẽ ra số 0.
+  if (monthStart > dayNumber) monthStart = getNewMoonDay(k - 1, tz);
   let a11 = getLunarMonth11(yy, tz);
   let b11 = a11;
   let lunarYear;
@@ -125,6 +128,112 @@ export function solarToLunar(dd, mm, yy, tz = 7) {
   if (lunarMonth > 12) lunarMonth -= 12;
   if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
   return { day: lunarDay, month: lunarMonth, year: lunarYear, leap, jd: dayNumber };
+}
+
+// ---- Kiểm tra ngày và đổi âm → dương ----
+// Khoảng năm các ô nhập trên trang cho phép.
+export const YEAR_MIN = 1900;
+export const YEAR_MAX = 2199;
+
+export function daysInSolarMonth(mm, yy) {
+  if (mm === 2) return (yy % 4 === 0 && yy % 100 !== 0) || yy % 400 === 0 ? 29 : 28;
+  return [4, 6, 9, 11].includes(mm) ? 30 : 31;
+}
+
+/** Ngày dương lịch có thật (31/2, 30/2, 31/4… trả về false thay vì bị cộng dồn sang tháng sau). */
+export function isValidSolarDate(dd, mm, yy) {
+  return [dd, mm, yy].every(Number.isInteger) && yy >= 1 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= daysInSolarMonth(mm, yy);
+}
+
+const blankInput = (v) => v == null || v === '' || Number.isNaN(Number(v));
+
+/**
+ * Kiểm tra ngày dương lịch người dùng nhập. Trả về { ok: true, day, month, year } hoặc { ok: false, code } với code:
+ * 'missing' (thiếu ô), 'year' (ngoài YEAR_MIN–YEAR_MAX), 'month', 'day' (kèm days = số ngày của tháng đó).
+ */
+export function checkSolarDate(d, m, y) {
+  if ([d, m, y].some(blankInput)) return { ok: false, code: 'missing' };
+  const day = Number(d), month = Number(m), year = Number(y);
+  if (!Number.isInteger(year) || year < YEAR_MIN || year > YEAR_MAX) return { ok: false, code: 'year' };
+  if (!Number.isInteger(month) || month < 1 || month > 12) return { ok: false, code: 'month' };
+  const days = daysInSolarMonth(month, year);
+  if (!Number.isInteger(day) || day < 1 || day > days) return { ok: false, code: 'day', days };
+  return { ok: true, day, month, year };
+}
+
+/**
+ * Kiểm tra ngày âm lịch người dùng nhập và đổi sang dương lịch. Trả về { ok: true, solar } hoặc { ok: false, code } với code:
+ * 'missing', 'year', 'month', 'day' (ngoài 1–30), 'noLeap' (năm đó không nhuận tháng ấy), 'short' (tháng thiếu, chỉ 29 ngày).
+ */
+export function checkLunarDate(d, m, y, leap = false) {
+  if ([d, m, y].some(blankInput)) return { ok: false, code: 'missing' };
+  const day = Number(d), month = Number(m), year = Number(y);
+  if (!Number.isInteger(year) || year < YEAR_MIN || year > YEAR_MAX) return { ok: false, code: 'year' };
+  if (!Number.isInteger(month) || month < 1 || month > 12) return { ok: false, code: 'month' };
+  if (!Number.isInteger(day) || day < 1 || day > 30) return { ok: false, code: 'day' };
+  const solar = lunarToSolar(day, month, year, leap ? 1 : 0);
+  if (solar) return { ok: true, solar };
+  if (leap && !lunarToSolar(1, month, year, 1)) return { ok: false, code: 'noLeap' };
+  return { ok: false, code: 'short' };
+}
+
+/**
+ * Đổi ngày âm lịch sang dương lịch (thuật toán Hồ Ngọc Đức). Trả về null khi ngày âm không tồn tại:
+ * ngày 30 của tháng thiếu, tháng nhuận mà năm đó không nhuận tháng ấy.
+ */
+export function lunarToSolar(ld, lm, ly, leap = 0, tz = 7) {
+  if (![ld, lm, ly].every(Number.isInteger) || lm < 1 || lm > 12 || ld < 1 || ld > 30) return null;
+  let a11, b11;
+  if (lm < 11) { a11 = getLunarMonth11(ly - 1, tz); b11 = getLunarMonth11(ly, tz); }
+  else { a11 = getLunarMonth11(ly, tz); b11 = getLunarMonth11(ly + 1, tz); }
+  const k = INT(0.5 + (a11 - 2415021.076998695) / 29.530588853);
+  let off = lm - 11;
+  if (off < 0) off += 12;
+  if (b11 - a11 > 365) {
+    const leapOff = getLeapMonthOffset(a11, tz);
+    let leapMonth = leapOff - 2;
+    if (leapMonth < 0) leapMonth += 12;
+    if (leap && lm !== leapMonth) return null;
+    if (leap || off >= leapOff) off += 1;
+  } else if (leap) return null;
+  const s = jdToDate(getNewMoonDay(k + off, tz) + ld - 1);
+  // Đổi ngược lại để loại ngày 30 của tháng thiếu (29 ngày).
+  const back = solarToLunar(s.day, s.month, s.year, tz);
+  if (back.day !== ld || back.month !== lm || back.year !== ly || back.leap !== (leap ? 1 : 0)) return null;
+  return s;
+}
+
+// ---- 24 tiết khí ----
+// Mỗi tiết khí ứng với 15° kinh độ Mặt Trời, bắt đầu từ Xuân phân (0°). Tính theo giờ Việt Nam (GMT+7).
+export const SOLAR_TERMS = [
+  { vi: 'Xuân phân', en: 'Spring Equinox' }, { vi: 'Thanh minh', en: 'Clear and Bright' }, { vi: 'Cốc vũ', en: 'Grain Rain' },
+  { vi: 'Lập hạ', en: 'Start of Summer' }, { vi: 'Tiểu mãn', en: 'Grain Buds' }, { vi: 'Mang chủng', en: 'Grain in Ear' },
+  { vi: 'Hạ chí', en: 'Summer Solstice' }, { vi: 'Tiểu thử', en: 'Minor Heat' }, { vi: 'Đại thử', en: 'Major Heat' },
+  { vi: 'Lập thu', en: 'Start of Autumn' }, { vi: 'Xử thử', en: 'End of Heat' }, { vi: 'Bạch lộ', en: 'White Dew' },
+  { vi: 'Thu phân', en: 'Autumn Equinox' }, { vi: 'Hàn lộ', en: 'Cold Dew' }, { vi: 'Sương giáng', en: 'Frost Descent' },
+  { vi: 'Lập đông', en: 'Start of Winter' }, { vi: 'Tiểu tuyết', en: 'Minor Snow' }, { vi: 'Đại tuyết', en: 'Major Snow' },
+  { vi: 'Đông chí', en: 'Winter Solstice' }, { vi: 'Tiểu hàn', en: 'Minor Cold' }, { vi: 'Đại hàn', en: 'Major Cold' },
+  { vi: 'Lập xuân', en: 'Start of Spring' }, { vi: 'Vũ thủy', en: 'Rain Water' }, { vi: 'Kinh trập', en: 'Awakening of Insects' }
+];
+
+// Kinh độ Mặt Trời biểu kiến (độ): kinh độ thực ở trên, trừ quang sai và chương động
+// (Meeus, Astronomical Algorithms, chương 25, công thức độ chính xác thấp, sai số khoảng 0,01°).
+function apparentSunLongitudeDeg(jd) {
+  const T = (jd - 2451545.0) / 36525;
+  const omega = (125.04 - 1934.136 * T) * (PI / 180);
+  const deg = (sunLongitude(jd) * 180) / PI - 0.00569 - 0.00478 * Math.sin(omega);
+  return ((deg % 360) + 360) % 360;
+}
+
+/**
+ * Tiết khí của một ngày (jd = số ngày Julius của ngày đó): tiết đang có hiệu lực lúc hết ngày theo giờ Việt Nam;
+ * starts = true nếu tiết bắt đầu trong chính ngày đó. Thời điểm chuyển tiết sát nửa đêm có thể lệch một ngày
+ * so với lịch in (sai số công thức khoảng 15 phút).
+ */
+export function solarTerm(jd, tz = 7) {
+  const at = (t) => INT(apparentSunLongitudeDeg(t) / 15) % 24;
+  const index = at(jd + 0.5 - tz / 24);
+  return { index, vi: SOLAR_TERMS[index].vi, en: SOLAR_TERMS[index].en, starts: at(jd - 0.5 - tz / 24) !== index };
 }
 
 export const yearCanChi = (y) => ({ can: (y + 6) % 10, chi: (y + 8) % 12, text: `${CAN[(y + 6) % 10]} ${CHI[(y + 8) % 12]}` });
@@ -244,10 +353,51 @@ export function dayTaboos(lunarDay, lunarMonth, dayChi) {
   return out;
 }
 
+// ---- Tuổi (con giáp) và quan hệ địa chi ----
+// Chỉ dùng ba quan hệ địa chi cơ bản: lục xung (hai chi cách nhau 6 vị trí: Tý–Ngọ, Sửu–Mùi, Dần–Thân, Mão–Dậu,
+// Thìn–Tuất, Tỵ–Hợi), lục hợp (Tý–Sửu, Dần–Hợi, Mão–Tuất, Thìn–Dậu, Tỵ–Thân, Ngọ–Mùi) và tam hợp (Thân–Tý–Thìn,
+// Dần–Ngọ–Tuất, Tỵ–Dậu–Sửu, Hợi–Mão–Mùi). Không xét Kim Lâu, Tam Tai, Hoang Ốc vì chưa có bảng kèm nguồn.
+
+/** Quan hệ giữa chi tuổi và chi ngày: 'xung' | 'lucHop' | 'tamHop' | null. */
+export function chiRelation(birthChi, dayChi) {
+  if (Math.abs(birthChi - dayChi) === 6) return 'xung';
+  if ((birthChi + dayChi) % 12 === 1) return 'lucHop';
+  if (birthChi % 4 === dayChi % 4 && birthChi !== dayChi) return 'tamHop';
+  return null;
+}
+
+/** Chi tuổi xung với ngày (lục xung): chi đối diện chi ngày. */
+export const clashChi = (dayChi) => (dayChi + 6) % 12;
+
 /**
- * Evaluate a solar date for a person born in birthYear (optional).
+ * Năm âm lịch dùng để tính tuổi (con giáp) của một người sinh theo dương lịch.
+ * Có đủ ngày, tháng sinh thì đổi sang âm lịch: người sinh trước Tết thuộc năm âm lịch trước (vd 20/1/1995 là tuổi
+ * Giáp Tuất 1994, không phải Ất Hợi). Chỉ có năm thì coi như sinh sau Tết (exact = false).
+ * Trả về null khi không nhập năm; { error: 'year' | 'date' } khi năm ngoài khoảng hoặc ngày tháng không có thật.
  */
-export function evaluateDay(dd, mm, yy, birthYear) {
+export function birthLunarYear(year, month, day) {
+  const blank = (v) => v == null || v === '' || v === 0;
+  if (blank(year)) return blank(month) && blank(day) ? null : { error: 'year' };
+  const y = Number(year);
+  if (!Number.isInteger(y) || y < YEAR_MIN || y > YEAR_MAX) return { error: 'year' };
+  let lunarYear = y;
+  const exact = !blank(month) || !blank(day);
+  if (exact) {
+    const m = Number(month), d = Number(day);
+    if (blank(month) || blank(day) || !isValidSolarDate(d, m, y)) return { error: 'date' };
+    lunarYear = solarToLunar(d, m, y).year;
+  }
+  const cc = yearCanChi(lunarYear);
+  return { lunarYear, exact, beforeTet: lunarYear < y, chi: cc.chi, canChi: cc.text };
+}
+
+/**
+ * Evaluate a solar date.
+ * birth (không bắt buộc): năm âm lịch của một người, hoặc mảng năm âm lịch của nhiều người (vd cô dâu, chú rể;
+ * phần tử trống thì bỏ qua). Dùng birthLunarYear() để đổi ngày sinh dương lịch ra năm âm lịch trước khi gọi.
+ * Mỗi người: xung tuổi trừ 2 điểm, lục hợp hoặc tam hợp cộng 1 điểm.
+ */
+export function evaluateDay(dd, mm, yy, birth) {
   const lunar = solarToLunar(dd, mm, yy);
   const dCC = dayCanChi(lunar.jd);
   const mCC = monthCanChi(lunar.month, lunar.year);
@@ -259,16 +409,17 @@ export function evaluateDay(dd, mm, yy, birthYear) {
   const taboos = dayTaboos(lunar.day, lunar.month, dCC.chi);
   for (const k of taboos) { score -= TABOO_WEIGHT[k]; notes.push({ type: 'bad', key: k }); }
   if (lunar.day === 1 || lunar.day === 15) notes.push({ type: 'info', key: lunar.day === 1 ? 'mung1' : 'ram' });
-  let personal = null;
-  if (birthYear) {
-    const bChi = (Number(birthYear) + 8) % 12;
-    const diff = Math.abs(bChi - dCC.chi);
-    if (diff === 6) { score -= 2; personal = 'xung'; notes.push({ type: 'bad', key: 'xungTuoi' }); }
-    else if ((bChi + dCC.chi) % 12 === 1) { score += 1; personal = 'lucHop'; notes.push({ type: 'good', key: 'lucHop' }); }
-    else if (bChi % 4 === dCC.chi % 4 && bChi !== dCC.chi) { score += 1; personal = 'tamHop'; notes.push({ type: 'good', key: 'tamHop' }); }
-  }
+  const personals = (Array.isArray(birth) ? birth : [birth]).map((b, who) => {
+    const by = Number(b);
+    if (b == null || b === '' || !Number.isInteger(by) || by <= 0) return null;
+    const rel = chiRelation((by + 8) % 12, dCC.chi);
+    if (rel === 'xung') { score -= 2; notes.push({ type: 'bad', key: 'xungTuoi', who }); }
+    else if (rel) { score += 1; notes.push({ type: 'good', key: rel, who }); }
+    return rel;
+  });
   // Phạm ngày kỵ thì tối đa là "Bình thường", kể cả khi hợp tuổi bù điểm.
   const rating = score >= 2 && !taboos.length ? 'good' : score >= 0 ? 'normal' : 'bad';
+  const xung = clashChi(dCC.chi);
   return {
     solar: { day: dd, month: mm, year: yy },
     weekday: new Date(yy, mm - 1, dd).getDay(),
@@ -276,19 +427,44 @@ export function evaluateDay(dd, mm, yy, birthYear) {
     canChi: { day: dCC.text, month: mCC.text, year: yCC.text },
     star,
     hours: goodHours(dCC.chi),
+    term: solarTerm(lunar.jd),
+    clash: { chi: xung, name: CHI[xung], nameEn: CHI_EN[xung] },
     score,
     rating,
-    personal,
+    personal: personals.find((x) => x) || null,
+    personals,
     taboos,
     tabooNames: taboos.map((k) => TABOO_NAMES[k]),
     notes
   };
 }
 
-export function monthDays(mm, yy, birthYear) {
-  const days = new Date(yy, mm, 0).getDate();
+/**
+ * Vì sao một ngày được xếp Tốt / Bình thường / Xấu (kết quả evaluateDay khi không nhập tuổi), viết thành một câu.
+ * Tiêu chí giống evaluateDay: hoàng đạo và không phạm ngày kỵ là Tốt; hoàng đạo phạm Tam Nương hoặc Nguyệt Kỵ là
+ * Bình thường; hắc đạo, hoặc phạm Dương Công Kỵ, Thọ Tử, Sát Chủ là Xấu.
+ */
+export function ratingReason(e, lang = 'vi') {
+  const vi = lang !== 'en';
+  const names = e.tabooNames.join(', ');
+  if (!e.star.good) {
+    return vi ? `ngày hắc đạo (sao ${e.star.vi})${names ? `, lại phạm ${names}` : ''}` : `an inauspicious (Hắc Đạo) day under ${e.star.en}${names ? ` that also falls on ${names}` : ''}`;
+  }
+  if (!names) return vi ? `ngày hoàng đạo (sao ${e.star.vi}), không phạm ngày kỵ` : `an auspicious (Hoàng Đạo) day under ${e.star.en} with no taboo day`;
+  return vi ? `ngày hoàng đạo (sao ${e.star.vi}) nhưng phạm ${names}` : `an auspicious (Hoàng Đạo) day under ${e.star.en}, but it falls on ${names}`;
+}
+
+/** Các năm âm lịch thuộc một chi (0 = Tý) trong khoảng [from, to], vd tuổi Tỵ: 1953, 1965, 1977… */
+export function yearsOfChi(chi, from = 1950, to = 2020) {
   const out = [];
-  for (let d = 1; d <= days; d++) out.push(evaluateDay(d, mm, yy, birthYear));
+  for (let y = from; y <= to; y++) if ((y + 8) % 12 === chi) out.push(y);
+  return out;
+}
+
+export function monthDays(mm, yy, birth) {
+  const days = daysInSolarMonth(mm, yy);
+  const out = [];
+  for (let d = 1; d <= days; d++) out.push(evaluateDay(d, mm, yy, birth));
   return out;
 }
 

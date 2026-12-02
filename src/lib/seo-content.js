@@ -3,8 +3,10 @@
 import { calcSalary, TAX_CONFIG, MIN_WAGE_PERIODS, periodRange } from './salary.js';
 import { compareLoans } from './loan.js';
 import { simulateFire } from './fire.js';
-import { numerologyProfile } from './numerology.js';
-import { solarToLunar, napAm, monthDays, evaluateDay } from './lunar.js';
+import { numerologyProfile, workingText } from './numerology.js';
+import { solarToLunar, napAm, monthDays, evaluateDay, jdToDate, ratingReason, yearsOfChi } from './lunar.js';
+import { toolUrl, recordUrl } from '../data/tools.js';
+import { getAllRecords } from './routes.js';
 import { electricBill, ELECTRIC_TIERS, TOP_TIER, compareTariffs } from './electric.js';
 import { currentVat, vatCutActive } from './vat.js';
 import { healthyWeightRange } from './bmi.js';
@@ -37,6 +39,16 @@ const cutDesc = (t) => (t.length <= 155 ? t : t.slice(0, 154).replace(/[\s,;:–
 
 const WD_VI = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// Slug các trang tiếng Việt đã xuất bản (đọc một lần lúc build), để trang "lịch âm ngày" chỉ nối sang ngày liền kề
+// khi trang đó có thật. Kiểm thử truyền opts.recordSlugs thay cho danh sách này.
+let PUBLISHED_SLUGS = null;
+const publishedSlugs = () => {
+  if (!PUBLISHED_SLUGS) {
+    try { PUBLISHED_SLUGS = new Set(getAllRecords().filter((r) => r.lang === 'vi').map((r) => r.slug)); } catch { PUBLISHED_SLUGS = new Set(); }
+  }
+  return PUBLISHED_SLUGS;
+};
 
 /**
  * @returns {{ title: string, description: string, h1: string, intro: string[], table: [string,string][], faq: {q:string,a:string}[] }}
@@ -223,18 +235,26 @@ export function buildRecordContent(record, opts = {}) {
       const na = napAm(lunar.year);
       const mean = NUM.numbers[String(r.lifePath)][lang];
       const py = NUM.personalYear[String(r.personalYear)][lang];
+      // Phép cộng ra con số chủ đạo, và cách đọc theo quy ước khác khi hai cách cho kết quả khác nhau (1 ↔ 10, 33 ↔ 6).
+      const lp = r.working.lifePath;
+      const calc = workingText(lp.digits, lp.steps);
+      const altVi = !lp.differs ? '' : lp.value === 1
+        ? ' Nhiều tài liệu ở Việt Nam (theo David A. Phillips) dừng ở tổng 10 và gọi đây là số chủ đạo 10.'
+        : ` Trường phái David A. Phillips đọc kết quả này là ${lp.alt.label}.`;
+      const altEn = !lp.differs ? '' : ` The David A. Phillips school reads this result as ${lp.alt.label}.`;
       out = vi
         ? {
             h1: `Sinh ngày ${d} tháng ${mo} năm ${y} mệnh gì? Thần số học & vận hạn ${p.targetYear}`,
             intro: [
               `Người sinh ngày ${d}/${mo}/${y} (âm lịch ${lunar.day}/${lunar.month}/${lunar.year}) là tuổi <b>${na.canChi}</b>, mệnh <b>${na.name}</b> (hành ${na.element}).`,
               `Theo Thần số học Pitago, con số chủ đạo là <b>${r.lifePath} – ${mean.title}</b> (${mean.keyword}). ${mean.strengths}`,
-              `Năm ${p.targetYear} là <b>năm cá nhân số ${r.personalYear}</b>: ${py} Bốn đỉnh cao đời người rơi vào các tuổi ${r.peaks.map((x) => x.age).join(', ')}.`
+              `Cách tính (cộng mọi chữ số của ngày sinh rồi rút gọn): ${calc}.${altVi}`,
+              `Năm ${p.targetYear} là <b>năm cá nhân số ${r.personalYear}</b>: ${py} Bốn đỉnh cao đời người rơi vào các tuổi ${r.peaks.map((x) => x.age).join(', ')}. Nội dung mang tính tham khảo, giải trí.`
             ],
-            table: [['Âm lịch', `${lunar.day}/${lunar.month}/${lunar.year}`], ['Tuổi', na.canChi], ['Mệnh', `${na.name} (${na.element})`], ['Con số chủ đạo', String(r.lifePath)], ['Chỉ số ngày sinh', String(r.birthdayNumber)], [`Năm cá nhân ${p.targetYear}`, String(r.personalYear)], ['Các đỉnh cao (tuổi)', r.peaks.map((x) => `${x.age} (số ${x.number})`).join(', ')], ['Con số may mắn', r.luckyNumbers.join(', ')]],
+            table: [['Âm lịch', `${lunar.day}/${lunar.month}/${lunar.year}`], ['Tuổi', na.canChi], ['Mệnh', `${na.name} (${na.element})`], ['Con số chủ đạo', String(r.lifePath)], ['Cách tính số chủ đạo', calc], ['Chỉ số ngày sinh', String(r.birthdayNumber)], ['Chỉ số thái độ', String(r.attitude)], [`Năm cá nhân ${p.targetYear}`, String(r.personalYear)], ['Các đỉnh cao (tuổi)', r.peaks.map((x) => `${x.age} (số ${x.number})`).join(', ')]],
             faq: [
               { q: `Sinh năm ${y} mệnh gì?`, a: `Người sinh năm âm lịch ${lunar.year} tuổi ${na.canChi}, mệnh ${na.name}.` },
-              { q: `Sinh ngày ${d}/${mo}/${y} con số chủ đạo là mấy?`, a: `Con số chủ đạo là ${r.lifePath} – ${mean.title}.` }
+              { q: `Sinh ngày ${d}/${mo}/${y} con số chủ đạo là mấy?`, a: `Con số chủ đạo là ${r.lifePath} – ${mean.title}: ${calc}.${altVi}` }
             ]
           }
         : {
@@ -242,10 +262,11 @@ export function buildRecordContent(record, opts = {}) {
             intro: [
               `Lunar date ${lunar.day}/${lunar.month}/${lunar.year}, zodiac year <b>${na.canChi}</b>, element <b>${na.en}</b> (${na.elementEn}).`,
               `Life Path <b>${r.lifePath} – ${mean.title}</b>. ${mean.strengths}`,
-              `${p.targetYear} is <b>Personal Year ${r.personalYear}</b>: ${py}`
+              `Working (add every digit of the birth date, then reduce): ${calc}.${altEn}`,
+              `${p.targetYear} is <b>Personal Year ${r.personalYear}</b>: ${py} For reference and entertainment.`
             ],
-            table: [['Lunar date', `${lunar.day}/${lunar.month}/${lunar.year}`], ['Element', `${na.en} (${na.elementEn})`], ['Life Path', String(r.lifePath)], [`Personal year ${p.targetYear}`, String(r.personalYear)], ['Pinnacle ages', r.peaks.map((x) => x.age).join(', ')], ['Lucky numbers', r.luckyNumbers.join(', ')]],
-            faq: [{ q: `What is the life path for ${d}/${mo}/${y}?`, a: `${r.lifePath} – ${mean.title}.` }]
+            table: [['Lunar date', `${lunar.day}/${lunar.month}/${lunar.year}`], ['Element', `${na.en} (${na.elementEn})`], ['Life Path', String(r.lifePath)], ['Life Path working', calc], ['Attitude number', String(r.attitude)], [`Personal year ${p.targetYear}`, String(r.personalYear)], ['Pinnacle ages', r.peaks.map((x) => x.age).join(', ')]],
+            faq: [{ q: `What is the life path for ${d}/${mo}/${y}?`, a: `${r.lifePath} – ${mean.title}: ${calc}.${altEn}` }]
           };
       break;
     }
@@ -267,7 +288,7 @@ export function buildRecordContent(record, opts = {}) {
               `Tháng ${p.month}/${p.year} có <b>${good.length} ngày hoàng đạo không phạm ngày kỵ</b> (${TABOOS_VI}): ${list.join('; ')}.`,
               avoided.length ? `Ngày hoàng đạo nhưng phạm ngày kỵ, nên tránh việc lớn: ${avoided.map((x) => `${x.solar.day}/${x.solar.month} (${tabooText(x)})`).join('; ')}.` : '',
               purposeVi ? `Danh sách này dùng chung cho mọi việc, kể cả ${purposeVi}; công cụ chưa xét tiêu chí riêng từng việc như 12 trực, Nhị thập bát tú hay tuổi Kim Lâu.` : '',
-              `Nhập năm sinh vào công cụ bên dưới để đánh dấu thêm ngày hợp tuổi, ngày xung tuổi (lục xung) và xem giờ hoàng đạo từng ngày. Thông tin để tham khảo, mang tính văn hóa.`
+              `Nhập ngày sinh của một hoặc hai người (vd cô dâu và chú rể) vào công cụ bên dưới để đánh dấu thêm ngày hợp tuổi, ngày xung tuổi (lục xung) và xem giờ hoàng đạo từng ngày. Người sinh trước Tết được tính theo năm âm lịch trước đó. Thông tin để tham khảo, mang tính văn hóa.`
             ].filter(Boolean),
             table: good.slice(0, 12).map((x) => [`${WD_VI[x.weekday]} ${x.solar.day}/${x.solar.month}`, `ÂL ${x.lunar.day}/${x.lunar.month} · ${x.canChi.day} · ${x.star.vi}`]),
             faq: [{ q: `Tháng ${p.month}/${p.year} có bao nhiêu ngày tốt?`, a: `${good.length} ngày hoàng đạo không phạm ${TABOOS_VI}. Thông tin để tham khảo, mang tính văn hóa.` }]
@@ -277,7 +298,7 @@ export function buildRecordContent(record, opts = {}) {
             intro: [
               `${good.length} auspicious (Hoàng Đạo) days that avoid the traditional taboo days (Tam Nương, Nguyệt Kỵ, Dương Công Kỵ, Thọ Tử, Sát Chủ): ${list.join('; ')}.`,
               avoided.length ? `Hoàng Đạo days that fall on a taboo day, best avoided for major events: ${avoided.map((x) => `${x.solar.day}/${x.solar.month} (${tabooText(x)})`).join('; ')}.` : '',
-              `Enter your birth year below to mark days that clash with your zodiac. Cultural reference only.`
+              `Enter one or two birth dates below (for example bride and groom) to mark days that clash with each person's zodiac; anyone born before Tết counts under the previous lunar year. Cultural reference only.`
             ].filter(Boolean),
             table: good.slice(0, 12).map((x) => [`${WD_EN[x.weekday]} ${x.solar.day}/${x.solar.month}`, `Lunar ${x.lunar.day}/${x.lunar.month} · ${x.canChi.day} · ${x.star.en}`]),
             faq: [{ q: `How many good days in ${p.month}/${p.year}?`, a: `${good.length}, after removing the traditional taboo days.` }]
@@ -461,15 +482,39 @@ export function buildRecordContent(record, opts = {}) {
       const e = evaluateDay(Number(p.d), Number(p.m), Number(p.y));
       const l = e.lunar;
       const leap = l.leap ? ' (nhuận)' : '';
+      // Xếp loại theo tiêu chí có nguồn trong src/lib/lunar.js (hoàng đạo/hắc đạo và các ngày kỵ); tuổi xung chỉ theo lục xung.
+      const ratingVi = { good: 'Tốt', normal: 'Bình thường', bad: 'Xấu' }[e.rating];
+      const hoursVi = e.hours.map((x) => `${x.name} (${x.range})`).join(', ');
+      const clashYears = yearsOfChi(e.clash.chi).join(', ');
+      // Ngày liền trước, liền sau: nối tới trang ngày nếu đã xuất bản, chưa có thì mở công cụ đã điền sẵn ngày đó.
+      const slugs = opts.recordSlugs ? new Set(opts.recordSlugs) : publishedSlugs();
+      const lunarTool = toolUrl('lunar', 'vi');
+      const link = (href, text) => `<a class="inline-block py-2 font-semibold text-brand-700 underline" href="${escapeHtml(href)}">${escapeHtml(text)}</a>`;
+      const dayLink = (delta, text) => {
+        const s = jdToDate(l.jd + delta);
+        const slug = `lich-am-ngay-${s.day}-thang-${s.month}-nam-${s.year}`;
+        const href = slugs.has(slug) ? recordUrl({ section: 'life', lang: 'vi', slug }) : `${lunarTool}?d=${s.day}&m=${s.month}&y=${s.year}`;
+        return link(href, text(`${WD_VI[new Date(s.year, s.month - 1, s.day).getDay()]} ${s.day}/${s.month}/${s.year}`));
+      };
+      const monthSlug = `lich-am-thang-${Number(p.m)}-nam-${Number(p.y)}`;
+      const monthHref = slugs.has(monthSlug) ? recordUrl({ section: 'life', lang: 'vi', slug: monthSlug }) : `${lunarTool}?m=${Number(p.m)}&y=${Number(p.y)}`;
       out = {
         h1: `Lịch âm ngày ${p.d}/${p.m}/${p.y}`,
         intro: [
           `${WD_VI[e.weekday]}, ngày ${p.d}/${p.m}/${p.y} dương lịch là <b>ngày ${l.day} tháng ${l.month}${leap} năm ${e.canChi.year}</b> âm lịch.`,
           `Ngày ${e.canChi.day}, tháng ${e.canChi.month}. Đây là ngày <b>${e.star.good ? 'hoàng đạo' : 'hắc đạo'}</b> (sao ${e.star.vi})${e.taboos.length ? `, phạm ${e.tabooNames.join(', ')}` : ''}${l.day === 1 ? ' – mùng 1 âm lịch' : l.day === 15 ? ' – ngày rằm' : ''}.`,
-          `Giờ hoàng đạo: ${e.hours.map((x) => `${x.name} (${x.range})`).join(', ')}.`
+          `Giờ hoàng đạo: ${hoursVi}.`,
+          `Tiết khí: <b>${e.term.vi}</b>${e.term.starts ? ' (bắt đầu từ ngày này)' : ''}. Tuổi xung với ngày theo lục xung: tuổi <b>${e.clash.name}</b> (sinh các năm âm lịch ${clashYears}).`,
+          `Xếp loại chung: <b>${ratingVi}</b>, vì đây là ${ratingReason(e, 'vi')}. Thông tin để tham khảo, mang tính văn hóa.`,
+          `${dayLink(-1, (t) => `← ${t}`)} · ${dayLink(1, (t) => `${t} →`)} · ${link(monthHref, `Lịch âm tháng ${Number(p.m)}/${Number(p.y)}`)} · ${link(`${toolUrl('goodday', 'vi')}?month=${Number(p.m)}&year=${Number(p.y)}`, `Ngày tốt tháng ${Number(p.m)}/${Number(p.y)}`)}`
         ],
-        table: [['Dương lịch', `${WD_VI[e.weekday]}, ${p.d}/${p.m}/${p.y}`], ['Âm lịch', `${l.day}/${l.month}${leap}/${l.year}`], ['Can chi ngày', e.canChi.day], ['Can chi tháng', e.canChi.month], ['Năm', e.canChi.year], ['Ngày', e.star.good ? 'Hoàng đạo' : 'Hắc đạo'], ...(e.taboos.length ? [['Ngày kỵ', e.tabooNames.join(', ')]] : [])],
-        faq: [{ q: `Ngày ${p.d}/${p.m}/${p.y} là bao nhiêu âm?`, a: `Ngày ${l.day} tháng ${l.month}${leap} năm ${e.canChi.year}.` }, { q: `Ngày ${p.d}/${p.m}/${p.y} có tốt không?`, a: `Là ngày ${e.star.good ? 'hoàng đạo' : 'hắc đạo'}${e.taboos.length ? `, ${e.star.good ? 'nhưng' : 'lại'} phạm ${e.tabooNames.join(', ')} – sách lịch cổ ghi là ngày kỵ` : ''}. Thông tin để tham khảo, mang tính văn hóa.` }]
+        table: [['Dương lịch', `${WD_VI[e.weekday]}, ${p.d}/${p.m}/${p.y}`], ['Âm lịch', `${l.day}/${l.month}${leap}/${l.year}`], ['Can chi ngày', e.canChi.day], ['Can chi tháng', e.canChi.month], ['Năm', e.canChi.year], ['Tiết khí', e.term.vi], ['Ngày', e.star.good ? `Hoàng đạo (${e.star.vi})` : `Hắc đạo (${e.star.vi})`], ...(e.taboos.length ? [['Ngày kỵ', e.tabooNames.join(', ')]] : []), ['Xếp loại', ratingVi], ['Tuổi xung (lục xung)', e.clash.name], ['Giờ hoàng đạo', hoursVi]],
+        faq: [
+          { q: `Ngày ${p.d}/${p.m}/${p.y} là bao nhiêu âm?`, a: `Ngày ${l.day} tháng ${l.month}${leap} năm ${e.canChi.year}.` },
+          { q: `Ngày ${p.d}/${p.m}/${p.y} có tốt không?`, a: `Là ngày ${e.star.good ? 'hoàng đạo' : 'hắc đạo'}${e.taboos.length ? `, ${e.star.good ? 'nhưng' : 'lại'} phạm ${e.tabooNames.join(', ')} – sách lịch cổ ghi là ngày kỵ` : ''}. Thông tin để tham khảo, mang tính văn hóa.` },
+          { q: `Ngày ${p.d}/${p.m}/${p.y} xung tuổi nào?`, a: `Ngày ${e.canChi.day} xung với tuổi ${e.clash.name} theo lục xung (hai chi đối nhau trong 12 con giáp). Người tuổi ${e.clash.name} thường tránh làm việc lớn vào ngày này; đây là quan niệm dân gian để tham khảo.` },
+          { q: `Ngày ${p.d}/${p.m}/${p.y} giờ nào là giờ hoàng đạo?`, a: `${hoursVi}.` }
+        ]
       };
       break;
     }
