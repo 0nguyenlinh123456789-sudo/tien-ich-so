@@ -2,54 +2,69 @@
 import Layout from '../layouts/Layout.astro';
 import catalog from '../data/official-forms.json';
 import legal from '../data/legal-updates.json';
+import { activeForms, groupForms, relevantFormNews } from '../lib/forms-catalog.js';
+import { toolUrl } from '../data/tools.js';
 
-const forms = catalog.forms || [];
+const forms = activeForms(catalog.forms || []);
 const verified = forms.filter((f: any) => f.status === 'verified');
 const pending = forms.filter((f: any) => f.status !== 'verified');
-const checked = new Date(catalog.verifiedAt + 'T00:00:00').toLocaleDateString('vi-VN');
-// Newest documents the daily watcher tagged as forms/procedures – a hint that a form may have changed.
-const formNews = (legal.items || []).filter((i: any) => i.topics.includes('bieumau')).slice(0, 5);
+const groups = groupForms(verified);
+const vnDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('vi-VN');
+const checked = vnDate(catalog.verifiedAt);
+// Văn bản mới về thuế hoặc biểu mẫu thuộc chủ đề thường ngày – gợi ý rằng một mẫu có thể vừa thay đổi.
+const formNews = relevantFormNews(legal.items || [], 5);
 const host = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
+const anchor = (c: string) => 'nhom-' + c.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 ---
-<Layout title="Biểu mẫu nhà nước mới nhất – đã đối chiếu nguồn chính thống" description="Mẫu đơn, tờ khai đang áp dụng: trợ cấp thất nghiệp, hộ kinh doanh, cư trú, quyết toán thuế TNCN, kết hôn – kèm căn cứ pháp lý và link .gov.vn." lang="vi">
+<Layout title="Biểu mẫu nhà nước mới nhất – đã đối chiếu nguồn chính thống" description="Mẫu đơn, tờ khai đang áp dụng: thuế hộ kinh doanh, giảm 30% thuế TNCN, trợ cấp thất nghiệp, đăng ký hộ kinh doanh – kèm căn cứ pháp lý và link .gov.vn." lang="vi">
   <nav class="mb-3 text-sm text-slate-500"><a href="/" class="hover:text-brand-700">Trang chủ</a> / Biểu mẫu nhà nước</nav>
   <h1 class="text-3xl font-black md:text-4xl">Biểu mẫu nhà nước đang áp dụng</h1>
-  <p class="mt-2 max-w-3xl text-slate-600">Mỗi mẫu được đối chiếu trên cổng thông tin chính thức (.gov.vn). Mẫu nào các nguồn còn mâu thuẫn sẽ <b>không ghi số hiệu</b> mà dẫn thẳng tới trang thủ tục chính thức – nơi luôn cung cấp đúng mẫu đang dùng.</p>
-  <p class="mt-1 text-xs text-slate-500">Kiểm tra lần gần nhất: {checked}</p>
+  <p class="mt-2 max-w-3xl text-slate-600">Mỗi mẫu được đối chiếu trên cổng thông tin chính thức (.gov.vn): số hiệu mẫu, văn bản ban hành và đường dẫn tới văn bản gốc. Mẫu nào các nguồn còn mâu thuẫn sẽ <b>không ghi số hiệu</b> mà dẫn thẳng tới trang thủ tục chính thức – nơi luôn cung cấp đúng mẫu đang dùng.</p>
+  <p class="mt-1 text-xs text-slate-500">Kiểm tra toàn bộ danh mục lần gần nhất: {checked}. Mẫu kiểm tra sau ngày này ghi ngày riêng.</p>
+
+  <nav class="mt-4 flex flex-wrap gap-2" aria-label="Nhóm biểu mẫu">
+    {groups.map((g) => <a class="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:border-brand-500 hover:bg-brand-50" href={`#${anchor(g.category)}`}>{g.category} ({g.forms.length})</a>)}
+  </nav>
 
   {formNews.length > 0 && (
     <div class="mt-5 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
-      <b>Văn bản mới về thủ tục, biểu mẫu:</b>
+      <b>Văn bản mới về thuế, lao động, bảo hiểm có thể làm thay đổi biểu mẫu:</b>
       <ul class="mt-1 list-disc pl-5">{formNews.map((i: any) => <li><a class="underline" href={i.url} target="_blank" rel="noopener">{i.code}</a> – {i.title}</li>)}</ul>
     </div>
   )}
 
   <h2 class="mt-8 text-xl font-bold">✅ Đã xác minh</h2>
-  <div class="mt-3 grid gap-4 md:grid-cols-2">
-    {verified.map((f: any) => (
-      <article class="card">
-        <div class="text-xs font-semibold tracking-wide text-slate-500 uppercase">{f.category}</div>
-        <h3 class="mt-1 text-lg font-bold text-slate-900">{f.name}</h3>
-        <div class="mt-2 flex flex-wrap gap-2 text-xs">
-          <span class="rounded-md bg-emerald-600 px-2 py-0.5 font-semibold text-white">{f.code}</span>
-          {f.effective && <span class="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">Áp dụng từ {f.effective}</span>}
-        </div>
-        <p class="mt-2 text-sm"><b>Căn cứ:</b> {f.basis}</p>
-        <p class="mt-1 text-sm text-slate-600">{f.note}</p>
-        <a href={f.officialUrl} target="_blank" rel="noopener" class="btn-primary mt-3 py-2 text-sm">Mở trang chính thức ({host(f.officialUrl)}) →</a>
-        <p class="mt-2 text-xs text-slate-500">Nguồn đối chiếu: {f.sources.map((s: string, n: number) => <><a class="underline" href={s} target="_blank" rel="noopener">{host(s)}</a>{n < f.sources.length - 1 ? ', ' : ''}</>)}</p>
-      </article>
-    ))}
-  </div>
+  {groups.map((g) => (
+    <section class="scroll-mt-20" id={anchor(g.category)}>
+      <h3 class="mt-6 text-lg font-bold text-slate-900">{g.category}</h3>
+      {g.category === 'Thuế hộ kinh doanh' && <p class="mt-1 text-sm text-slate-600">Chưa biết mình phải nộp bao nhiêu và dùng mẫu nào? <a class="font-semibold text-brand-700 underline" href={toolUrl('hkd', 'vi')}>Tính thuế hộ kinh doanh</a> – kết quả kèm danh sách việc cần làm theo doanh thu của bạn.</p>}
+      <div class="mt-3 grid gap-4 md:grid-cols-2">
+        {g.forms.map((f: any) => (
+          <article class="card min-w-0 scroll-mt-20" id={f.id}>
+            <h4 class="text-lg font-bold break-words text-slate-900">{f.name}</h4>
+            <div class="mt-2 flex flex-wrap gap-2 text-xs">
+              <span class="rounded-md bg-emerald-600 px-2 py-0.5 font-semibold text-white">{f.code}</span>
+              {f.effective && <span class="rounded-md bg-slate-100 px-2 py-0.5 text-slate-700">Áp dụng từ {f.effective}</span>}
+              {f.expires && <span class="rounded-md bg-amber-100 px-2 py-0.5 text-amber-800">Đến hết {vnDate(f.expires)}</span>}
+            </div>
+            <p class="mt-2 text-sm break-words"><b>Căn cứ:</b> {f.basis}</p>
+            <p class="mt-1 text-sm break-words text-slate-600">{f.note}</p>
+            <a href={f.officialUrl} target="_blank" rel="noopener" class="btn-primary mt-3 py-2 text-sm">Mở văn bản chính thức ({host(f.officialUrl)}) →</a>
+            <p class="mt-2 text-xs break-words text-slate-500">Nguồn đối chiếu: {f.sources.map((s: string, n: number) => <><a class="underline" href={s} target="_blank" rel="noopener">{host(s)}</a>{n < f.sources.length - 1 ? ', ' : ''}</>)}{f.verifiedAt && <> · kiểm tra ngày {vnDate(f.verifiedAt)}</>}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
 
   <h2 class="mt-10 text-xl font-bold">🔎 Đang xác minh – dùng trang thủ tục chính thức</h2>
   <div class="mt-3 grid gap-4 md:grid-cols-2">
     {pending.map((f: any) => (
-      <article class="card">
+      <article class="card min-w-0 scroll-mt-20" id={f.id}>
         <div class="text-xs font-semibold tracking-wide text-slate-500 uppercase">{f.category}</div>
-        <h3 class="mt-1 text-lg font-bold text-slate-900">{f.name}</h3>
-        <p class="mt-2 text-sm text-amber-800">{f.basis}</p>
-        <p class="mt-1 text-sm text-slate-600">{f.note}</p>
+        <h3 class="mt-1 text-lg font-bold break-words text-slate-900">{f.name}</h3>
+        <p class="mt-2 text-sm break-words text-amber-800">{f.basis}</p>
+        <p class="mt-1 text-sm break-words text-slate-600">{f.note}</p>
         <a href={f.officialUrl} target="_blank" rel="noopener" class="btn-ghost mt-3 py-2 text-sm">Lấy mẫu tại {host(f.officialUrl)} →</a>
       </article>
     ))}

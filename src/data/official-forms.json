@@ -30,6 +30,121 @@
       "sources": ["https://dangkykinhdoanh.gov.vn/vn/Pages/Noidunghuongdan.aspx?htID=114&lhID=91"]
     },
     {
+      "id": "to-khai-thue-hkd",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Tờ khai thuế đối với hộ kinh doanh, cá nhân kinh doanh (GTGT, TNCN theo quý hoặc tháng)",
+      "code": "Mẫu số 01/CNKD",
+      "basis": "Thông tư 18/2026/TT-BTC ngày 05/3/2026 (Điều 4 khoản 1 điểm b, c); mẫu được thay bởi Thông tư 50/2026/TT-BTC ngày 13/5/2026 cho phù hợp ngưỡng 1 tỷ đồng của Nghị định 141/2026/NĐ-CP",
+      "effective": "13/05/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Dùng cho hộ, cá nhân kinh doanh có doanh thu năm trên 1 tỷ đồng. Khai theo quý nếu doanh thu năm đến 50 tỷ đồng (hạn: ngày cuối cùng của tháng đầu quý sau), theo tháng nếu trên 50 tỷ (hạn: ngày 20 tháng sau) – Điều 8, Điều 10 Nghị định 68/2026/NĐ-CP. Nộp điện tử qua eTax Mobile hoặc Cổng thuế điện tử.",
+      "officialUrl": "https://vanban.chinhphu.vn/?docid=218092&pageid=27160",
+      "sources": [
+        "https://vanban.chinhphu.vn/?docid=218092&pageid=27160",
+        "https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm",
+        "https://xaydungchinhsach.chinhphu.vn/nhung-diem-moi-cua-thong-tu-50-2026-tt-btc-sua-quy-dinh-ve-ho-so-thu-tuc-quan-ly-thue-voi-ho-kinh-doanh-119260516162950317.htm"
+      ]
+    },
+    {
+      "id": "thong-bao-doanh-thu-hkd",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Thông báo doanh thu / Tờ khai thuế năm của hộ kinh doanh, cá nhân kinh doanh",
+      "code": "Mẫu số 01/TKN-CNKD",
+      "basis": "Thông tư 18/2026/TT-BTC ngày 05/3/2026 (Điều 4 khoản 1 điểm a); mẫu được thay bởi Thông tư 50/2026/TT-BTC ngày 13/5/2026",
+      "effective": "13/05/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Hộ, cá nhân kinh doanh có doanh thu năm từ 1 tỷ đồng trở xuống không phải nộp thuế GTGT, thuế TNCN nhưng phải thông báo doanh thu thực tế cả năm với cơ quan thuế chậm nhất ngày 31/01 năm sau (khoản 1 Điều 8 Nghị định 68/2026/NĐ-CP, sửa bởi Nghị định 141/2026/NĐ-CP).",
+      "officialUrl": "https://vanban.chinhphu.vn/?docid=218092&pageid=27160",
+      "sources": [
+        "https://vanban.chinhphu.vn/?docid=218092&pageid=27160",
+        "https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm"
+      ]
+    },
+    {
+      "id": "giam-thue-tncn-mau-01",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Giảm thuế thu nhập cá nhân theo Nghị quyết số 43/2026/QH16 (kèm tờ khai thuế TNCN của hộ kinh doanh, cá nhân kinh doanh)",
+      "code": "Mẫu số 01",
+      "basis": "Phụ lục Nghị định 398/2026/NĐ-CP ngày 29/10/2026 (Điều 2 khoản 4 điểm a)",
+      "effective": "29/10/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Kê khai để được giảm 30% thuế TNCN của năm 2026, 2027 khi doanh thu năm không quá 10 tỷ đồng; nộp cùng hồ sơ khai thuế quý, 6 tháng hoặc năm. Áp dụng cả cho hoạt động cho thuê bất động sản (ghi chú chỉ tiêu [09], [10] của mẫu). Kỳ đã khai mà chưa kê khai giảm thì khai bổ sung hoặc xác định khi quyết toán năm.",
+      "officialUrl": "https://vanban.chinhphu.vn/?pageid=27160&docid=220138",
+      "sources": ["https://vanban.chinhphu.vn/?pageid=27160&docid=220138"]
+    },
+    {
+      "id": "giam-thue-tncn-mau-03",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Điều chỉnh số thuế phải nộp và số thuế được giảm của hộ kinh doanh, cá nhân kinh doanh (doanh thu thực tế vượt 10 tỷ đồng)",
+      "code": "Mẫu số 03",
+      "basis": "Phụ lục Nghị định 398/2026/NĐ-CP ngày 29/10/2026 (Điều 2 khoản 4 điểm c)",
+      "effective": "29/10/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Kèm theo tờ khai 01/CNKD hoặc 01/BĐS của kỳ có doanh thu lũy kế từ đầu năm trên 10 tỷ đồng, để nộp bổ sung số thuế TNCN đã được giảm. Số nộp bổ sung không tính tiền chậm nộp đến hạn nộp hồ sơ khai thuế của kỳ đó.",
+      "officialUrl": "https://vanban.chinhphu.vn/?pageid=27160&docid=220138",
+      "sources": ["https://vanban.chinhphu.vn/?pageid=27160&docid=220138"]
+    },
+    {
+      "id": "quyet-toan-tncn-hkd",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Tờ khai quyết toán thuế TNCN của hộ kinh doanh, cá nhân kinh doanh (phương pháp thu nhập tính thuế)",
+      "code": "Mẫu số 02/CNKD-TNCN-QTT",
+      "basis": "Thông tư 18/2026/TT-BTC ngày 05/3/2026 (Điều 4 khoản 1 điểm c)",
+      "effective": "05/03/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Dành cho hộ, cá nhân kinh doanh nộp thuế TNCN theo thu nhập tính thuế nhân thuế suất (bắt buộc khi doanh thu năm trên 3 tỷ đồng). Hạn nộp chậm nhất ngày 31/3 năm sau (điểm c khoản 3 Điều 8 Nghị định 68/2026/NĐ-CP).",
+      "officialUrl": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm",
+      "sources": ["https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm"]
+    },
+    {
+      "id": "to-khai-cho-thue-bds",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Thông báo doanh thu / Tờ khai thuế đối với hoạt động cho thuê bất động sản",
+      "code": "Mẫu số 01/BĐS",
+      "basis": "Thông tư 18/2026/TT-BTC ngày 05/3/2026 (Điều 4 khoản 4); mẫu được thay bởi Thông tư 50/2026/TT-BTC ngày 13/5/2026",
+      "effective": "13/05/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Dành cho cá nhân cho thuê bất động sản (trừ kinh doanh lưu trú) trực tiếp khai thuế với cơ quan thuế nơi có bất động sản, kèm Phụ lục 01/BK-BĐS. Được chọn khai 2 lần trong năm (hạn 31/7 và 31/01 năm sau) hoặc 1 lần theo năm (hạn 31/01 năm sau) – điểm d khoản 3 Điều 8 Nghị định 68/2026/NĐ-CP.",
+      "officialUrl": "https://vanban.chinhphu.vn/?docid=218092&pageid=27160",
+      "sources": [
+        "https://vanban.chinhphu.vn/?docid=218092&pageid=27160",
+        "https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm"
+      ]
+    },
+    {
+      "id": "thong-bao-tai-khoan-hkd",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Thông báo số tài khoản / số hiệu ví điện tử của hộ kinh doanh, cá nhân kinh doanh",
+      "code": "Mẫu số 01/BK-STK",
+      "basis": "Thông tư 18/2026/TT-BTC ngày 05/3/2026 (Điều 4 khoản 1 điểm d)",
+      "effective": "05/03/2026",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Hộ, cá nhân mới ra kinh doanh gửi kèm thông báo doanh thu hoặc tờ khai thuế đầu tiên của năm. Khi đổi số tài khoản, ví điện tử dùng cho kinh doanh thì thông báo lại cho cơ quan thuế.",
+      "officialUrl": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm",
+      "sources": ["https://congbao.chinhphu.vn/van-ban/thong-tu-so-18-2026-tt-btc-469080/63294.htm"]
+    },
+    {
+      "id": "giam-thue-gtgt-mau-01",
+      "category": "Thuế hộ kinh doanh",
+      "name": "Giảm thuế giá trị gia tăng theo Nghị quyết số 204/2025/QH15 (kèm tờ khai thuế GTGT)",
+      "code": "Mẫu số 01, Phụ lục III",
+      "basis": "Nghị định 174/2025/NĐ-CP ngày 30/6/2025 (Điều 1 khoản 6)",
+      "effective": "01/07/2025",
+      "expires": "2026-12-31",
+      "status": "verified",
+      "verifiedAt": "2026-12-02",
+      "note": "Kê khai hàng hóa, dịch vụ được giảm thuế GTGT, nộp cùng tờ khai thuế GTGT (hộ kinh doanh: cùng tờ khai 01/CNKD). Hộ, cá nhân kinh doanh tính thuế theo tỷ lệ % trên doanh thu được giảm 20% mức tỷ lệ % khi xuất hóa đơn. Chính sách áp dụng đến hết ngày 31/12/2026.",
+      "officialUrl": "https://congbao.chinhphu.vn/van-ban/nghi-dinh-so-174-2025-nd-cp-45374/57334.htm",
+      "sources": ["https://congbao.chinhphu.vn/van-ban/nghi-dinh-so-174-2025-nd-cp-45374/57334.htm"]
+    },
+    {
       "id": "thay-doi-cu-tru",
       "category": "Cư trú – Hộ tịch",
       "name": "Tờ khai thay đổi thông tin cư trú (đăng ký thường trú, tạm trú, tách hộ…)",

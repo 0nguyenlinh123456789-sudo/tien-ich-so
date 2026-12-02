@@ -800,17 +800,22 @@ export function buildRecordContent(record, opts = {}) {
       // Căn cứ: Luật Thuế TNCN 109/2025/QH15; NĐ 141/2026/NĐ-CP (ngưỡng 1 tỷ); NQ 198/2025/QH15; Luật Thuế GTGT 48/2024/QH15.
       // Giảm 30% TNCN kỳ tính thuế 2026, 2027 (doanh thu ≤ 10 tỷ): Điều 1 NQ 43/2026/QH16 (hiệu lực 24/8/2026),
       // Điều 2 NĐ 398/2026/NĐ-CP (hiệu lực 29/10/2026). Năm tính thuế = năm build (mặc định của hkdTax).
+      // Giảm 20% tỷ lệ GTGT khi xuất hóa đơn hàng hóa, dịch vụ thuộc diện giảm: Điều 1 khoản 2 điểm b NĐ 174/2025/NĐ-CP,
+      // hiệu lực đến hết 31/12/2026 (Điều 2) → câu này tự biến mất ở bản build từ năm 2027 (vatCutAvailable = false).
+      // Hóa đơn điện tử, khai theo quý: khoản 5 Điều 8, Điều 10 NĐ 68/2026/NĐ-CP sửa bởi Điều 1 NĐ 141/2026/NĐ-CP (hiệu lực 01/01/2026).
       const R = Number(p.revenue);
-      const r = hkdTax(R, p.sector, 0);
+      const r = hkdTax(R, p.sector, 0, { year: buildNow.getFullYear() });
       const s = r.sector;
       const rt = vnd(R);
       const pct = (x) => `${String(+(x * 100).toFixed(2)).replace('.', ',')}%`;
       const cut = r.pitCut > 0;
+      const vatAlt = !r.exempt && r.vatCutAvailable ? hkdTax(R, p.sector, 0, { year: r.year, vatCut: true }) : null;
       out = {
         h1: `Thuế hộ kinh doanh doanh thu ${rt}/năm – ${s.vi.toLowerCase()}`,
         intro: [
           `Hộ kinh doanh ngành <b>${s.vi.toLowerCase()}</b> có doanh thu <b>${rt}/năm</b> nộp khoảng <b>${m(r.total)}</b> thuế mỗi năm (≈ ${m(r.monthly)}/tháng) theo phương pháp tỷ lệ trên doanh thu: GTGT ${m(r.vat)} và thuế TNCN ${m(r.pit)}${cut ? ` (đã giảm ${pct(r.cutRate)} từ ${m(r.pitBefore)})` : ''}.`,
           `GTGT = ${rt} × ${pct(s.vat)}; TNCN = (doanh thu − ${vnd(HKD_THRESHOLD)} ngưỡng không chịu thuế) × ${pct(s.pit)}.${cut ? ` Năm ${r.year} số TNCN này được giảm ${pct(r.cutRate)} vì doanh thu không quá 10 tỷ đồng (Điều 1 NQ 43/2026/QH16, Điều 2 NĐ 398/2026/NĐ-CP); với hộ kinh doanh, NQ 43/2026/QH16 chỉ giảm thuế TNCN, không giảm thuế GTGT.` : ''} Từ năm 2026 bỏ thuế khoán và lệ phí môn bài. ${r.mode === 'choice' ? `Doanh thu đến 3 tỷ được chọn cách tính theo thu nhập (15% × (doanh thu − chi phí)) nếu có đủ hóa đơn chi phí; cách đó chỉ lợi hơn khi chi phí lớn hơn ${m(Math.max(0, R - r.rateAmt / 0.15))}.` : ''}`,
+          ...(vatAlt ? [`Số GTGT trên tính theo tỷ lệ gốc. Năm ${r.year}, nếu hàng hóa, dịch vụ thuộc diện giảm thuế GTGT (đang chịu thuế suất 10%, không thuộc nhóm loại trừ) và có xuất hóa đơn thì tỷ lệ GTGT được giảm 20%, còn ${pct(vatAlt.vatRate)}: GTGT ${m(vatAlt.vat)}, tổng thuế ${m(vatAlt.total)} (Điều 1 NĐ 174/2025/NĐ-CP, áp dụng đến hết 31/12/2026).`] : []),
           `Căn cứ: Luật Thuế TNCN 109/2025/QH15, NĐ 141/2026/NĐ-CP (ngưỡng 1 tỷ đồng), NQ 198/2025/QH15, Luật Thuế GTGT 48/2024/QH15${cut ? ', NQ 43/2026/QH16 và NĐ 398/2026/NĐ-CP (giảm 30% TNCN năm 2026, 2027)' : ''}. Số liệu ước tính, chưa gồm thuế tiêu thụ đặc biệt, tài nguyên (nếu có).`
         ],
         table: [
@@ -823,6 +828,7 @@ export function buildRecordContent(record, opts = {}) {
         faq: [
           { q: `Doanh thu ${rt} nộp thuế bao nhiêu?`, a: `Khoảng ${m(r.total)}/năm với ngành ${s.vi.toLowerCase()} (phương pháp tỷ lệ${cut ? `, đã trừ giảm ${pct(r.cutRate)} TNCN năm ${r.year}` : ''}).` },
           ...(cut ? [{ q: 'Hộ kinh doanh có được giảm 30% thuế TNCN không?', a: 'Có, nếu doanh thu năm không quá 10 tỷ đồng: giảm 30% số thuế TNCN phải nộp của năm 2026 và 2027, không phân biệt phương pháp tính (NQ 43/2026/QH16; NĐ 398/2026/NĐ-CP). Kê khai theo Mẫu số 01; nếu cả năm vượt 10 tỷ phải nộp lại số đã giảm.' }] : []),
+          ...(!r.exempt && !s.rent && R <= 50_000_000_000 ? [{ q: `Doanh thu ${rt} có phải dùng hóa đơn điện tử và khai thuế theo quý không?`, a: 'Có. Doanh thu năm trên 1 tỷ đồng phải dùng hóa đơn điện tử có mã của cơ quan thuế hoặc hóa đơn khởi tạo từ máy tính tiền, và khai, nộp thuế GTGT, TNCN theo quý bằng tờ khai 01/CNKD; hạn là ngày cuối cùng của tháng đầu quý sau (khoản 5 Điều 8, Điều 10 NĐ 68/2026/NĐ-CP, sửa bởi NĐ 141/2026/NĐ-CP).' }] : []),
           { q: 'Doanh thu bao nhiêu thì không phải nộp thuế?', a: 'Từ 1 tỷ đồng/năm trở xuống không phải nộp GTGT và TNCN (NĐ 141/2026/NĐ-CP, từ 01/01/2026).' }
         ]
       };
