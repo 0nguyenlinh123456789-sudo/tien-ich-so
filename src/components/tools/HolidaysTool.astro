@@ -1,54 +1,122 @@
 ---
-// Public holidays of the coming year. Dates, notes and legal basis live in src/lib/holidays-vn.js
-// (Điều 112 BLLĐ 2019; Điều 2 khoản 1 NQ 28/2026/QH16; Thông báo 11483/TB-BNV).
-import { holidayList, HOLIDAY_YEAR } from '../../lib/holidays-vn.js';
+// Public holidays of the coming year and how long each break really is ("nghỉ mấy ngày").
+// Dates, nghỉ bù rule and legal basis live in src/lib/holidays-vn.js (Điều 111 khoản 3 và Điều 112 BLLĐ 2019;
+// Điều 2 khoản 1 NQ 28/2026/QH16; Thông báo 11483/TB-BNV). Only Tết and Quốc khánh carry an official schedule;
+// every other break is computed and labelled as such.
+import { holidayBreaks, holidaysIcs, HOLIDAY_YEAR } from '../../lib/holidays-vn.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'vi' } = Astro.props;
 const vi = lang === 'vi';
-const HOLIDAYS = holidayList(vi);
+const Y = HOLIDAY_YEAR;
+
+const WD = vi ? ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const parse = (s: string) => new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+const dm = (s: string) => (vi ? `${Number(s.slice(8, 10))}/${Number(s.slice(5, 7))}` : `${Number(s.slice(8, 10))} ${MON[Number(s.slice(5, 7)) - 1]}`);
+const wdm = (s: string) => `${WD[parse(s).getDay()]} ${dm(s)}`;
+const range = (from: string, to: string) => (from === to ? `${wdm(from)}${vi ? '/' : ' '}${Y}` : `${wdm(from)} → ${wdm(to)}${vi ? '/' : ' '}${Y}`);
+const nDays = (n: number) => (vi ? `${n} ngày` : `${n} day${n > 1 ? 's' : ''}`);
+
+const TITLE: Record<string, [string, string]> = {
+  newyear: ['Tết Dương lịch 1/1', "New Year's Day"],
+  tet: ['Tết Nguyên đán Đinh Mùi', 'Lunar New Year (Tết)'],
+  hung: ['Giỗ Tổ Hùng Vương (10/3 âm lịch)', 'Hung Kings Festival'],
+  '30-4,1-5': ['Ngày Chiến thắng 30/4 và Quốc tế Lao động 1/5', 'Reunification Day & Labour Day'],
+  national: ['Quốc khánh 2/9', 'National Day'],
+  culture: ['Ngày Văn hóa Việt Nam 24/11', 'Vietnam Culture Day']
+};
+const NOTE: Record<string, [string, string]> = {
+  tet: ['Lịch của cán bộ, công chức, viên chức: 5 ngày Tết (2 ngày cuối năm Bính Ngọ, 3 ngày đầu năm Đinh Mùi) và 2 ngày nghỉ bù. Doanh nghiệp chọn 1 trong 3 phương án 1 + 4, 2 + 3 hoặc 3 + 2 ngày và báo cho người lao động trước ít nhất 30 ngày.', 'Public-sector schedule: 5 Tết days plus 2 days in lieu. Companies pick one of three options (1 + 4, 2 + 3 or 3 + 2 days) and must announce it at least 30 days ahead.'],
+  national: ['Lịch của cán bộ, công chức, viên chức: 2 ngày lễ 2/9, 3/9 và 2 ngày nghỉ hằng tuần. Doanh nghiệp: nghỉ 2/9 và 1/9 hoặc 3/9 theo thông báo của công ty.', 'Public-sector schedule: 2 and 3 Sep plus the weekend. Companies: 2 Sep plus 1 or 3 Sep.'],
+  '30-4,1-5': ['Chưa có thông báo hoán đổi ngày làm việc cho dịp này. Muốn nghỉ dài hơn bằng cách hoán đổi thì phải có quyết định của Chính phủ và thông báo của Bộ Nội vụ.', 'No working-day swap has been announced for this break; a longer break would need a Government decision and a Ministry of Home Affairs notice.'],
+  culture: ['Người lao động được nghỉ và hưởng nguyên lương theo Điều 2 khoản 1 Nghị quyết 28/2026/QH16, hiệu lực 1/7/2026.', 'A paid day off under Resolution 28/2026/QH16, Art. 2, in force from 1 Jul 2026.']
+};
+// Lịch chỉ nghỉ Chủ nhật: Tết và Quốc khánh tùy phương án công ty chọn, nên ghi rõ giả định.
+const SUN_NOTE: Record<string, [string, string]> = {
+  tet: [' nếu công ty chọn 2 ngày cuối năm + 3 ngày đầu năm', ' if the company picks 2 days before + 3 days after'],
+  national: [' (hoặc 1/9 và 2/9, tùy công ty)', ' (or 1–2 Sep, depending on the company)']
+};
+
+const sunday = holidayBreaks(Y, [0]);
+const CARDS = holidayBreaks(Y).map((b) => {
+  const id = b.keys.join(',');
+  const s = sunday.find((x) => x.keys.join(',') === id);
+  const compText = b.comp.map((c) => wdm(c)).join(', ');
+  return {
+    id, from: b.from, to: b.to, days: b.days,
+    name: (TITLE[id] || [id, id])[vi ? 0 : 1],
+    range: range(b.from, b.to),
+    official: b.official, notice: b.notice,
+    holidays: b.holidays.map(dm).join(', '),
+    comp: compText,
+    sun: s ? `${nDays(s.days)}${s.days > 1 ? ` (${dm(s.from)} → ${dm(s.to)})` : ''}${s.comp.length ? (vi ? `, nghỉ bù ${s.comp.map(wdm).join(', ')}` : `, in lieu: ${s.comp.map(wdm).join(', ')}`) : ''}${(SUN_NOTE[id] || ['', ''])[vi ? 0 : 1]}` : '',
+    sunSame: !!s && s.from === b.from && s.to === b.to,
+    note: (NOTE[id] || ['', ''])[vi ? 0 : 1]
+  };
+});
+const ICS = holidaysIcs(Y, { vi });
 ---
-<div data-tool="holidays" data-lang={lang} data-year={HOLIDAY_YEAR} class="grid gap-3">
+<div data-tool="holidays" data-lang={lang} data-year={Y} class="grid gap-3">
   <div class="card min-w-0">
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="4" y="8" width="54" height="44" rx="6" fill="#fff" stroke="#e11d48" stroke-width="2.5"/><rect x="4" y="8" width="54" height="13" rx="5" fill="#e11d48"/><path d="M16 4v9M46 4v9" stroke="#9f1239" stroke-width="3" stroke-linecap="round"/><path d="m31 26 3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L22 33l6-1z" fill="#f5b83d"/><path d="M70 30h150" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="30" r="6" fill="#2f6bff"/><circle cx="110" cy="30" r="6" fill="#2f6bff"/><circle cx="145" cy="30" r="9" fill="#d97706" stroke="#fde68a" stroke-width="4"/><circle cx="180" cy="30" r="6" fill="#fff" stroke="#2f6bff" stroke-width="2.5"/><circle cx="214" cy="30" r="6" fill="#fff" stroke="#2f6bff" stroke-width="2.5"/></svg>
     <div data-tl></div>
   </div>
-  {HOLIDAYS.map((h) => (
-    <div class="card flex flex-wrap items-center gap-4" data-from={h.from}>
+  <div class="card min-w-0 text-sm text-slate-700">
+    <p>{vi ? `Số ngày nghỉ liên tục dưới đây tính cho người nghỉ thứ Bảy và Chủ nhật, gồm ngày lễ, ngày nghỉ bù và ngày nghỉ hằng tuần liền kề. Mỗi kỳ nghỉ có thêm dòng cho người chỉ nghỉ Chủ nhật.` : `Break lengths below are for a Saturday–Sunday weekly rest and include the holiday, days in lieu and the adjoining weekend. Each break also shows the Sunday-only case.`}</p>
+    <ul class="mt-2 grid gap-1 text-xs text-slate-600">
+      <li><span class="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-800 ring-1 ring-emerald-200">{vi ? 'Theo thông báo' : 'Official notice'}</span> {vi ? `lịch do Bộ Nội vụ thông báo (Thông báo 11483/TB-BNV), áp dụng cho cán bộ, công chức, viên chức.` : `schedule announced by the Ministry of Home Affairs (notice 11483/TB-BNV) for the public sector.`}</li>
+      <li><span class="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">{vi ? 'Tính theo Điều 111' : 'Computed, Art. 111'}</span> {vi ? `tính theo Điều 111 khoản 3 Bộ luật Lao động: ngày nghỉ hằng tuần trùng ngày lễ thì nghỉ bù vào ngày làm việc kế tiếp.` : `worked out under Labour Code Art. 111(3): a weekly rest day that falls on a public holiday is taken on the next working day.`}</li>
+    </ul>
+    <button type="button" class="btn-ghost mt-3 min-h-10" data-ics={ICS} data-ics-name={`lich-nghi-le-${Y}.ics`}>📅 {vi ? 'Thêm vào lịch điện thoại (.ics)' : 'Add to calendar (.ics)'}</button>
+  </div>
+  {CARDS.map((h) => (
+    <div class="card flex min-w-0 flex-wrap items-start gap-4" data-from={h.from}>
       <div class="min-w-24 rounded-2xl bg-brand-50 px-3 py-2 text-center"><div class="text-2xl font-extrabold text-brand-700" data-left>–</div><div class="text-xs text-slate-500">{vi ? 'ngày nữa' : 'days'}</div></div>
-      <div class="flex-1">
-        <div class="font-bold">{h.name}</div>
-        <div class="text-sm" data-range data-to={h.to}></div>
-        <div class="mt-1 text-xs text-slate-500">{h.note}</div>
+      <div class="min-w-0 flex-1 basis-56">
+        <h2 class="font-bold" data-name>{h.name}</h2>
+        <div class="mt-0.5 text-lg font-extrabold text-brand-700">{vi ? `Nghỉ ${nDays(h.days)}${h.days > 1 ? ' liên tục' : ''}` : `${nDays(h.days)} off`}</div>
+        <div class="text-sm" data-range data-to={h.to}>{h.range}</div>
+        <div class="mt-1.5">{h.official
+          ? <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">{vi ? `Theo ${h.notice}` : 'Official notice 11483/TB-BNV'}</span>
+          : <span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">{h.id === 'culture' ? (vi ? 'Theo NQ 28/2026/QH16' : 'Resolution 28/2026/QH16') : (vi ? 'Tính theo Điều 111 BLLĐ, người nghỉ thứ Bảy–Chủ nhật' : 'Computed, Art. 111, Sat–Sun rest')}</span>}</div>
+        <ul class="mt-2 grid gap-1 text-sm text-slate-700">
+          <li>{vi ? 'Ngày lễ' : 'Holiday dates'}: <b>{h.holidays}</b>{h.comp && <Fragment>{vi ? ' · nghỉ bù' : ' · in lieu'}: <b>{h.comp}</b></Fragment>}</li>
+          {h.sun && <li>{vi ? 'Chỉ nghỉ Chủ nhật' : 'Sunday-only rest'}: <b>{h.sunSame ? (vi ? 'giống trên' : 'same as above') : h.sun}</b></li>}
+        </ul>
+        {h.note && <p class="mt-1.5 text-xs text-slate-500">{h.note}</p>}
       </div>
     </div>
   ))}
-  <p class="text-xs text-slate-500">{vi ? `Căn cứ: Điều 112 Bộ luật Lao động 2019; Điều 2 Nghị quyết 28/2026/QH16 (Ngày Văn hóa Việt Nam 24/11, từ 1/7/2026); Thông báo 11483/TB-BNV về lịch nghỉ Tết và Quốc khánh ${HOLIDAY_YEAR}. Người lao động trong doanh nghiệp theo lịch do công ty thông báo.` : 'Basis: Labour Code 2019, Art. 112; Resolution 28/2026/QH16, Art. 2 (Vietnam Culture Day, 24 Nov); Ministry of Home Affairs notice 11483/TB-BNV.'}</p>
+  <p class="text-xs text-slate-500">{vi ? `Căn cứ: Điều 111 khoản 3 và Điều 112 Bộ luật Lao động 2019; Điều 2 Nghị quyết 28/2026/QH16 (Ngày Văn hóa Việt Nam 24/11, từ 1/7/2026); Thông báo 11483/TB-BNV về lịch nghỉ Tết Âm lịch và Quốc khánh ${Y}. Ngày nghỉ hằng tuần do nơi làm việc quy định, nên người lao động trong doanh nghiệp theo lịch công ty thông báo.` : `Basis: Labour Code 2019, Art. 111(3) and 112; Resolution 28/2026/QH16, Art. 2 (Vietnam Culture Day, 24 Nov); Ministry of Home Affairs notice 11483/TB-BNV. Weekly rest days are set by each workplace, so company staff follow their employer's notice.`}</p>
 </div>
 
 <script>
   import { timeline } from '../../lib/viz.js';
+  import { downloadBlob } from '../../lib/format.js';
   document.querySelectorAll<HTMLElement>('[data-tool="holidays"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const p = (s: string) => new Date(s + 'T00:00:00');
-    const f = (d: Date) => d.toLocaleDateString(vi ? 'vi-VN' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' });
-    root.querySelectorAll<HTMLElement>('[data-from]').forEach((card) => {
-      const from = p(card.dataset.from!), rangeEl = card.querySelector<HTMLElement>('[data-range]')!, to = p(rangeEl.dataset.to!);
-      const days = Math.round((+to - +from) / 864e5) + 1;
-      rangeEl.textContent = days > 1 ? `${f(from)} → ${f(to)} (${days} ${vi ? 'ngày' : 'days'})` : f(from);
-      const left = Math.round((+from - +today) / 864e5);
-      card.querySelector('[data-left]')!.textContent = left < 0 ? '✓' : String(left);
-    });
     // Dòng thời gian: kỳ đã qua = done, kỳ sắp tới gần nhất = now (nổi bật), còn lại = next.
     const items = [...root.querySelectorAll<HTMLElement>('[data-from]')].map((card) => {
-      const from = p(card.dataset.from!), to = p(card.querySelector<HTMLElement>('[data-range]')!.dataset.to!);
-      return { from, to, name: card.querySelector('.font-bold')?.textContent || '', range: card.querySelector('[data-range]')?.textContent || '' };
+      const rangeEl = card.querySelector<HTMLElement>('[data-range]')!;
+      const from = p(card.dataset.from!), to = p(rangeEl.dataset.to!);
+      const left = Math.round((+from - +today) / 864e5);
+      card.querySelector('[data-left]')!.textContent = +to < +today ? '✓' : left <= 0 ? '0' : String(left);
+      return { from, to, left, name: card.querySelector('[data-name]')?.textContent || '', range: rangeEl.textContent || '' };
     }).filter((x) => Number.isFinite(+x.from));
     const nextIdx = items.findIndex((x) => +x.to >= +today);
     const tl = root.querySelector<HTMLElement>('[data-tl]');
-    if (tl) tl.innerHTML = timeline(items.map((x, i) => {
-      const left = Math.round((+x.from - +today) / 864e5);
-      return { date: x.range, title: x.name, note: i === nextIdx ? (left > 0 ? (vi ? `Kỳ nghỉ sắp tới · còn ${left} ngày` : `Next holiday · ${left} days to go`) : (vi ? 'Đang nghỉ' : 'On holiday now')) : '', state: nextIdx < 0 || i < nextIdx ? 'done' : i === nextIdx ? 'now' : 'next' };
-    }), { title: vi ? `Các kỳ nghỉ lễ ${root.dataset.year}` : `${root.dataset.year} public holidays` });
+    if (tl) tl.innerHTML = timeline(items.map((x, i) => ({
+      date: x.range, title: x.name,
+      note: i === nextIdx ? (x.left > 0 ? (vi ? `Kỳ nghỉ sắp tới · còn ${x.left} ngày` : `Next holiday · ${x.left} days to go`) : (vi ? 'Đang nghỉ' : 'On holiday now')) : '',
+      state: nextIdx < 0 || i < nextIdx ? 'done' : i === nextIdx ? 'now' : 'next'
+    })), { title: vi ? `Các kỳ nghỉ lễ ${root.dataset.year}` : `${root.dataset.year} public holidays` });
+    // Tệp .ics dựng sẵn lúc build từ cùng dữ liệu; trình phân tích HTML đổi CRLF thành LF nên trả lại CRLF theo RFC 5545.
+    const btn = root.querySelector<HTMLButtonElement>('[data-ics]');
+    btn?.addEventListener('click', () => {
+      const ics = (btn.dataset.ics || '').replace(/\r?\n/g, '\r\n');
+      downloadBlob(btn.dataset.icsName || 'holidays.ics', new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    });
   });
 </script>

@@ -1,41 +1,123 @@
 ---
+// Trang tiếng Việt: chia tiền hóa đơn nhóm bằng VND (phí phục vụ, VAT, làm tròn) – logic ở src/lib/bill-split.js.
+// Trang tiếng Anh: giữ máy tính tiền tip kiểu Mỹ (tiền có 2 số lẻ).
+import { currentVat, VAT_CUT_UNTIL } from '../../lib/vat.js';
 interface Props { lang?: 'vi' | 'en'; }
 const { lang = 'en' } = Astro.props;
 const vi = lang === 'vi';
+// Hai mức VAT lấy từ vat.js (mức đang giảm và mức sau khi hết giảm), không gõ tay ở đây.
+const VAT_REDUCED = Math.round(currentVat(new Date(VAT_CUT_UNTIL.getTime() - 1)) * 100);
+const VAT_STANDARD = Math.round(currentVat(new Date(VAT_CUT_UNTIL.getTime() + 1)) * 100);
+const VAT_UNTIL = `${VAT_CUT_UNTIL.getDate()}/${VAT_CUT_UNTIL.getMonth() + 1}/${VAT_CUT_UNTIL.getFullYear()}`;
+const CHIP = 'flex min-h-10 items-center rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white';
+const ART = '<path d="M8 4h40v48l-5-4-5 4-5-4-5 4-5-4-5 4-5-4-5 4z" fill="#fff" stroke="#2f6bff" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 14h26M15 22h20M15 30h26M15 40h14" stroke="#93b8ff" stroke-width="3" stroke-linecap="round"/><circle cx="84" cy="30" r="17" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/><text x="84" y="36" text-anchor="middle" font-size="18" font-weight="800" fill="#b45309">%</text><g fill="#0d9488"><circle cx="138" cy="18" r="7"/><circle cx="170" cy="18" r="7"/><circle cx="202" cy="18" r="7"/></g><g fill="#ccfbf1" stroke="#0d9488" stroke-width="2"><path d="M126 50c0-10 6-16 12-16s12 6 12 16z"/><path d="M158 50c0-10 6-16 12-16s12 6 12 16z"/><path d="M190 50c0-10 6-16 12-16s12 6 12 16z"/></g>';
 ---
-<div data-tool="tip" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
+{vi ? (
+<div data-tool="tip" data-mode="split" data-lang={lang} data-vat-reduced={VAT_REDUCED} data-vat-standard={VAT_STANDARD} data-vat-until={VAT_UNTIL} class="grid gap-5 lg:grid-cols-2">
   <form class="card grid min-w-0 content-start gap-3" data-f>
-    <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M8 4h40v48l-5-4-5 4-5-4-5 4-5-4-5 4-5-4-5 4z" fill="#fff" stroke="#2f6bff" stroke-width="2.5" stroke-linejoin="round"/><path d="M15 14h26M15 22h20M15 30h26M15 40h14" stroke="#93b8ff" stroke-width="3" stroke-linecap="round"/><circle cx="84" cy="30" r="17" fill="#fde68a" stroke="#d97706" stroke-width="2.5"/><text x="84" y="36" text-anchor="middle" font-size="18" font-weight="800" fill="#b45309">%</text><g fill="#0d9488"><circle cx="138" cy="18" r="7"/><circle cx="170" cy="18" r="7"/><circle cx="202" cy="18" r="7"/></g><g fill="#ccfbf1" stroke="#0d9488" stroke-width="2"><path d="M126 50c0-10 6-16 12-16s12 6 12 16z"/><path d="M158 50c0-10 6-16 12-16s12 6 12 16z"/><path d="M190 50c0-10 6-16 12-16s12 6 12 16z"/></g></svg>
-    <div><label class="label">{vi ? 'Hóa đơn' : 'Bill amount'}</label><input class="input text-2xl" type="number" step="0.01" name="bill" value="85" /></div>
-    <div><label class="label">{vi ? 'Tip (%)' : 'Tip (%)'}</label>
-      <div class="flex flex-wrap gap-2">{[10, 15, 18, 20, 22, 25].map((p) => <label class="cursor-pointer"><input type="radio" name="pct" value={p} checked={p === 18} class="peer sr-only" /><span class="block rounded-xl border border-slate-300 px-3 py-2 font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white">{p}%</span></label>)}</div></div>
-    <div><label class="label">{vi ? 'Số người chia' : 'Split between'}</label><input class="input" type="number" min="1" name="people" value="2" /></div>
-    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="round" /> {vi ? 'Làm tròn lên mỗi người' : 'Round up per person'}</label>
+    <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false" set:html={ART}></svg>
+    <div><label class="label" for="bs-bill">Tiền trên hóa đơn (đ)</label><input id="bs-bill" class="input text-2xl" type="text" inputmode="numeric" autocomplete="off" data-money name="bill" value="1.250.000" /><p class="mt-1 text-xs text-slate-500">Hóa đơn đã cộng đủ phí và thuế thì nhập số tổng. Nếu mới là tiền món, chọn thêm phí phục vụ và VAT bên dưới.</p></div>
+    <div><label class="label" for="bs-people">Số người chia</label>
+      <div class="grid grid-cols-[auto_1fr_auto] gap-2"><button type="button" class="btn-ghost min-h-10 min-w-10 text-xl" data-step="-1" aria-label="Bớt một người">−</button><input id="bs-people" class="input text-center text-lg" type="number" inputmode="numeric" min="1" max="1000" step="1" name="people" value="5" /><button type="button" class="btn-ghost min-h-10 min-w-10 text-xl" data-step="1" aria-label="Thêm một người">+</button></div></div>
+    <fieldset><legend class="label">Phí phục vụ</legend>
+      <div class="flex flex-wrap gap-2">{[[0, 'Không có'], [5, '5%'], [10, '10%']].map(([p, l]) => <label class="cursor-pointer"><input type="radio" name="svc" value={p} checked={p === 0} class="peer sr-only" /><span class={CHIP}>{l}</span></label>)}</div></fieldset>
+    <fieldset><legend class="label">Thuế GTGT (VAT)</legend>
+      <div class="flex flex-wrap gap-2">{[[0, 'Đã gồm trong hóa đơn'], [VAT_REDUCED, `${VAT_REDUCED}%`], [VAT_STANDARD, `${VAT_STANDARD}%`]].map(([p, l]) => <label class="cursor-pointer"><input type="radio" name="vat" value={p} checked={p === 0} class="peer sr-only" /><span class={CHIP}>{l}</span></label>)}</div>
+      <p class="mt-1.5 text-xs text-slate-500" data-vat-hint></p></fieldset>
+    <div><label class="label" for="bs-extra">Tiền tip, khoản thêm (đ) – không bắt buộc</label><input id="bs-extra" class="input" type="text" inputmode="numeric" autocomplete="off" data-money name="extra" placeholder="0" /></div>
+    <fieldset><legend class="label">Làm tròn phần mỗi người</legend>
+      <div class="flex flex-wrap gap-2">{[[1, 'Không làm tròn'], [1000, 'Lên 1.000 đ'], [10000, 'Lên 10.000 đ']].map(([p, l]) => <label class="cursor-pointer"><input type="radio" name="round" value={p} checked={p === 1000} class="peer sr-only" /><span class={CHIP}>{l}</span></label>)}</div></fieldset>
+  </form>
+  <div class="card min-w-0" data-out aria-live="polite"></div>
+</div>
+) : (
+<div data-tool="tip" data-mode="tip" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
+  <form class="card grid min-w-0 content-start gap-3" data-f>
+    <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false" set:html={ART}></svg>
+    <div><label class="label">Bill amount</label><input class="input text-2xl" type="number" inputmode="decimal" step="0.01" name="bill" value="85" /></div>
+    <div><label class="label">Tip (%)</label>
+      <div class="flex flex-wrap gap-2">{[10, 15, 18, 20, 22, 25].map((p) => <label class="cursor-pointer"><input type="radio" name="pct" value={p} checked={p === 18} class="peer sr-only" /><span class="flex min-h-10 items-center rounded-xl border border-slate-300 px-3 py-2 font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white">{p}%</span></label>)}</div></div>
+    <div><label class="label">Split between</label><input class="input" type="number" inputmode="numeric" min="1" name="people" value="2" /></div>
+    <label class="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" name="round" /> Round up per person</label>
   </form>
   <div class="card min-w-0" data-out></div>
 </div>
+)}
 
 <script>
   import { donut } from '../../lib/viz.js';
-  import { escapeHtml as esc } from '../../lib/format.js';
-  document.querySelectorAll<HTMLElement>('[data-tool="tip"]').forEach((root) => {
-    const vi = root.dataset.lang === 'vi';
+  import { escapeHtml as esc, parseNum } from '../../lib/format.js';
+  import { splitBill } from '../../lib/bill-split.js';
+  import { vatCutActive } from '../../lib/vat.js';
+  import { bindMoneyInputs } from '../../scripts/form-state.js';
+
+  // ── Tiếng Việt: chia tiền hóa đơn (VND) ──
+  document.querySelectorAll<HTMLElement>('[data-tool="tip"][data-mode="split"]').forEach((root) => {
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
-    const m = (x: number) => x.toLocaleString(vi ? 'vi-VN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const people = form.elements.namedItem('people') as HTMLInputElement;
+    const d = (x: number) => `${Math.round(x).toLocaleString('vi-VN')} đ`;
+    bindMoneyInputs(form);
+    // Mức VAT hiện hành tính theo ngày người dùng mở trang (vat.js), không phải ngày build.
+    const reduced = Number(root.dataset.vatReduced), standard = Number(root.dataset.vatStandard);
+    const hint = root.querySelector<HTMLElement>('[data-vat-hint]');
+    if (hint) hint.textContent = vatCutActive()
+      ? `Mức VAT chung hiện nay là ${reduced}% (áp dụng đến hết ${root.dataset.vatUntil}); một số hàng hóa, dịch vụ vẫn ${standard}%. Chọn theo mức ghi trên hóa đơn.`
+      : `Mức VAT chung hiện nay là ${standard}%. Chọn theo mức ghi trên hóa đơn.`;
+    let last = '';
     const calc = () => {
       const f = new FormData(form);
-      const bill = Number(f.get('bill')) || 0, pct = Number(f.get('pct')), ppl = Math.max(1, Number(f.get('people')) || 1);
+      const svc = Number(f.get('svc')) || 0, vat = Number(f.get('vat')) || 0;
+      const r = splitBill({ subtotal: parseNum(String(f.get('bill') || '')), servicePct: svc, vatPct: vat, extra: parseNum(String(f.get('extra') || '')), people: Number(f.get('people')) || 1, roundTo: Number(f.get('round')) || 1 });
+      if (!(r.total > 0)) { out.innerHTML = '<p class="text-slate-500">Nhập số tiền trên hóa đơn để chia.</p>'; last = ''; return; }
+      const row = (l: string, v: string, cls = '') => `<tr><td class="${cls}">${l}</td><td class="num ${cls}">${v}</td></tr>`;
+      last = `Tổng ${d(r.total)}, chia ${r.people} người: mỗi người ${d(r.each)}.`;
+      const parts = [{ label: 'Tiền món', value: r.subtotal }, { label: `Phí phục vụ ${svc}%`, value: r.service, color: 'var(--viz-2)' }, { label: `VAT ${vat}%`, value: r.vat, color: 'var(--viz-3)' }, { label: 'Tip, khoản thêm', value: r.extra, color: 'var(--viz-4)' }].filter((x) => x.value > 0);
+      out.innerHTML = `<div class="text-sm text-slate-500">Mỗi người trả</div><div class="break-words text-4xl font-extrabold text-brand-700 sm:text-5xl" data-each>${d(r.each)}</div>
+        <p class="mt-1 text-sm text-slate-600">${r.people} người × ${d(r.each)} = ${d(r.collected)}${r.surplus > 0 ? ` · dư ${d(r.surplus)} do làm tròn` : ''}</p>
+        <div class="table-wrap mt-4"><table class="data-table"><tbody>
+        ${row(r.service || r.vat ? 'Tiền món' : 'Tiền trên hóa đơn', d(r.subtotal))}
+        ${r.service ? row(`Phí phục vụ ${svc}%`, d(r.service)) : ''}
+        ${r.vat ? row(`VAT ${vat}%${r.service ? ' (trên tiền món + phí phục vụ)' : ''}`, d(r.vat)) : ''}
+        ${r.extra ? row('Tip, khoản thêm', d(r.extra)) : ''}
+        ${row('Tổng phải trả', d(r.total), 'font-semibold')}
+        </tbody></table></div>
+        <button type="button" class="btn-ghost mt-3 min-h-10" data-copy>Sao chép để gửi nhóm</button>
+        ${parts.length > 1 ? donut(parts, `${r.people} người`, { format: d, title: 'Tổng tiền gồm những gì' }) : ''}
+        ${r.people > 1 ? `<div class="mt-3 flex flex-wrap gap-1.5" role="img" aria-label="${esc(`${r.people} người, mỗi người ${d(r.each)}`)}">${Array.from({ length: Math.min(r.people, 12) }, (_, i) => `<span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">👤 ${i + 1}</span>`).join('')}${r.people > 12 ? `<span class="px-1 text-xs text-slate-500">+${r.people - 12}</span>` : ''}</div>` : ''}`;
+    };
+    root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => {
+      people.value = String(Math.min(1000, Math.max(1, (Math.floor(Number(people.value)) || 1) + Number(b.dataset.step))));
+      calc();
+    }));
+    out.addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-copy]');
+      if (!btn || !last) return;
+      try { await navigator.clipboard.writeText(last); btn.textContent = 'Đã sao chép'; } catch { btn.textContent = last; }
+    });
+    form.addEventListener('input', calc);
+    form.addEventListener('submit', (e) => e.preventDefault());
+    calc();
+  });
+
+  // ── English: US-style tip calculator ──
+  document.querySelectorAll<HTMLElement>('[data-tool="tip"][data-mode="tip"]').forEach((root) => {
+    const form = root.querySelector<HTMLFormElement>('[data-f]')!;
+    const out = root.querySelector<HTMLElement>('[data-out]')!;
+    const m = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const calc = () => {
+      const f = new FormData(form);
+      const bill = Math.max(0, Number(f.get('bill')) || 0), pct = Number(f.get('pct')), ppl = Math.min(1000, Math.max(1, Math.floor(Number(f.get('people')) || 1)));
       const tip = (bill * pct) / 100;
       let each = (bill + tip) / ppl;
       if (f.get('round')) each = Math.ceil(each);
-      out.innerHTML = `<div class="text-sm text-slate-500">${vi ? 'Mỗi người trả' : 'Each person pays'}</div><div class="text-5xl font-extrabold text-brand-700">${m(each)}</div>
+      out.innerHTML = `<div class="text-sm text-slate-500">Each person pays</div><div class="text-5xl font-extrabold text-brand-700">${m(each)}</div>
         <div class="table-wrap mt-4"><table class="data-table"><tbody>
-        <tr><td>Tip ${pct}%</td><td class="num">${m(tip)}</td></tr><tr><td>${vi ? 'Tổng' : 'Total'}</td><td class="num font-semibold">${m(bill + tip)}</td></tr>
-        ${[15, 18, 20].map((p) => `<tr><td class="text-slate-500">${vi ? 'Nếu' : 'At'} ${p}%</td><td class="num text-slate-500">${m(bill * p / 100)}</td></tr>`).join('')}
+        <tr><td>Tip ${pct}%</td><td class="num">${m(tip)}</td></tr><tr><td>Total</td><td class="num font-semibold">${m(bill + tip)}</td></tr>
+        ${[15, 18, 20].map((p) => `<tr><td class="text-slate-500">At ${p}%</td><td class="num text-slate-500">${m(bill * p / 100)}</td></tr>`).join('')}
         </tbody></table></div>
-        ${donut([{ label: vi ? 'Hóa đơn' : 'Bill', value: bill }, { label: `Tip ${pct}%`, value: tip, color: 'var(--viz-3)' }], `${pct}%`, { format: m, title: vi ? 'Cơ cấu tổng tiền' : 'What the total is made of' })}
-        ${ppl > 1 && Number.isFinite(ppl) && bill > 0 ? `<div class="mt-3 flex flex-wrap gap-1.5" role="img" aria-label="${esc(`${ppl} × ${m(each)}`)}">${Array.from({ length: Math.min(ppl, 12) }, (_, i) => `<span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">👤 ${i + 1}</span>`).join('')}${ppl > 12 ? `<span class="px-1 text-xs text-slate-500">+${ppl - 12}</span>` : ''}</div><p class="mt-1 text-xs text-slate-500">${vi ? `${ppl} người × ${m(each)}` : `${ppl} people × ${m(each)}`}</p>` : ''}`;
+        ${donut([{ label: 'Bill', value: bill }, { label: `Tip ${pct}%`, value: tip, color: 'var(--viz-3)' }], `${pct}%`, { format: m, title: 'What the total is made of' })}
+        ${ppl > 1 && bill > 0 ? `<div class="mt-3 flex flex-wrap gap-1.5" role="img" aria-label="${esc(`${ppl} × ${m(each)}`)}">${Array.from({ length: Math.min(ppl, 12) }, (_, i) => `<span class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">👤 ${i + 1}</span>`).join('')}${ppl > 12 ? `<span class="px-1 text-xs text-slate-500">+${ppl - 12}</span>` : ''}</div><p class="mt-1 text-xs text-slate-500">${ppl} people × ${m(each)}</p>` : ''}`;
     };
     form.addEventListener('input', calc);
     calc();
