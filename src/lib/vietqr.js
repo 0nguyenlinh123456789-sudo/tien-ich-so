@@ -19,6 +19,16 @@ export function cleanMemo(s) {
     .replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 25);
 }
 
+// Bổ sung (không đổi cleanMemo): cho giao diện biết nội dung có bị cắt không và phần nào bị mất.
+// 25 ký tự là mức cleanMemo đang dùng cho trường 62/08 của mã.
+export const MEMO_MAX = 25;
+export function memoInfo(s) {
+  const full = String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = cleanMemo(s);
+  return { text, length: text.length, max: MEMO_MAX, truncated: full.length > MEMO_MAX, dropped: full.slice(MEMO_MAX).trim() };
+}
+
 export function vietQr({ bin, account, amount, memo }) {
   const acc = String(account || '').replace(/\s/g, '');
   if (!/^\d{6}$/.test(String(bin))) throw new Error('bin');

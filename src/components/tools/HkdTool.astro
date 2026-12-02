@@ -1,33 +1,89 @@
 ---
-// Thuế hộ kinh doanh 2026. Logic: src/lib/hkd.js
-import { SECTORS } from '../../lib/hkd.js';
+// Thuế hộ kinh doanh 2026–2027. Logic: src/lib/hkd.js; tra ngành theo tên nghề và việc cần làm: src/lib/hkd-guide.js
+import { SECTORS, THRESHOLD, taxYears, defaultTaxYear } from '../../lib/hkd.js';
+import { BUSINESS_EXAMPLES } from '../../lib/hkd-guide.js';
 import { fmtNum } from '../../lib/format.js';
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {} } = Astro.props;
 const vi = lang === 'vi';
 // Trang "Thuế hộ kinh doanh doanh thu X" truyền { revenue, sector }; chi phí để trống như trang. Script luôn tính ngay khi tải.
 const rv = preset.revenue == null || preset.revenue === '' ? NaN : Number(preset.revenue);
+const isRecord = Number.isFinite(rv);
 const rev0 = Number.isFinite(rv) && rv >= 0 && rv <= 1e15 ? fmtNum(Math.round(rv), 'vi') : '2.000.000.000';
 const sec0 = SECTORS.some((s) => s.id === preset.sector) ? preset.sector : SECTORS[0].id;
+const years = taxYears();
+const year0 = defaultTaxYear(); // theo ngày build; script client chọn lại theo ngày xem trang
+const popular = BUSINESS_EXAMPLES.filter((b) => b.popular);
+const pctS = (x: number) => `${String(+(x * 100).toFixed(2)).replace('.', vi ? ',' : '.')}%`;
+const pill = 'block min-h-10 rounded-xl border border-slate-300 px-4 py-2 font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white';
+const chip = 'min-h-10 cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1.5 text-left text-sm text-slate-700 hover:border-brand-500 hover:bg-brand-50';
 ---
 <div data-tool="hkd" data-lang={lang} class="grid gap-5 lg:grid-cols-2">
-  <form class="card grid content-start gap-3" data-f>
+  <form class="card grid min-w-0 content-start gap-3" data-f>
     <svg class="viz-art" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><path d="M6 22 16 6h68l10 16z" fill="#2f6bff"/><path d="M6 22h88v4a11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-22 0 11 11 0 0 1-22 0z" fill="#93b8ff"/><rect x="14" y="30" width="72" height="22" fill="#eef6ff" stroke="#93b8ff" stroke-width="2"/><rect x="40" y="36" width="20" height="16" fill="#1a45b8"/><rect x="118" y="10" width="44" height="42" rx="5" fill="#fff" stroke="#cbd5e1" stroke-width="2"/><path d="M126 22h28M126 31h28M126 40h16" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/><circle cx="196" cy="30" r="20" fill="#f5b83d"/><text x="196" y="37" text-anchor="middle" font-size="20" font-weight="700" fill="#7c2d12">%</text></svg>
-    <div><label class="label">{vi ? 'Doanh thu cả năm (đồng)' : 'Annual revenue (VND)'}</label><input class="input text-lg" name="rev" data-money inputmode="numeric" value={rev0} /></div>
-    <div><label class="label">{vi ? 'Ngành nghề' : 'Business sector'}</label><select class="input" name="sector">{SECTORS.map((s) => <option value={s.id} selected={s.id === sec0}>{vi ? s.vi : s.en}</option>)}</select></div>
-    <div data-exp><label class="label">{vi ? 'Chi phí có hóa đơn cả năm (tùy chọn)' : 'Invoiced expenses per year (optional)'}</label><input class="input" name="exp" data-money inputmode="numeric" value="" /></div>
+    <div class="min-w-0"><label class="label" for="hkd-rev">{vi ? 'Doanh thu cả năm (đồng)' : 'Annual revenue (VND)'}</label><input id="hkd-rev" class="input text-lg" name="rev" data-money inputmode="numeric" autocomplete="off" value={rev0} /></div>
+    <div class="min-w-0">
+      <span class="label" id="hkd-year-l">{vi ? 'Năm tính thuế' : 'Tax year'}</span>
+      <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="hkd-year-l" data-years>
+        {years.map((y) => <label class="cursor-pointer"><input type="radio" name="year" value={y} checked={y === year0} class="peer sr-only" /><span class={pill}>{y}</span></label>)}
+      </div>
+    </div>
+    <div class="min-w-0" data-finder>
+      <label class="label" for="hkd-q">{vi ? 'Bạn kinh doanh gì?' : 'What is your business?'}</label>
+      <input id="hkd-q" type="search" class="input" data-q autocomplete="off" enterkeyhint="search" placeholder={vi ? 'Gõ: quán ăn, tạp hóa…' : 'Type: restaurant, retail…'} />
+      <div class="mt-2 flex flex-wrap gap-2" data-sug>
+        {popular.map((b) => <button type="button" class={chip} data-biz={b.id}>{vi ? b.short?.vi ?? b.vi : b.short?.en ?? b.en}</button>)}
+      </div>
+    </div>
+    <div class="min-w-0">
+      <label class="label" for="hkd-sector">{vi ? 'Nhóm ngành tính thuế' : 'Tax sector group'}</label>
+      <select id="hkd-sector" class="input w-full min-w-0" name="sector">{SECTORS.map((s) => <option value={s.id} selected={s.id === sec0}>{vi ? s.vi : s.en}</option>)}</select>
+      <div class="mt-2 text-sm" data-picked aria-live="polite"></div>
+    </div>
+    <div class="min-w-0" data-exp><label class="label" for="hkd-exp">{vi ? 'Chi phí có hóa đơn cả năm (tùy chọn)' : 'Invoiced expenses per year (optional)'}</label><input id="hkd-exp" class="input" name="exp" data-money inputmode="numeric" autocomplete="off" value="" /></div>
+    <label class="flex min-h-10 cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm" data-vatcut hidden>
+      <input type="checkbox" name="vatcut" class="mt-0.5 size-5 shrink-0" />
+      <span>{vi
+        ? 'Hàng hóa, dịch vụ của tôi được giảm thuế GTGT và có xuất hóa đơn (đang chịu thuế suất 10%, không thuộc nhóm loại trừ: viễn thông, tài chính, ngân hàng, chứng khoán, bảo hiểm, bất động sản, kim loại, khoáng sản, hàng chịu thuế tiêu thụ đặc biệt).'
+        : 'My goods/services qualify for the VAT cut and I issue invoices (10% items outside the excluded groups: telecom, finance, banking, securities, insurance, real estate, metals, mining, excise goods).'}</span>
+    </label>
   </form>
-  <div class="card" data-out></div>
+  <div class="card min-w-0" data-out></div>
 </div>
 
+<details class="card mt-5" open={!isRecord}>
+  <summary class="cursor-pointer font-semibold">{vi ? 'Bảng tỷ lệ thuế hộ kinh doanh theo ngành nghề' : 'Household business tax rates by sector'}</summary>
+  <div class="table-wrap mt-3">
+    <table class="data-table">
+      <thead><tr><th>{vi ? 'Nhóm ngành (ví dụ)' : 'Sector (examples)'}</th><th class="num">{vi ? 'GTGT' : 'VAT'}</th><th class="num">{vi ? 'TNCN' : 'PIT'}</th></tr></thead>
+      <tbody>
+        {SECTORS.map((s) => {
+          const ex = BUSINESS_EXAMPLES.filter((b) => b.sector === s.id).map((b) => (vi ? b.vi : b.en));
+          return <tr><td><b>{vi ? s.vi : s.en}</b>{ex.length > 0 && <span class="mt-1 block text-xs text-slate-500">{ex.join('; ')}</span>}</td><td class="num">{pctS(s.vat)}</td><td class="num">{pctS(s.pit)}</td></tr>;
+        })}
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-3 text-xs text-slate-500">{vi
+    ? `Doanh thu năm từ ${fmtNum(THRESHOLD, 'vi')} đ trở xuống không phải nộp hai loại thuế này. GTGT tính trên toàn bộ doanh thu; TNCN theo tỷ lệ tính trên phần doanh thu vượt 1 tỷ đồng (doanh thu đến 3 tỷ được chọn cách này hoặc 15% × (doanh thu − chi phí); trên 3 tỷ: 17%, trên 50 tỷ: 20% × (doanh thu − chi phí)). Căn cứ: điểm b khoản 2 Điều 12 Luật Thuế GTGT 48/2024/QH15 và Phụ lục I Thông tư 69/2025/TT-BTC; Điều 7 Luật Thuế TNCN 109/2025/QH15; ngưỡng 1 tỷ theo NĐ 141/2026/NĐ-CP. Tỷ lệ GTGT của nhóm nội dung số là ước tính.`
+    : `Annual revenue up to VND ${fmtNum(THRESHOLD, 'vi')} is exempt from both taxes. VAT applies to total revenue; rate-based PIT applies to revenue above 1 bn (up to 3 bn you may instead choose 15% × (revenue − expenses); above 3 bn: 17%, above 50 bn: 20%). Sources: VAT Law 48/2024/QH15 Art. 12(2)(b) and Circular 69/2025/TT-BTC Annex I; PIT Law 109/2025/QH15 Art. 7; Decree 141/2026/ND-CP.`}</p>
+</details>
+
 <script>
-  import { hkdTax, THRESHOLD } from '../../lib/hkd.js';
+  import { hkdTax, THRESHOLD, SECTORS, defaultTaxYear, taxYears } from '../../lib/hkd.js';
+  import { findBusiness, getBusiness, hkdDuties } from '../../lib/hkd-guide.js';
+  import { escapeHtml } from '../../lib/format.js';
   import { bars, donut, flow } from '../../lib/viz.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="hkd"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
     const out = root.querySelector<HTMLElement>('[data-out]')!;
+    const sectorSel = form.querySelector<HTMLSelectElement>('[name="sector"]')!;
+    const qIn = form.querySelector<HTMLInputElement>('[data-q]')!;
+    const sug = form.querySelector<HTMLElement>('[data-sug]')!;
+    const picked = form.querySelector<HTMLElement>('[data-picked]')!;
+    const vatBox = form.querySelector<HTMLElement>('[data-vatcut]')!;
     const n = (x: number) => (Number.isFinite(x) ? Math.round(x) : 0).toLocaleString('vi-VN');
     const pct = (x: number) => (x * 100).toLocaleString(vi ? 'vi-VN' : 'en-US', { maximumFractionDigits: 2 }) + '%';
     const money = (k: string) => Number(String(new FormData(form).get(k) ?? '').replace(/\D/g, '').slice(0, 15)) || 0;
@@ -35,25 +91,108 @@ const sec0 = SECTORS.some((s) => s.id === preset.sector) ? preset.sector : SECTO
     const note = (s: string) => `<p class="mt-3 text-xs text-slate-500">${s}</p>`;
     const row = (l: string, v: string, b = false) => `<div class="flex justify-between gap-3 py-1 text-sm ${b ? 'font-semibold' : ''}"><span class="min-w-0 break-words">${l}</span><span class="shrink-0 whitespace-nowrap">${v}</span></div>`;
     const d = vi ? ' đ' : ' VND';
+    const L = (o: { vi: string; en: string }) => (vi ? o.vi : o.en);
+
+    // HTML tĩnh build sẵn: chọn lại năm tính thuế theo ngày xem trang; sau 2027 thêm năm hiện tại (không còn mức giảm).
+    const yearsBox = form.querySelector<HTMLElement>('[data-years]')!;
+    for (const y of taxYears()) {
+      if (form.querySelector(`input[name="year"][value="${y}"]`)) continue;
+      const lab = yearsBox.querySelector('label')!.cloneNode(true) as HTMLElement;
+      const inp = lab.querySelector('input')!;
+      inp.value = String(y); inp.checked = false;
+      lab.querySelector('span')!.textContent = String(y);
+      yearsBox.appendChild(lab);
+    }
+    const defYear = form.querySelector<HTMLInputElement>(`input[name="year"][value="${defaultTaxYear()}"]`);
+    if (defYear) defYear.checked = true;
+
+    // ---- Tra nhóm ngành theo tên nghề ----
+    let pickedId = '';
+    const chipCls = sug.querySelector('button')?.className || '';
+    const renderSug = () => {
+      const list = findBusiness(qIn.value, 6);
+      sug.innerHTML = list.length
+        ? list.map((b: any) => `<button type="button" class="${chipCls}" data-biz="${escapeHtml(b.id)}">${escapeHtml(qIn.value.trim() ? L(b) : (b.short ? L(b.short) : L(b)))}</button>`).join('')
+        : `<p class="text-sm text-slate-600">${vi ? 'Chưa có nghề này trong danh mục đã đối chiếu. Hãy chọn nhóm ngành ở ô dưới hoặc hỏi cơ quan thuế quản lý.' : 'Not in the verified list. Pick a sector group below or ask your tax office.'}</p>`;
+    };
+    const renderPicked = () => {
+      const s = SECTORS.find((x) => x.id === sectorSel.value) ?? SECTORS[0];
+      const b: any = pickedId ? getBusiness(pickedId) : null;
+      const rates = `${vi ? 'GTGT' : 'VAT'} <b>${pct(s.vat)}</b> ${vi ? 'doanh thu' : 'of revenue'} · ${vi ? 'TNCN' : 'PIT'} <b>${pct(s.pit)}</b> ${vi ? 'phần doanh thu vượt 1 tỷ' : 'of revenue above 1 bn'}`;
+      if (b && !b.sector) {
+        picked.innerHTML = `<div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900"><b>${escapeHtml(L(b))}</b>: ${escapeHtml(L(b.note))}<span class="mt-1 block text-xs">${escapeHtml(b.cite)}</span></div>`;
+        return;
+      }
+      picked.innerHTML = (b && b.sector === s.id
+        ? `<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900"><b>${escapeHtml(L(b))}</b> → ${vi ? 'nhóm' : 'group'} “${escapeHtml(L(s))}”<span class="mt-1 block">${rates}</span><span class="mt-1 block text-xs">${vi ? 'Căn cứ' : 'Source'}: ${escapeHtml(b.cite)}</span>${b.note ? `<span class="mt-1 block text-xs">${escapeHtml(L(b.note))}</span>` : ''}</div>`
+        : `<div class="text-slate-600">${rates}</div>`);
+    };
+    sug.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-biz]');
+      if (!btn) return;
+      const b: any = getBusiness(btn.dataset.biz || '');
+      if (!b) return;
+      pickedId = b.id;
+      if (b.sector) sectorSel.value = b.sector;
+      renderPicked();
+      calc();
+    });
+    qIn.addEventListener('input', (e) => { e.stopPropagation(); renderSug(); });
+    qIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sug.querySelector<HTMLElement>('[data-biz]')?.click(); } });
+    sectorSel.addEventListener('change', () => {
+      const b: any = pickedId ? getBusiness(pickedId) : null;
+      if (!b || b.sector !== sectorSel.value) pickedId = '';
+      renderPicked();
+    });
 
     const calc = () => {
-      const sector = String(new FormData(form).get('sector'));
-      const r = hkdTax(money('rev'), sector, money('exp'));
+      const f = new FormData(form);
+      const sector = String(f.get('sector'));
+      const year = Number(f.get('year')) || defaultTaxYear();
+      const r = hkdTax(money('rev'), sector, money('exp'), { year, vatCut: f.get('vatcut') === 'on' });
       root.querySelector<HTMLElement>('[data-exp]')!.hidden = !!r.sector.rent || r.revenue <= THRESHOLD;
-      let h = `<div class="text-sm text-slate-500">${vi ? 'Tổng thuế phải nộp / năm' : 'Total tax per year'}</div><div class="text-4xl font-extrabold text-brand-700">${n(r.total)}${d}</div><div class="mt-1 text-sm text-slate-600">≈ ${n(r.monthly)}${d}${vi ? '/tháng' : '/month'}</div>`;
+      vatBox.hidden = !r.vatCutAvailable || r.exempt;
+      let h = `<div class="text-sm text-slate-500">${vi ? `Tổng thuế phải nộp năm ${r.year}` : `Total tax for ${r.year}`}</div><div class="text-4xl font-extrabold text-brand-700">${n(r.total)}${d}</div>`;
+      if (!r.exempt) h += `<div class="mt-1 text-sm text-slate-600">≈ ${n(r.quarterly)}${d}${vi ? '/quý' : '/quarter'} · ≈ ${n(r.monthly)}${d}${vi ? '/tháng' : '/month'}</div>`;
       if (r.missingExpenses) h += `<div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800">${vi ? 'Doanh thu trên 3 tỷ bắt buộc tính theo thu nhập – nhập chi phí có hóa đơn để ra số đúng' : 'Revenue above 3 bn must use the income method – enter invoiced expenses for an accurate figure'}</div>`;
+      const cutPct = pct(r.cutRate);
       if (r.exempt) {
         h += note(vi ? `Doanh thu ≤ ${n(THRESHOLD)} đ/năm: không phải nộp thuế GTGT và thuế TNCN.` : `Revenue ≤ ${n(THRESHOLD)} VND/year: no VAT and no PIT.`);
       } else {
-        const cutPct = pct(r.cutRate);
-        h += `<div class="mt-4 border-t pt-2">${row(vi ? 'Thuế GTGT' : 'VAT', `${n(r.vat)}${d}`)}`
+        h += `<div class="mt-4 border-t pt-2">`
+          + (r.vatCutAmt > 0
+            ? row(vi ? `Thuế GTGT theo tỷ lệ ${pct(r.sector.vat)}` : `VAT at ${pct(r.sector.vat)}`, `${n(r.vatBefore)}${d}`)
+              + row(vi ? `Giảm 20% tỷ lệ GTGT (NĐ 174/2025/NĐ-CP)` : `20% VAT-rate cut (Decree 174/2025)`, `−${n(r.vatCutAmt)}${d}`)
+              + row(vi ? `Thuế GTGT phải nộp (${pct(r.vatRate)})` : `VAT payable (${pct(r.vatRate)})`, `${n(r.vat)}${d}`, true)
+            : row(vi ? `Thuế GTGT (${pct(r.sector.vat)})` : `VAT (${pct(r.sector.vat)})`, `${n(r.vat)}${d}`))
           + (r.pitCut > 0
             ? row(vi ? 'Thuế TNCN trước giảm' : 'PIT before reduction', `${n(r.pitBefore)}${d}`)
               + row(vi ? `Giảm ${cutPct} TNCN năm ${r.year} (NQ 43/2026/QH16)` : `${cutPct} PIT cut for ${r.year} (Res. 43/2026/QH16)`, `−${n(r.pitCut)}${d}`)
               + row(vi ? 'Thuế TNCN phải nộp' : 'PIT payable', `${n(r.pit)}${d}`, true)
             : row(vi ? 'Thuế TNCN' : 'PIT', `${n(r.pit)}${d}`))
           + `</div>`;
+        if (r.vatCutAvailable && !r.vatCutRate) {
+          const alt = hkdTax(r.revenue, sector, r.expenses, { year, vatCut: true });
+          h += `<div class="mt-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">${vi
+            ? `Chưa tính mức giảm 20% tỷ lệ thuế GTGT của năm ${r.year} (NĐ 174/2025/NĐ-CP, đến hết 31/12/2026). Nếu hàng hóa, dịch vụ của bạn thuộc diện giảm và có xuất hóa đơn, tích ô “được giảm thuế GTGT”: GTGT còn <b>${n(alt.vat)}${d}</b>, tổng thuế <b>${n(alt.total)}${d}</b>.`
+            : `The ${r.year} 20% VAT-rate cut (Decree 174/2025, until 31 Dec 2026) is not applied. If your goods/services qualify and you issue invoices, tick the VAT-cut box: VAT becomes <b>${n(alt.vat)}${d}</b>, total <b>${n(alt.total)}${d}</b>.`}</div>`;
+        } else if (!r.vatCutAvailable && !r.sector.noVatCut && r.year > 2026) {
+          h += note(vi
+            ? `Năm ${r.year}: mức giảm thuế GTGT theo NQ 204/2025/QH15 hết hạn ngày 31/12/2026 và chưa có văn bản gia hạn, nên GTGT tính theo tỷ lệ gốc ${pct(r.sector.vat)}.`
+            : `${r.year}: the VAT cut under Resolution 204/2025/QH15 expires on 31 Dec 2026 with no extension issued, so VAT uses the standard ${pct(r.sector.vat)} rate.`);
+        }
         if (r.cutLost) h += `<div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">${vi ? `Doanh thu năm trên 10 tỷ: không được giảm 30% TNCN năm ${r.year}. Nếu các kỳ trước đã tạm giảm thì phải nộp bổ sung, kê khai điều chỉnh theo Mẫu số 03 NĐ 398/2026/NĐ-CP.` : `Revenue above 10 bn: no 30% PIT cut for ${r.year}. Any cut already claimed must be repaid (Form 03, Decree 398/2026/ND-CP).`}</div>`;
+      }
+
+      // Việc cần làm: nghĩa vụ kê khai, hóa đơn, cách nhận mức giảm – mỗi dòng kèm căn cứ.
+      const duties = hkdDuties(r);
+      if (duties.length) {
+        h += `<div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3"><div class="font-semibold text-slate-900">${vi ? 'Việc cần làm' : 'What you need to do'}</div><ul class="mt-2 grid gap-2">`
+          + duties.map((x: any) => `<li class="text-sm text-slate-800"><span class="mr-1 text-brand-700">▸</span>${escapeHtml(L(x))}<span class="mt-0.5 block text-xs text-slate-500">${escapeHtml(x.cite)}${x.form ? ` · <a class="inline-block py-1 font-semibold text-brand-700 underline" href="/bieu-mau-nha-nuoc#${escapeHtml(x.form)}">${vi ? 'Mẫu chính thức' : 'Official form'} →</a>` : ''}</span></li>`).join('')
+          + `</ul></div>`;
+      }
+
+      if (!r.exempt) {
         h += donut([
           { label: vi ? 'Thuế GTGT' : 'VAT', value: r.vat, color: 'var(--viz-1)' },
           { label: vi ? 'Thuế TNCN' : 'PIT', value: r.pit, color: 'var(--viz-3)' }
@@ -64,14 +203,16 @@ const sec0 = SECTORS.some((s) => s.id === preset.sector) ? preset.sector : SECTO
         ], { title: vi ? `So sánh thuế TNCN 2 phương án${r.pitCut > 0 ? ' (trước giảm)' : ''}` : `PIT under the 2 methods${r.pitCut > 0 ? ' (before the cut)' : ''}`, format: (v: number) => `${n(v)}${d}` });
         h += flow([
           { title: vi ? 'Doanh thu cả năm' : 'Annual revenue', text: `${n(r.revenue)}${d}` },
-          { title: vi ? 'Thuế GTGT' : 'VAT', text: `${n(r.revenue)} × ${pct(r.sector.vat)} = ${n(r.vat)}${d}` },
+          { title: vi ? 'Thuế GTGT' : 'VAT', text: r.vatCutAmt > 0
+            ? `${n(r.revenue)} × ${pct(r.sector.vat)} × (1 − 20%) = ${n(r.vat)}${d}`
+            : `${n(r.revenue)} × ${pct(r.sector.vat)} = ${n(r.vat)}${d}` },
           { title: vi ? (r.pitCut > 0 ? 'Thuế TNCN trước giảm' : 'Thuế TNCN') : (r.pitCut > 0 ? 'PIT before the cut' : 'PIT'), text: (r.mode === 'rent' || (r.mode === 'choice' && r.lower === 'rate'))
             ? `(${n(r.revenue)} − ${n(THRESHOLD)}) × ${pct(r.sector.pit)} = ${n(r.pitBefore)}${d}`
             : `max(0, ${n(r.revenue)} − ${n(r.expenses)}) × ${pct(r.incomeRate ?? 0.15)} = ${n(r.pitBefore)}${d}` },
           ...(r.pitCut > 0 ? [{ title: vi ? `Giảm ${cutPct} TNCN (NQ 43/2026/QH16)` : `${cutPct} PIT cut (Res. 43/2026/QH16)`, text: `${n(r.pitBefore)} − ${n(r.pitBefore)} × ${cutPct} = ${n(r.pit)}${d}` }] : []),
           { title: vi ? 'Tổng thuế phải nộp' : 'Total tax', text: `${n(r.vat)} + ${n(r.pit)} = ${n(r.total)}${d}` }
         ], { title: vi ? 'Cách tính' : 'How it is calculated' });
-        h += note((vi ? `GTGT = ${n(r.revenue)} × ${pct(r.sector.vat)}` : `VAT = ${n(r.revenue)} × ${pct(r.sector.vat)}`) + (r.sector.vatEst ? (vi ? ' (tỷ lệ ước tính)' : ' (estimated rate)') : '') + (vi ? '. Ước tính trên toàn bộ doanh thu theo phương pháp trực tiếp, Luật Thuế GTGT 48/2024/QH15.' : '. Estimated on total revenue, direct method, VAT Law 48/2024/QH15.'));
+        h += note((vi ? `GTGT = ${n(r.revenue)} × ${pct(r.vatRate)}` : `VAT = ${n(r.revenue)} × ${pct(r.vatRate)}`) + (r.sector.vatEst ? (vi ? ' (tỷ lệ ước tính)' : ' (estimated rate)') : '') + (vi ? '. Ước tính trên toàn bộ doanh thu theo phương pháp trực tiếp (điểm b khoản 2 Điều 12 Luật Thuế GTGT 48/2024/QH15; Phụ lục I Thông tư 69/2025/TT-BTC). Hàng hóa, dịch vụ không chịu thuế GTGT thì không tính phần này.' : '. Estimated on total revenue, direct method (VAT Law 48/2024/QH15 Art. 12(2)(b); Circular 69/2025/TT-BTC Annex I). VAT-exempt goods and services are not included.'));
         if (r.mode === 'rent') {
           h += note(vi ? `TNCN = (${n(r.revenue)} − ${n(THRESHOLD)}) × 5%. Cho thuê bất động sản không áp dụng phương pháp thu nhập (khoản 4 Điều 7 Luật 109/2025/QH15).` : `PIT = (revenue − 1 bn) × 5%. Real-estate leasing has no income method (Law 109/2025/QH15, Art. 7(4)).`);
         } else if (r.mode === 'choice') {
@@ -84,15 +225,17 @@ const sec0 = SECTORS.some((s) => s.id === preset.sector) ? preset.sector : SECTO
           h += note(vi ? `Doanh thu trên 3 tỷ: bắt buộc tính theo thu nhập. TNCN = max(0, ${n(r.revenue)} − ${n(r.expenses)}) × ${pct(r.incomeRate!)}${r.revenue > 50_000_000_000 ? ' (doanh thu trên 50 tỷ)' : ''}.` : `Revenue above 3 bn: income method required. PIT = (revenue − expenses) × ${pct(r.incomeRate!)}.`);
         }
         if (r.pitCut > 0) h += note(vi
-          ? `Năm ${r.year}, doanh thu không quá 10 tỷ: được giảm ${cutPct} số thuế TNCN phải nộp, áp dụng cho mọi phương pháp tính (NQ 43/2026/QH16; Điều 2 NĐ 398/2026/NĐ-CP). Với hộ kinh doanh, NQ 43/2026/QH16 chỉ giảm thuế TNCN, không giảm thuế GTGT. Kê khai theo Mẫu số 01 cùng hồ sơ khai thuế; quý đã khai mà chưa kê khai số được giảm thì khai điều chỉnh, bổ sung hồ sơ đã khai hoặc xác định số được giảm khi quyết toán thuế năm (Điều 2 khoản 4 điểm d NĐ 398/2026/NĐ-CP).`
-          : `For ${r.year}, revenue up to 10 bn: PIT payable is cut by ${cutPct} under every method (Res. 43/2026/QH16; Decree 398/2026/ND-CP Art. 2). For households, Res. 43/2026/QH16 cuts PIT only, not VAT. Declare it on Form 01 with the tax return; for quarters already filed without the cut, amend the return or claim the cut at the annual settlement (Decree 398/2026/ND-CP Art. 2(4)(d)).`);
+          ? `Năm ${r.year}, doanh thu không quá 10 tỷ: được giảm ${cutPct} số thuế TNCN phải nộp, áp dụng cho mọi phương pháp tính, kể cả cho thuê bất động sản (NQ 43/2026/QH16; Điều 2 và Mẫu số 01 NĐ 398/2026/NĐ-CP). Với hộ kinh doanh, NQ 43/2026/QH16 chỉ giảm thuế TNCN, không giảm thuế GTGT. Kê khai theo Mẫu số 01 cùng hồ sơ khai thuế; quý đã khai mà chưa kê khai số được giảm thì khai điều chỉnh, bổ sung hồ sơ đã khai hoặc xác định số được giảm khi quyết toán thuế năm (Điều 2 khoản 4 điểm d NĐ 398/2026/NĐ-CP).`
+          : `For ${r.year}, revenue up to 10 bn: PIT payable is cut by ${cutPct} under every method, property leasing included (Res. 43/2026/QH16; Decree 398/2026/ND-CP Art. 2 and Form 01). For households, Res. 43/2026/QH16 cuts PIT only, not VAT. Declare it on Form 01 with the tax return; for quarters already filed without the cut, amend the return or claim the cut at the annual settlement (Decree 398/2026/ND-CP Art. 2(4)(d)).`);
       }
-      h += `<details class="mt-3 text-xs text-slate-500"><summary class="cursor-pointer">${vi ? 'Căn cứ pháp lý' : 'Legal basis'}</summary><p class="mt-1">${vi ? 'Từ 01/01/2026 bỏ thuế khoán và bỏ lệ phí môn bài (Điều 10 NQ 198/2025/QH15). Điều 7 Luật Thuế TNCN 109/2025/QH15; ngưỡng 1 tỷ theo NĐ 141/2026/NĐ-CP; Luật Thuế GTGT 48/2024/QH15. Giảm 30% thuế TNCN kỳ tính thuế 2026, 2027 cho cá nhân kinh doanh có doanh thu năm không quá 10 tỷ: Điều 1 NQ 43/2026/QH16 (hiệu lực 24/8/2026), Điều 2 NĐ 398/2026/NĐ-CP (hiệu lực 29/10/2026); vượt 10 tỷ phải nộp lại số đã giảm (Mẫu số 03).' : 'Presumptive tax and business licence fee abolished from 01/01/2026 (Resolution 198/2025/QH15, Art. 10). PIT Law 109/2025/QH15 Art. 7; 1 bn threshold per Decree 141/2026/ND-CP; VAT Law 48/2024/QH15. 30% PIT cut for tax years 2026 and 2027 when annual revenue is up to 10 bn: Resolution 43/2026/QH16 Art. 1 (effective 24/8/2026), Decree 398/2026/ND-CP Art. 2 (effective 29/10/2026); above 10 bn the cut must be repaid (Form 03).'}</p></details>`;
+      h += `<details class="mt-3 text-xs text-slate-500"><summary class="cursor-pointer py-2">${vi ? 'Căn cứ pháp lý' : 'Legal basis'}</summary><p class="mt-1">${vi ? 'Từ 01/01/2026 bỏ thuế khoán và bỏ lệ phí môn bài (Điều 10 NQ 198/2025/QH15). Điều 7 Luật Thuế TNCN 109/2025/QH15; ngưỡng 1 tỷ và hóa đơn điện tử theo NĐ 68/2026/NĐ-CP sửa bởi NĐ 141/2026/NĐ-CP (hiệu lực 01/01/2026); Luật Thuế GTGT 48/2024/QH15, Phụ lục I Thông tư 69/2025/TT-BTC; hồ sơ khai thuế theo Thông tư 18/2026/TT-BTC. Giảm 20% tỷ lệ GTGT: Điều 1 NĐ 174/2025/NĐ-CP (01/7/2025 – 31/12/2026). Giảm 30% thuế TNCN kỳ tính thuế 2026, 2027 cho cá nhân kinh doanh có doanh thu năm không quá 10 tỷ: Điều 1 NQ 43/2026/QH16 (hiệu lực 24/8/2026), Điều 2 NĐ 398/2026/NĐ-CP (hiệu lực 29/10/2026); vượt 10 tỷ phải nộp lại số đã giảm (Mẫu số 03).' : 'Presumptive tax and business licence fee abolished from 01/01/2026 (Resolution 198/2025/QH15, Art. 10). PIT Law 109/2025/QH15 Art. 7; 1 bn threshold and e-invoice duty per Decree 68/2026/ND-CP as amended by Decree 141/2026/ND-CP; VAT Law 48/2024/QH15 and Circular 69/2025/TT-BTC Annex I; returns per Circular 18/2026/TT-BTC. 20% VAT-rate cut: Decree 174/2025/ND-CP Art. 1 (1 Jul 2025 – 31 Dec 2026). 30% PIT cut for tax years 2026 and 2027 when annual revenue is up to 10 bn: Resolution 43/2026/QH16 Art. 1 (effective 24/8/2026), Decree 398/2026/ND-CP Art. 2 (effective 29/10/2026); above 10 bn the cut must be repaid (Form 03).'}</p></details>`;
       h += `<p class="mt-3 text-xs font-semibold text-amber-700">${vi ? 'Kết quả ước tính, đối chiếu với cơ quan thuế trước khi kê khai.' : 'Estimate only; confirm with the tax authority before filing.'}</p>`;
       out.innerHTML = h;
     };
+    form.addEventListener('submit', (e) => e.preventDefault());
     form.addEventListener('input', calc);
     form.addEventListener('change', calc);
+    renderPicked();
     calc();
   });
 </script>

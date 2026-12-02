@@ -30,7 +30,9 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
       <div class="min-w-0"><label class="label" for="qr-acc">{vi ? 'Số tài khoản nhận tiền' : 'Receiving account number'}</label><input id="qr-acc" class="input w-full min-w-0" name="acc" inputmode="numeric" autocomplete="off" placeholder={vi ? 'Ví dụ: 0123456789' : 'e.g. 0123456789'} /></div>
       <div class="min-w-0"><label class="label" for="qr-name">{vi ? 'Tên chủ tài khoản (hiện dưới mã, không bắt buộc)' : 'Account holder (shown under the code, optional)'}</label><input id="qr-name" class="input w-full min-w-0" name="holder" autocomplete="off" placeholder="NGUYEN VAN A" /></div>
       <div class="min-w-0"><label class="label" for="qr-amt">{vi ? 'Số tiền (để trống = người chuyển tự nhập)' : 'Amount (blank = payer enters it)'}</label><input id="qr-amt" class="input w-full min-w-0" name="amount" inputmode="numeric" autocomplete="off" placeholder={vi ? 'Ví dụ: 150.000' : 'e.g. 150000'} /></div>
-      <div class="min-w-0"><label class="label" for="qr-memo">{vi ? 'Nội dung chuyển khoản' : 'Transfer note'}</label><input id="qr-memo" class="input w-full min-w-0" name="memo" maxlength="60" autocomplete="off" placeholder={vi ? 'Ví dụ: Thanh toan don hang 123' : 'e.g. Order 123'} /></div>
+      <div class="min-w-0"><label class="label" for="qr-memo">{vi ? 'Nội dung chuyển khoản' : 'Transfer note'}</label><input id="qr-memo" class="input w-full min-w-0" name="memo" maxlength="60" autocomplete="off" aria-describedby="qr-memo-info" placeholder={vi ? 'Ví dụ: DH123 Nguyen Van A' : 'e.g. ORDER123 John'} />
+        <p id="qr-memo-info" class="mt-1 text-xs text-slate-500" data-memo-info aria-live="polite"></p></div>
+      <div class="min-w-0"><label class="label" for="qr-shop">{vi ? 'Tên cửa hàng (in trên bảng QR, không bắt buộc)' : 'Shop name (printed on the QR card, optional)'}</label><input id="qr-shop" class="input w-full min-w-0" name="shop" maxlength="40" autocomplete="off" placeholder={vi ? 'Ví dụ: Tạp hóa Cô Ba' : 'e.g. Corner Shop'} /></div>
     </div>
     <div class="hidden min-w-0" data-text><label class="label" for="qr-text">{vi ? 'Link hoặc nội dung' : 'Link or text'}</label><textarea id="qr-text" class="input min-h-28 w-full min-w-0" name="text" maxlength="1200" placeholder="https://">{vi ? '' : 'https://example.com'}</textarea></div>
     <div class="hidden grid gap-3" data-wifi>
@@ -45,7 +47,8 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
 
 <script>
   import qrcode from 'qrcode-generator';
-  import { vietQr, cleanMemo, BANKS } from '../../lib/vietqr.js';
+  import { vietQr, cleanMemo, memoInfo, BANKS } from '../../lib/vietqr.js';
+  import { CARD_FORMATS, getCardFormat, qrCardLines, qrCardLayout, qrCardSheet, qrCellSize } from '../../lib/qr-card.js';
   import { escapeHtml } from '../../lib/format.js';
   import { gate } from '../../scripts/download-gate.js';
 
@@ -61,6 +64,28 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
     const hint = (s: string) => `<div class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-600">${s}</div>`;
     const wifiEsc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
     let payload = '', fileName = 'ma-qr', payloadMode = '';
+    // Bảng QR in quầy: dữ liệu lấy từ chính các ô người dùng nhập (không có tài khoản mặc định).
+    let cardFmt = CARD_FORMATS[0].id;
+    let cardData = { shop: '', bank: '', account: '', holder: '', amount: 0, memo: '' };
+    const memoEl = form.querySelector<HTMLElement>('[data-memo-info]');
+    // Cảnh báo khi nội dung chuyển khoản bị cắt còn 25 ký tự (mã đơn ở cuối sẽ mất).
+    const showMemoInfo = () => {
+      if (!memoEl) return;
+      const raw = get('memo');
+      const mi = memoInfo(raw);
+      if (!raw.trim()) {
+        memoEl.className = 'mt-1 text-xs text-slate-500';
+        memoEl.textContent = vi ? `Mã chỉ ghi được ${mi.max} ký tự không dấu. Nên đưa mã đơn lên đầu.` : `The code holds ${mi.max} unaccented characters. Put the order code first.`;
+      } else if (mi.truncated) {
+        memoEl.className = 'mt-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-800';
+        memoEl.textContent = vi
+          ? `Quá ${mi.max} ký tự: mã chỉ ghi “${mi.text}”, phần “${mi.dropped}” bị cắt. Hãy rút gọn và đưa mã đơn lên đầu.`
+          : `Over ${mi.max} characters: the code keeps “${mi.text}” and drops “${mi.dropped}”. Shorten it and put the order code first.`;
+      } else {
+        memoEl.className = 'mt-1 text-xs text-slate-500';
+        memoEl.textContent = vi ? `Mã sẽ ghi: “${mi.text}” (${mi.length}/${mi.max} ký tự, đã bỏ dấu).` : `The code will carry: “${mi.text}” (${mi.length}/${mi.max} characters, accents removed).`;
+      }
+    };
     // Chỉ nhớ ngân hàng đã chọn trên trình duyệt này (không nhớ số tài khoản: máy dùng chung dễ in nhầm TK người khác).
     const BANK_KEY = 'qr-last-bank';
     const bankSel = form.querySelector<HTMLSelectElement>('[name="bin"]')!;
@@ -82,6 +107,7 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
       show('[data-bank]', mode === 'bank'); show('[data-text]', mode === 'text'); show('[data-wifi]', mode === 'wifi');
       let caption = '';
       payloadMode = '';
+      showMemoInfo();
       try {
         if (mode === 'bank') {
           const acc = get('acc').replace(/\s/g, '');
@@ -100,8 +126,10 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
             + `<div class="font-bold">${escapeHtml(bank)} · ${escapeHtml(acc)}</div>`
             + (holder ? `<div>${escapeHtml(holder.toUpperCase())}</div>` : '')
             + (amount > 0 ? `<div class="text-lg font-extrabold text-brand-700">${amount.toLocaleString('vi-VN')} đ</div>` : '')
-            + (cleanMemo(get('memo')) ? `<div class="text-sm text-slate-500">${vi ? 'Nội dung' : 'Note'}: ${escapeHtml(cleanMemo(get('memo')))}</div>` : '');
+            + (cleanMemo(get('memo')) ? `<div class="text-sm text-slate-500">${vi ? 'Nội dung' : 'Note'}: ${escapeHtml(cleanMemo(get('memo')))}</div>` : '')
+            + (memoInfo(get('memo')).truncated ? `<div class="text-xs font-semibold text-amber-700">${vi ? 'Nội dung đã bị cắt còn 25 ký tự' : 'Note cut to 25 characters'}</div>` : '');
           fileName = `vietqr-${acc}`;
+          cardData = { shop: get('shop').trim(), bank, account: acc, holder, amount, memo: cleanMemo(get('memo')) };
         } else if (mode === 'text') {
           const t = get('text').trim();
           if (!t || t === 'https://') { out.innerHTML = hint(vi ? 'Nhập link hoặc nội dung.' : 'Enter a link or text.'); payload = ''; return; }
@@ -119,15 +147,83 @@ const blk = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
         out.innerHTML = `<div class="w-full max-w-72 rounded-xl bg-white p-2">${q.createSvgTag({ cellSize: 6, margin: 4, scalable: true })}</div>`
           + `<div class="grid gap-1 text-center">${caption}</div>`
           + `<div class="flex flex-wrap justify-center gap-2"><button type="button" class="btn-primary px-4 py-2 text-sm font-bold" data-png>⬇️ ${vi ? 'Tải ảnh QR sắc nét (.PNG)' : 'Download High-Res QR (.PNG)'}</button></div>`
-          + (mode === 'bank' ? `<p class="text-xs text-slate-500">${vi ? 'Hãy quét thử bằng app ngân hàng của bạn và kiểm tra đúng tên người nhận trước khi in hoặc gửi đi.' : 'Scan it with your banking app and check the recipient name before printing or sharing.'}</p>` : '');
+          + (mode === 'bank'
+            ? `<div class="grid w-full max-w-sm gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">`
+              + `<label class="text-sm font-semibold text-slate-800" for="qr-cardfmt">${vi ? 'Bảng QR in quầy (có ngân hàng, số tài khoản, tên, số tiền)' : 'Printable QR card (bank, account, holder, amount)'}</label>`
+              + `<select id="qr-cardfmt" class="input w-full min-w-0" data-cardfmt>${CARD_FORMATS.map((f: any) => `<option value="${escapeHtml(f.id)}"${f.id === cardFmt ? ' selected' : ''}>${escapeHtml(vi ? f.vi : f.en)}</option>`).join('')}</select>`
+              + `<button type="button" class="btn-ghost w-full px-4 py-2 text-sm font-bold" data-card>🖨️ ${vi ? 'Tải bảng QR in quầy (.PNG)' : 'Download printable QR card (.PNG)'}</button>`
+              + `</div>`
+              + `<p class="text-xs text-slate-500">${vi ? 'Hãy quét thử bằng app ngân hàng của bạn và kiểm tra đúng tên người nhận trước khi in hoặc gửi đi.' : 'Scan it with your banking app and check the recipient name before printing or sharing.'}</p>`
+            : '');
       } catch {
         out.innerHTML = hint(vi ? 'Nội dung quá dài để tạo mã QR.' : 'Content is too long for a QR code.'); payload = '';
       }
     };
 
+    // Vẽ bảng QR lên canvas theo bố cục của src/lib/qr-card.js rồi tải về dạng PNG.
+    const downloadCard = () => {
+      const q = draw(payload);
+      const sheet = qrCardSheet(cardFmt);
+      const c = document.createElement('canvas');
+      c.width = sheet.w; c.height = sheet.h;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      const family = getComputedStyle(document.body).fontFamily || 'sans-serif';
+      const font = (weight: number, size: number) => `${weight} ${size}px ${family}`;
+      const lines = qrCardLines({ ...cardData, lang: vi ? 'vi' : 'en' });
+      const nMod = q.getModuleCount(), margin = 2;
+      for (const cell of sheet.cells) {
+        const lay = qrCardLayout(cell.w, cell.h, lines);
+        ctx.save();
+        ctx.translate(cell.x, cell.y);
+        // Khung bảng
+        const m = Math.round(lay.pad * 0.45);
+        ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = Math.max(2, Math.round(cell.w * 0.003));
+        ctx.beginPath();
+        if (typeof (ctx as any).roundRect === 'function') (ctx as any).roundRect(m, m, cell.w - m * 2, cell.h - m * 2, Math.round(lay.pad * 0.4));
+        else ctx.rect(m, m, cell.w - m * 2, cell.h - m * 2);
+        ctx.stroke();
+        // Mã QR: mô-đun kích thước nguyên để in không nhòe
+        const cs = qrCellSize(lay.qr.size, nMod, margin);
+        const total = cs * (nMod + margin * 2);
+        const ox = lay.qr.x + Math.floor((lay.qr.size - total) / 2) + cs * margin;
+        const oy = lay.qr.y + Math.floor((lay.qr.size - total) / 2) + cs * margin;
+        ctx.fillStyle = '#000';
+        for (let r = 0; r < nMod; r++) for (let k = 0; k < nMod; k++) if (q.isDark(r, k)) ctx.fillRect(ox + k * cs, oy + r * cs, cs, cs);
+        // Chữ: căn giữa, tự thu nhỏ nếu dài hơn bề rộng bảng
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (const t of lay.texts) {
+          let size = t.size;
+          ctx.font = font(t.weight, size);
+          while (ctx.measureText(t.text).width > t.maxWidth && size > 14) { size -= 2; ctx.font = font(t.weight, size); }
+          ctx.fillStyle = t.color;
+          ctx.fillText(t.text, t.x, t.y);
+        }
+        ctx.restore();
+      }
+      if (sheet.cells.length > 1) {
+        // Đường cắt giữa các bảng
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.setLineDash([18, 14]);
+        ctx.beginPath();
+        ctx.moveTo(sheet.w / 2, 0); ctx.lineTo(sheet.w / 2, sheet.h);
+        ctx.moveTo(0, sheet.h / 2); ctx.lineTo(sheet.w, sheet.h / 2);
+        ctx.stroke();
+      }
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = `bang-qr-${cardData.account}-${getCardFormat(cardFmt).id}.png`;
+      a.click();
+    };
+    out.addEventListener('change', (e) => {
+      const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('[data-cardfmt]');
+      if (sel) cardFmt = getCardFormat(sel.value).id;
+    });
+
     out.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       if (!payload) return;
+      // Bảng QR chuyển khoản tải thẳng như mã chuyển khoản (không qua hộp ủng hộ có mã QR của trang).
+      if (t.closest('[data-card]') && payloadMode === 'bank') { downloadCard(); return; }
       if (t.closest('[data-png]')) {
         const doDownload = () => {
           const q = draw(payload);
