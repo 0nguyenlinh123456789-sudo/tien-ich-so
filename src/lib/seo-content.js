@@ -8,7 +8,7 @@ import { solarToLunar, napAm, monthDays, evaluateDay } from './lunar.js';
 import { electricBill, ELECTRIC_TIERS, TOP_TIER, compareTariffs } from './electric.js';
 import { currentVat, vatCutActive } from './vat.js';
 import { healthyWeightRange } from './bmi.js';
-import { maternity, paternity, lumpSum, BASE_SALARY } from './bhxh.js';
+import { maternity, paternity, lumpSum, BASE_SALARY, splitYearsAt2014, pensionRate, fatherLumpSum, VOLUNTARY_MATERNITY } from './bhxh.js';
 import { moneyToWords } from './numwords.js';
 import { fmtMoney, fmtNum, fmtPct, escapeHtml } from './format.js';
 import { retirementAge } from './retirement-age.js';
@@ -350,14 +350,16 @@ export function buildRecordContent(record, opts = {}) {
             intro: [
               `Chiều cao ${h} cm, cân nặng ${w} kg có chỉ số <b>BMI ${d1(bmi)}</b>, thuộc nhóm <b>${band[1]}</b> theo ngưỡng cho người châu Á (WHO khu vực Tây Thái Bình Dương).`,
               `Cân nặng hợp lý cho người cao ${h} cm là <b>${range}</b>. ${diff ? `Bạn cần ${w > hi ? 'giảm' : 'tăng'} khoảng <b>${d1(diff)} kg</b> để vào mức bình thường.` : 'Bạn đang ở mức cân nặng bình thường.'}`,
-              `Lượng calo để giữ cân (30 tuổi, vận động nhẹ): khoảng ${fmtNum(tdeeM)} kcal/ngày với nam, ${fmtNum(tdeeF)} kcal/ngày với nữ. Nhập tuổi và mức vận động thật của bạn ở công cụ bên dưới để tính chính xác hơn.`
+              `Lượng calo để giữ cân (30 tuổi, vận động nhẹ): khoảng ${fmtNum(tdeeM)} kcal/ngày với nam, ${fmtNum(tdeeF)} kcal/ngày với nữ. Nhập tuổi và mức vận động thật của bạn ở công cụ bên dưới để tính chính xác hơn.`,
+              // src/lib/bmi.js ADULT_MIN_AGE: ngưỡng người lớn chỉ dùng từ 19 tuổi (Viện Dinh dưỡng: trẻ 5–19 tuổi dùng BMI theo tuổi).
+              `Cách xếp loại này dành cho <b>người từ 19 tuổi</b>. Với trẻ em và thiếu niên, BMI bình thường thay đổi theo tuổi và giới nên phải tra bảng BMI theo tuổi (chuẩn WHO 2007, có trên trang Viện Dinh dưỡng) hoặc hỏi bác sĩ nhi, không dùng các ngưỡng trên.`
             ],
             table: [['BMI', d1(bmi)], ['Phân loại (châu Á)', band[1]], ['Cân nặng chuẩn', range], ['Calo giữ cân (nam/nữ, 30 tuổi)', `${fmtNum(tdeeM)} / ${fmtNum(tdeeF)} kcal`]],
-            faq: [{ q: `Cao ${h}cm nặng bao nhiêu là chuẩn?`, a: `Khoảng ${range} (BMI 18,5–22,9).` }, { q: 'BMI có đủ để biết béo hay không?', a: 'Không hoàn toàn: BMI không phân biệt cơ và mỡ. Hãy đo thêm vòng eo – nam trên 90 cm, nữ trên 80 cm là dấu hiệu mỡ bụng (ngưỡng châu Á).' }]
+            faq: [{ q: `Cao ${h}cm nặng bao nhiêu là chuẩn?`, a: `Khoảng ${range} (BMI 18,5–22,9).` }, { q: 'BMI có đủ để biết béo hay không?', a: 'Không hoàn toàn: BMI không phân biệt cơ và mỡ. Hãy đo thêm vòng eo – nam trên 90 cm, nữ trên 80 cm là dấu hiệu mỡ bụng (ngưỡng châu Á).' }, { q: `Trẻ em cao ${h}cm nặng ${w}kg có béo không?`, a: 'Không dùng ngưỡng BMI người lớn cho người dưới 19 tuổi. Trẻ 5–19 tuổi được đánh giá bằng BMI theo tuổi và giới (chuẩn WHO 2007): hãy tra bảng trên trang Viện Dinh dưỡng hoặc hỏi bác sĩ nhi.' }]
           }
         : {
             h1: `BMI for ${h} cm and ${w} kg`,
-            intro: [`At ${h} cm and ${w} kg your <b>BMI is ${bmi.toFixed(1)}</b>: <b>${band[2]}</b> on Asian cut-offs (WHO Western Pacific).`, `A healthy weight for ${h} cm is <b>${range}</b>${diff ? `; that is ${diff.toFixed(1)} kg ${w > hi ? 'less' : 'more'} than now` : ''}.`],
+            intro: [`At ${h} cm and ${w} kg your <b>BMI is ${bmi.toFixed(1)}</b>: <b>${band[2]}</b> on Asian cut-offs (WHO Western Pacific).`, `A healthy weight for ${h} cm is <b>${range}</b>${diff ? `; that is ${diff.toFixed(1)} kg ${w > hi ? 'less' : 'more'} than now` : ''}.`, 'These cut-offs are for adults aged 19 and over. Children and teenagers are assessed with BMI-for-age (WHO 2007 reference), not with the bands above.'],
             table: [['BMI', bmi.toFixed(1)], ['Category (Asian)', band[2]], ['Healthy weight', `${range}`]],
             faq: [{ q: `What is a healthy weight at ${h} cm?`, a: `${range}.` }]
           };
@@ -521,34 +523,65 @@ export function buildRecordContent(record, opts = {}) {
       // Sinh con thứ hai mà sinh đôi: 7 + 1 = 8 tháng (Bộ Nội vụ trả lời, lsvn.vn 11/9/2026).
       const r2 = maternity({ avg: Number(p.avg), livingChildren: 1 });
       const d2 = paternity({ avg: Number(p.avg), livingChildren: 1 });
+      const fl = fatherLumpSum({ children: 1 });
       out = {
         h1: `Lương ${m(p.avg)} sinh con được bao nhiêu tiền thai sản?`,
         intro: [
           `Với mức lương đóng BHXH bình quân <b>${m(p.avg)}</b>/tháng trong 6 tháng trước khi nghỉ, mẹ sinh con đầu (một bé) nhận khoảng <b>${m(r.total)}</b>.`,
           `Gồm: tiền nghỉ ${r.months} tháng ${m(r.leavePay)} (100% lương bình quân mỗi tháng) và trợ cấp một lần ${m(r.lump)} (2 lần mức tham chiếu ${m(BASE_SALARY)}).`,
           `Sinh con thứ hai từ 1/7/2026 (khi sinh, mẹ đang có một con đẻ còn sống): mẹ được nghỉ ${r2.months} tháng, tổng nhận khoảng <b>${m(r2.total)}</b> (Luật Dân số 113/2025/QH15, Nghị định 168/2026/NĐ-CP).`,
-          `Nếu người bố có cùng mức lương đóng BHXH: vợ sinh thường con đầu, bố được nghỉ ${d.days} ngày làm việc, nhận khoảng ${m(d.amount)}; vợ sinh con thứ hai, bố được nghỉ ${d2.days} ngày, nhận khoảng ${m(d2.amount)}.`
+          `Nếu người bố có cùng mức lương đóng BHXH: vợ sinh thường con đầu, bố được nghỉ ${d.days} ngày làm việc, nhận khoảng ${m(d.amount)}; vợ sinh con thứ hai, bố được nghỉ ${d2.days} ngày, nhận khoảng ${m(d2.amount)}.`,
+          // Luật BHXH 41/2024/QH15 (hiệu lực 01/7/2025): Điều 58 k1 đoạn 2 + k4 (bố nhận trợ cấp một lần khi mẹ không đủ điều kiện);
+          // Điều 94 k1 + Điều 95 k1 (BHXH tự nguyện: 2.000.000 đồng mỗi con).
+          `Nếu chỉ người bố đóng BHXH bắt buộc (vợ không đóng hoặc không đủ điều kiện) và bố đã đóng đủ 6 tháng trong 12 tháng trước khi vợ sinh, bố được nhận trợ cấp một lần <b>${m(fl.lump)}</b> cho mỗi con (khoản 1 Điều 58 Luật BHXH 2024), cộng tiền những ngày bố nghỉ khi vợ sinh. Người đóng BHXH tự nguyện đủ 6 tháng trong 12 tháng trước khi sinh được trợ cấp thai sản ${m(VOLUNTARY_MATERNITY)} cho mỗi con (Điều 94, 95).`
         ],
-        table: [[`Mẹ nghỉ ${r.months} tháng (con đầu)`, m(r.leavePay)], ['Trợ cấp 1 lần', m(r.lump)], ['Tổng mẹ nhận (con đầu)', m(r.total)], [`Tổng mẹ nhận (con thứ hai, nghỉ ${r2.months} tháng)`, m(r2.total)], [`Bố nghỉ ${d.days} ngày (con đầu, sinh thường)`, m(d.amount)], [`Bố nghỉ ${d2.days} ngày (con thứ hai)`, m(d2.amount)]],
-        faq: [{ q: 'Điều kiện hưởng thai sản?', a: 'Đóng BHXH bắt buộc đủ 6 tháng trở lên trong 12 tháng trước khi sinh (Luật BHXH 2024).' }, { q: 'Sinh con thứ hai được nghỉ mấy tháng?', a: 'Từ 1/7/2026, mẹ được nghỉ 7 tháng, bố được nghỉ 10 ngày làm việc, nếu khi sinh mẹ đang có một con đẻ còn sống (Luật Dân số 113/2025/QH15, Nghị định 168/2026/NĐ-CP).' }, { q: 'Sinh đôi được thêm bao nhiêu?', a: 'Mỗi bé từ bé thứ hai được nghỉ thêm 1 tháng và thêm một khoản trợ cấp 1 lần: sinh đôi lần đầu mẹ nghỉ 7 tháng; sinh con thứ hai mà sinh đôi (đang có một con đẻ còn sống) mẹ nghỉ 8 tháng, theo hướng dẫn của Bộ Nội vụ. Bố được nghỉ 10 ngày, 14 ngày nếu vợ sinh đôi phải mổ.' }]
+        table: [[`Mẹ nghỉ ${r.months} tháng (con đầu)`, m(r.leavePay)], ['Trợ cấp 1 lần', m(r.lump)], ['Tổng mẹ nhận (con đầu)', m(r.total)], [`Tổng mẹ nhận (con thứ hai, nghỉ ${r2.months} tháng)`, m(r2.total)], [`Bố nghỉ ${d.days} ngày (con đầu, sinh thường)`, m(d.amount)], [`Bố nghỉ ${d2.days} ngày (con thứ hai)`, m(d2.amount)], ['Chỉ bố đóng BHXH: trợ cấp 1 lần mỗi con', m(fl.lump)], ['BHXH tự nguyện: trợ cấp mỗi con', m(VOLUNTARY_MATERNITY)]],
+        faq: [{ q: 'Điều kiện hưởng thai sản?', a: 'Đóng BHXH bắt buộc đủ 6 tháng trở lên trong 12 tháng trước khi sinh (Luật BHXH 2024).' }, { q: 'Vợ không đóng BHXH, chồng có được nhận tiền thai sản không?', a: `Có. Nếu chồng đã đóng BHXH bắt buộc đủ 6 tháng trong 12 tháng trước khi vợ sinh, chồng được trợ cấp một lần bằng 2 lần mức tham chiếu cho mỗi con (${m(fl.lump)}) theo khoản 1 Điều 58 Luật BHXH 2024, và được nghỉ 5–14 ngày làm việc hưởng trợ cấp khi vợ sinh.` }, { q: 'Sinh con thứ hai được nghỉ mấy tháng?', a: 'Từ 1/7/2026, mẹ được nghỉ 7 tháng, bố được nghỉ 10 ngày làm việc, nếu khi sinh mẹ đang có một con đẻ còn sống (Luật Dân số 113/2025/QH15, Nghị định 168/2026/NĐ-CP).' }, { q: 'Sinh đôi được thêm bao nhiêu?', a: 'Mỗi bé từ bé thứ hai được nghỉ thêm 1 tháng và thêm một khoản trợ cấp 1 lần: sinh đôi lần đầu mẹ nghỉ 7 tháng; sinh con thứ hai mà sinh đôi (đang có một con đẻ còn sống) mẹ nghỉ 8 tháng, theo hướng dẫn của Bộ Nội vụ. Bố được nghỉ 10 ngày, 14 ngày nếu vợ sinh đôi phải mổ.' }]
       };
       break;
     }
     case 'lumpsum': {
-      const r = lumpSum({ avg: Number(p.avg), yAfter: Number(p.years) });
+      const yrs = Math.max(0, Math.trunc(Number(p.years)) || 0);
+      // Số năm "từ 2014" không thể nhiều hơn số năm đã trôi qua kể từ 01/2014, nên phần còn lại phải thuộc giai đoạn
+      // trước 2014 (1,5 tháng/năm thay vì 2, khoản 3 Điều 70 Luật BHXH 41/2024/QH15). Cách chia này có lợi nhất cho
+      // người đọc nên con số là mức tối đa.
+      const sp = splitYearsAt2014(yrs, buildNow);
+      const split = sp.yBefore > 0;
+      const r = lumpSum({ avg: Number(p.avg), yBefore: sp.yBefore, yAfter: sp.yAfter });
+      const mo = String(r.months).replace('.', ',');
+      const nowTxt = `${buildNow.getMonth() + 1}/${buildNow.getFullYear()}`;
+      // Luật BHXH 41/2024/QH15 Điều 70 k1 điểm a–e (hiệu lực 01/7/2025): the cases for Vietnamese workers; điểm a needs
+      // under 15 years paid; điểm đ needs time paid before 01/7/2025 and under 20 years paid; điểm e covers the groups
+      // in Điều 2 k1 điểm d, đ, e (armed forces, cơ yếu, dân quân thường trực).
+      const SICK = 'đang mắc ung thư, bại liệt, xơ gan mất bù, lao nặng, AIDS; suy giảm khả năng lao động từ 81% trở lên hoặc khuyết tật đặc biệt nặng';
+      const FORCES = 'là sĩ quan, quân nhân, công an, người làm công tác cơ yếu, dân quân thường trực khi phục viên, xuất ngũ, thôi việc mà không tiếp tục tham gia BHXH và không đủ điều kiện hưởng lương hưu';
+      const who = yrs >= 20
+        ? `<b>Đóng đủ 20 năm thì không được rút chỉ vì đã nghỉ việc.</b> Trường hợp nghỉ 12 tháng rồi rút (điểm đ khoản 1 Điều 70 Luật BHXH 2024) chỉ dành cho người chưa đủ 20 năm đóng. Với ${yrs} năm đóng, bạn chỉ được hưởng BHXH một lần khi: ra nước ngoài định cư; ${SICK}; hoặc ${FORCES}. Số tiền ở trên chỉ áp dụng cho các trường hợp này.`
+        : yrs >= 15
+          ? `<b>Không phải ai cũng được rút.</b> Với ${yrs} năm đóng, theo khoản 1 Điều 70 bạn được hưởng BHXH một lần khi: ra nước ngoài định cư; ${SICK}; <b>có thời gian đóng trước 1/7/2025</b> và sau 12 tháng không đóng BHXH bắt buộc lẫn tự nguyện (vì chưa đủ 20 năm đóng); hoặc ${FORCES}. Trường hợp “đủ tuổi nghỉ hưu mà chưa đủ 15 năm đóng” không áp dụng vì bạn đã đủ 15 năm.`
+          : `<b>Không phải ai cũng được rút.</b> Theo khoản 1 Điều 70, người lao động được hưởng BHXH một lần khi: đủ tuổi nghỉ hưu mà chưa đủ 15 năm đóng; ra nước ngoài định cư; ${SICK}; <b>có thời gian đóng trước 1/7/2025</b>, sau 12 tháng không đóng BHXH bắt buộc lẫn tự nguyện và chưa đủ 20 năm đóng; hoặc ${FORCES}. Nếu bạn bắt đầu đóng từ 1/7/2025, nghỉ việc 12 tháng không đủ để rút.`;
+      // Điều 64 k1 + Điều 66 k1: đủ 15 năm đóng và đủ tuổi nghỉ hưu thì có lương hưu; tỷ lệ theo pensionRate().
+      const weigh = yrs >= 15
+        ? `Cân nhắc trước khi rút: bạn đã đủ 15 năm đóng, nên khi đủ tuổi nghỉ hưu sẽ được lương hưu hằng tháng (với ${yrs} năm đóng: nữ ${pensionRate('f', yrs)}%, nam ${pensionRate('m', yrs)}% lương bình quân, Điều 66 Luật BHXH 2024) và thẻ BHYT. Rút một lần là mất toàn bộ thời gian đóng này.`
+        : `Cân nhắc trước khi rút: nếu tiếp tục đóng đủ 15 năm, bạn được hưởng lương hưu hằng tháng và thẻ BHYT khi về hưu.`;
       out = {
         h1: `Đóng BHXH ${p.years} năm, lương ${m(p.avg)} rút 1 lần được bao nhiêu?`,
         intro: [
-          `Đóng BHXH <b>${p.years} năm</b> (từ năm 2014 trở đi) với lương bình quân ${m(p.avg)}, mức hưởng BHXH một lần ước tính <b>${m(r.amount)}</b>, tương đương ${r.months} tháng lương.`,
+          split
+            ? `Đóng BHXH <b>${yrs} năm</b> với lương bình quân ${m(p.avg)}, mức hưởng BHXH một lần nhiều nhất khoảng <b>${m(r.amount)}</b>, tương đương ${mo} tháng lương. Từ tháng 1/2014 đến tháng ${nowTxt} mới có tối đa ${sp.maxAfter} năm, nên ít nhất ${sp.yBefore} năm thuộc giai đoạn trước 2014 và chỉ được tính 1,5 tháng lương mỗi năm: ${sp.yAfter} × 2 + ${sp.yBefore} × 1,5 = ${mo} tháng. Nếu thời gian đóng trước 2014 của bạn dài hơn, số tiền sẽ thấp hơn.`
+            : `Đóng BHXH <b>${p.years} năm</b> (từ năm 2014 trở đi) với lương bình quân ${m(p.avg)}, mức hưởng BHXH một lần ước tính <b>${m(r.amount)}</b>, tương đương ${mo} tháng lương.`,
           `Theo khoản 3 Điều 70 Luật BHXH 2024: mỗi năm đóng từ 2014 được 2 tháng lương bình quân (trước 2014 là 1,5 tháng). Lương bình quân thực tế được điều chỉnh theo hệ số trượt giá nên số tiền nhận có thể cao hơn.`,
-          // Luật BHXH 41/2024/QH15 Điều 70 k1 điểm a–e (hiệu lực 01/7/2025): the cases for Vietnamese workers; điểm đ needs
-          // time paid before 01/7/2025; điểm e covers the groups in Điều 2 k1 điểm d, đ, e (armed forces, cơ yếu, dân quân thường trực).
-          `<b>Không phải ai cũng được rút.</b> Theo khoản 1 Điều 70, người lao động được hưởng BHXH một lần khi: đủ tuổi nghỉ hưu mà chưa đủ 15 năm đóng; ra nước ngoài định cư; đang mắc ung thư, bại liệt, xơ gan mất bù, lao nặng, AIDS; suy giảm khả năng lao động từ 81% trở lên hoặc khuyết tật đặc biệt nặng; <b>có thời gian đóng trước 1/7/2025</b>, sau 12 tháng không đóng BHXH bắt buộc lẫn tự nguyện và chưa đủ 20 năm đóng; hoặc là sĩ quan, quân nhân, công an, người làm công tác cơ yếu, dân quân thường trực khi phục viên, xuất ngũ, thôi việc mà không tiếp tục tham gia BHXH và không đủ điều kiện hưởng lương hưu. Nếu bạn bắt đầu đóng từ 1/7/2025, nghỉ việc 12 tháng không đủ để rút.`,
-          `Cân nhắc trước khi rút: nếu tiếp tục đóng đủ 15 năm, bạn được hưởng lương hưu hằng tháng và thẻ BHYT khi về hưu.`
+          who,
+          weigh
         ],
-        table: [['Số năm đóng', `${p.years} năm`], ['Lương bình quân', m(p.avg)], ['Số tháng hưởng', `${r.months} tháng`], ['Ước tính nhận', m(r.amount)]],
+        table: [
+          ['Số năm đóng', `${p.years} năm`],
+          ...(split ? [['Từ 2014 (2 tháng/năm)', `${sp.yAfter} năm`], ['Trước 2014 (1,5 tháng/năm)', `${sp.yBefore} năm`]] : []),
+          ['Lương bình quân', m(p.avg)], ['Số tháng hưởng', `${mo} tháng`], [split ? 'Nhận nhiều nhất' : 'Ước tính nhận', m(r.amount)]
+        ],
         faq: [
-          { q: `${p.years} năm BHXH rút được bao nhiêu?`, a: `Khoảng ${r.months} tháng lương bình quân; với lương ${m(p.avg)} là ${m(r.amount)}.` },
+          { q: `${p.years} năm BHXH rút được bao nhiêu?`, a: split ? `Nhiều nhất khoảng ${mo} tháng lương bình quân (${sp.yAfter} năm từ 2014 và ${sp.yBefore} năm trước 2014); với lương ${m(p.avg)} là ${m(r.amount)}.` : `Khoảng ${mo} tháng lương bình quân; với lương ${m(p.avg)} là ${m(r.amount)}.` },
+          ...(yrs >= 20 ? [{ q: `Đóng BHXH ${yrs} năm, nghỉ việc 1 năm có rút một lần được không?`, a: 'Không. Trường hợp nghỉ 12 tháng rồi rút chỉ dành cho người có thời gian đóng trước 1/7/2025 và chưa đủ 20 năm đóng (điểm đ khoản 1 Điều 70 Luật BHXH 2024). Đã đủ 20 năm thì chỉ còn các trường hợp: ra nước ngoài định cư, mắc bệnh nặng theo luật, suy giảm khả năng lao động từ 81%, khuyết tật đặc biệt nặng, hoặc lực lượng vũ trang thôi phục vụ mà không đủ điều kiện hưởng lương hưu.' }] : []),
           { q: 'Bắt đầu đóng BHXH từ 1/7/2025 có rút một lần được không?', a: 'Không, nếu chỉ vì nghỉ việc. Trường hợp nghỉ 12 tháng rồi rút chỉ dành cho người có thời gian đóng trước 1/7/2025 và chưa đủ 20 năm. Các trường hợp khác (đủ tuổi hưu chưa đủ 15 năm, định cư nước ngoài, bệnh nặng theo luật, suy giảm 81%, quân nhân, công an, cơ yếu, dân quân thường trực khi phục viên, xuất ngũ, thôi việc mà không đủ điều kiện hưởng lương hưu) vẫn được rút (khoản 1 Điều 70 Luật BHXH 2024).' },
           { q: 'Đóng chưa đủ 1 năm rút được bao nhiêu?', a: 'Bằng số tiền đã đóng, nhưng không quá 2 tháng lương đóng BHXH bình quân (điểm c khoản 3 Điều 70).' }
         ]

@@ -123,3 +123,100 @@ test('Luật BHXH 41/2024/QH15 Điều 141 k11, k13 (hiệu lực 01/7/2025): l�
 test('Luật BHXH 41/2024/QH15 Điều 31 k1 điểm đ: trần lương đóng BHXH = 20 × mức tham chiếu = 50.600.000 từ 01/7/2026', () => {
   assert.equal(INSURANCE_CAP, 50_600_000);
 });
+
+const W2 = await import('../src/lib/bhxh.js');
+
+test('Luật BHXH 41/2024/QH15 Điều 58 k4 + Điều 141 k13 (hiệu lực 01/7/2025): trợ cấp một lần tính theo mức tham chiếu của tháng sinh; NĐ 73/2024/NĐ-CP Điều 3 k2: 2.340.000 từ 01/7/2024', () => {
+  assert.equal(W2.referenceLevelAt('2026-06-30'), 2_340_000);
+  assert.equal(W2.referenceLevelAt('2024-07-01'), 2_340_000);
+  assert.equal(W2.referenceLevelAt('2026-07-01'), BASE_SALARY);
+  assert.equal(W2.referenceLevelAt(''), BASE_SALARY);
+  assert.equal(W2.referenceLevelAt('2024-06-30'), null); // chưa hỗ trợ giai đoạn trước
+  const avg = 10_000_000;
+  assert.equal(maternity({ avg, birthDate: '2026-06-30' }).lump, 4_680_000);
+  assert.equal(maternity({ avg, birthDate: '2026-06-30' }).total, 6 * avg + 4_680_000);
+  assert.equal(maternity({ avg, birthDate: '2026-07-01' }).lump, 5_060_000);
+  assert.equal(maternity({ avg, children: 2, birthDate: '2025-12-01' }).lump, 9_360_000);
+});
+
+test('Luật BHXH 41/2024/QH15 Điều 58 k1 đoạn 2, k4 (hiệu lực 01/7/2025): chỉ bố đóng BHXH, bố nhận trợ cấp một lần 2 × mức tham chiếu mỗi con', () => {
+  assert.deepEqual(W2.fatherLumpSum({ children: 1 }), { children: 1, ref: 2_530_000, lump: 5_060_000 });
+  assert.equal(W2.fatherLumpSum({ children: 2 }).lump, 10_120_000);
+  assert.equal(W2.fatherLumpSum({ children: 1, birthDate: '2026-03-10' }).lump, 4_680_000);
+  assert.equal(W2.fatherLumpSum().lump, 5_060_000);
+});
+
+test('Luật BHXH 41/2024/QH15 Điều 94 k1, Điều 95 k1 (hiệu lực 01/7/2025): BHXH tự nguyện, trợ cấp thai sản 2.000.000 đồng mỗi con', () => {
+  assert.equal(W2.VOLUNTARY_MATERNITY, 2_000_000);
+  assert.deepEqual(W2.voluntaryMaternity({ children: 1 }), { children: 1, applies: true, amount: 2_000_000 });
+  assert.equal(W2.voluntaryMaternity({ children: 3 }).amount, 6_000_000);
+  assert.equal(W2.voluntaryMaternity({ children: 1, birthDate: '2025-07-01' }).amount, 2_000_000);
+  // Sinh trước ngày luật có hiệu lực: chưa có chế độ này.
+  assert.deepEqual(W2.voluntaryMaternity({ children: 1, birthDate: '2025-06-30' }), { children: 1, applies: false, amount: 0 });
+});
+
+test('BLLĐ 45/2019/QH14 Điều 139 k1, k4 (k1 sửa bởi Luật Dân số 113/2025/QH15 Điều 29 k1, hiệu lực 01/7/2026): nghỉ trước sinh tối đa 2 tháng, đi làm lại sau ít nhất 4 tháng', () => {
+  assert.equal(W2.addMonthsYmd('2027-06-10', 6), '2027-12-10');
+  assert.equal(W2.addMonthsYmd('2026-08-31', 6), '2027-02-28');
+  assert.equal(W2.addMonthsYmd('2027-01-15', -2), '2026-11-15');
+  assert.equal(W2.addMonthsYmd('x', 1), '');
+  assert.deepEqual(W2.leavePlan({ birthDate: '2027-06-10', months: 6 }), {
+    earliestStart: '2027-04-10', returnIfFromBirth: '2027-12-10', returnIfEarliest: '2027-10-10', earliestReturn: '2027-10-10'
+  });
+  assert.equal(W2.leavePlan({ birthDate: '2027-06-10', months: 7 }).returnIfFromBirth, '2028-01-10');
+  assert.equal(W2.leavePlan({ birthDate: '', months: 6 }), null);
+});
+
+test('Thông tư 12/2025/TT-BNV Điều 8 k2 (hiệu lực 01/7/2025): 12 tháng liền kề trước khi sinh; sinh trước ngày 15 không tính tháng sinh', () => {
+  // Sinh 10/12/2026: xét 12/2025 – 11/2026.
+  assert.deepEqual(W2.maternityWindow('2026-12-10'), { birthMonthCounts: false, from: { y: 2025, m: 12 }, to: { y: 2026, m: 11 }, alt: null });
+  assert.equal(W2.maternityWindow('2026-12-14').birthMonthCounts, false);
+  // Sinh 15/12/2026 và tháng 12 có đóng: xét 01/2026 – 12/2026; nếu tháng 12 không đóng thì như sinh trước ngày 15.
+  assert.deepEqual(W2.maternityWindow('2026-12-15'), {
+    birthMonthCounts: true, from: { y: 2026, m: 1 }, to: { y: 2026, m: 12 },
+    alt: { from: { y: 2025, m: 12 }, to: { y: 2026, m: 11 } }
+  });
+  // Qua năm: sinh 05/01/2027 xét 01/2026 – 12/2026.
+  assert.deepEqual(W2.maternityWindow('2027-01-05').from, { y: 2026, m: 1 });
+  assert.deepEqual(W2.maternityWindow('2027-01-05').to, { y: 2026, m: 12 });
+  assert.equal(W2.maternityWindow(''), null);
+});
+
+test('Luật BHXH 41/2024/QH15 Điều 70 k3: số năm "từ 2014" không vượt quá số năm đã trôi qua từ 01/2014, phần còn lại tính 1,5 tháng/năm', () => {
+  const now = new Date(2026, 11, 2); // 01/2014 – 12/2026 = 156 tháng = 13 năm
+  assert.deepEqual(W2.splitYearsAt2014(5, now), { yAfter: 5, yBefore: 0, maxAfter: 13 });
+  assert.deepEqual(W2.splitYearsAt2014(13, now), { yAfter: 13, yBefore: 0, maxAfter: 13 });
+  assert.deepEqual(W2.splitYearsAt2014(15, now), { yAfter: 13, yBefore: 2, maxAfter: 13 });
+  assert.deepEqual(W2.splitYearsAt2014(20, now), { yAfter: 13, yBefore: 7, maxAfter: 13 });
+  assert.equal(W2.splitYearsAt2014(13, new Date(2026, 10, 30)).maxAfter, 12); // 11/2026: mới 155 tháng
+  const s = W2.splitYearsAt2014(15, now);
+  const r = lumpSum({ avg: 5_000_000, yBefore: s.yBefore, yAfter: s.yAfter });
+  assert.equal(r.months, 29); assert.equal(r.amount, 145_000_000); // 13 × 2 + 2 × 1,5
+});
+
+test('Luật BHXH 41/2024/QH15 Điều 66 k3 (hiệu lực 01/7/2025): nghỉ hưu trước tuổi mỗi năm giảm 2%; lẻ dưới 6 tháng không giảm, từ đủ 6 tháng giảm 1%', () => {
+  assert.equal(W2.earlyRetirementCut(0, 0), 0);
+  assert.equal(W2.earlyRetirementCut(0, 5), 0);
+  assert.equal(W2.earlyRetirementCut(0, 6), 1);
+  assert.equal(W2.earlyRetirementCut(1, 0), 2);
+  assert.equal(W2.earlyRetirementCut(2, 5), 4);
+  assert.equal(W2.earlyRetirementCut(2, 6), 5);
+  assert.equal(W2.earlyRetirementCut(5, 0), 10);
+  // Nữ 25 năm đóng: 65%; nghỉ trước tuổi 3 năm còn 59%.
+  let r = pension({ sex: 'f', years: 25, avg: 10_000_000, earlyYears: 3 });
+  assert.equal(r.fullRate, 65); assert.equal(r.cut, 6); assert.equal(r.rate, 59); assert.equal(r.monthly, 5_900_000);
+  // Điều 65 k1: cần đủ 20 năm đóng BHXH bắt buộc; chưa đủ thì không áp dụng nghỉ hưu trước tuổi.
+  r = pension({ sex: 'f', years: 18, avg: 10_000_000, earlyYears: 3 });
+  assert.equal(r.earlyIneligible, true); assert.equal(r.cut, 0); assert.equal(r.rate, 51);
+  // Không nhập nghỉ sớm: như cũ.
+  r = pension({ sex: 'm', years: 20, avg: 10_000_000 });
+  assert.equal(r.rate, 45); assert.equal(r.cut, 0); assert.equal(r.earlyIneligible, false);
+});
+
+test('Luật BHXH 41/2024/QH15 Điều 64 k1 (hiệu lực 01/7/2025): "đủ 15 năm" tính theo tháng thực đóng, 14 năm 7 tháng chưa đủ điều kiện', () => {
+  let r = pension({ sex: 'f', years: 14, months: 7, avg: 10_000_000 });
+  assert.equal(r.fullRate, 0); assert.equal(r.rate, 0); assert.equal(r.shortMonths, 5);
+  r = pension({ sex: 'f', years: 15, avg: 10_000_000 });
+  assert.equal(r.rate, 45); assert.equal(r.shortMonths, 0);
+  assert.equal(pension({ sex: 'm', years: 10, avg: 10_000_000 }).shortMonths, 60);
+});

@@ -36,3 +36,17 @@ test('Mức giảm cân không dưới max(BMR, 1.200 kcal nữ / 1.500 kcal nam
   // BMI ≥ 30: khuyên gặp bác sĩ.
   assert.equal(calorieTargets({ h: 160, w: 80, a: 40, sex: 'f', act: 1.2 }).seeDoctor, true);
 });
+
+test('Ngưỡng BMI người lớn chỉ dùng từ 19 tuổi (Viện Dinh dưỡng: trẻ 5–19 tuổi dùng BMI theo tuổi, chuẩn WHO 2007)', async () => {
+  const { ADULT_MIN_AGE, isAdultAge } = await import('../src/lib/bmi.js');
+  assert.equal(ADULT_MIN_AGE, 19);
+  // Bé trai 10 tuổi 140 cm 35 kg (BMI 17,9) trước đây bị xếp "Thiếu cân" theo ngưỡng 18,5 của người lớn.
+  assert.equal(isAdultAge(10), false);
+  assert.equal(isAdultAge(18), false);
+  assert.equal(isAdultAge(19), true);
+  assert.equal(isAdultAge(30), true);
+  // Bỏ trống hoặc nhập sai tuổi: coi như người lớn (mặc định của công cụ).
+  assert.equal(isAdultAge(''), true);
+  assert.equal(isAdultAge(0), true);
+  assert.equal(isAdultAge(NaN), true);
+});
