@@ -59,6 +59,29 @@ export function buildRecordContent(record, opts = {}) {
       const isNet = p.mode === 'net';
       const amountTxt = m(p.amount);
       const dep = Number(p.dependents) || 0;
+      // Lương dưới lương tối thiểu vùng: mức tối thiểu tháng là mức thấp nhất cho người hưởng lương tháng làm đủ thời giờ
+      // làm việc bình thường (khoản 1 Điều 4 NĐ 399/2026/NĐ-CP, hiệu lực 01/01/2027; các mức theo kỳ lấy từ tax-vn.json:
+      // NĐ 293/2025/NĐ-CP cho 2026, khoản 1 Điều 3 NĐ 399/2026/NĐ-CP từ 01/01/2027). Trang tĩnh nên liệt kê mọi kỳ mà
+      // mức Gross của trang thấp hơn mức của vùng đang tính, kèm các vùng mà mức này vẫn đạt mức tối thiểu.
+      const regionKey = String(p.region || 1);
+      const RN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+      const below = MIN_WAGE_PERIODS.filter((q) => r.gross > 0 && r.gross < (q.values[regionKey] || q.values['1']));
+      const okRegions = (q) => [1, 2, 3, 4].filter((k) => r.gross >= q.values[String(k)]).map((k) => RN[k]);
+      const minWageNote = !below.length ? [] : [vi
+        ? `<b>Lưu ý:</b> lương Gross ${m(r.gross)} thấp hơn lương tối thiểu vùng ${RN[regionKey] || 'I'}: ${below.map((q) => `${m(q.values[regionKey] || q.values['1'])}/tháng (${periodRange(q, 'vi')}, ${escapeHtml(q.source)})`).join('; ')}. Lương tối thiểu tháng áp dụng cho người hưởng lương tháng làm đủ thời giờ làm việc bình thường, nên mức này chỉ đúng luật khi làm không trọn thời gian hoặc làm ở vùng có mức tối thiểu thấp hơn (${below.map((q) => `${periodRange(q, 'vi')}: ${okRegions(q).length ? 'vùng ' + okRegions(q).join(', ') : 'không vùng nào'}`).join('; ')}).`
+        : `<b>Note:</b> a gross salary of ${m(r.gross)} is below the region ${RN[regionKey] || 'I'} minimum wage: ${below.map((q) => `${m(q.values[regionKey] || q.values['1'])}/month (${periodRange(q, 'en')}, ${escapeHtml(q.source)})`).join('; ')}. The monthly minimum applies to monthly-paid employees working full normal hours, so this figure is lawful only for part-time work or in a lower-wage region (${below.map((q) => `${periodRange(q, 'en')}: ${okRegions(q).length ? 'region ' + okRegions(q).join(', ') : 'no region'}`).join('; ')}).`];
+      const minWageRows = !below.length ? [] : below.flatMap((q) => [1, 2, 3, 4].map((k) => [
+        vi ? `Lương tối thiểu vùng ${RN[k]} (${periodRange(q, 'vi')})` : `Region ${RN[k]} minimum wage (${periodRange(q, 'en')})`,
+        `${m(q.values[String(k)])}${r.gross >= q.values[String(k)] ? '' : (vi ? ' – cao hơn mức lương này' : ' – above this salary')}`
+      ]));
+      // Bảng theo số người phụ thuộc (chỉ trang Gross → Net): cùng mức Gross, 0/1/2 người phụ thuộc.
+      const depRows = isNet ? [] : [0, 1, 2].filter((k) => k !== dep).map((k) => {
+        const x = calcSalary({ ...p, dependents: k, date: MW.from });
+        return [vi ? `Net nếu có ${k} người phụ thuộc` : `Net with ${k} dependent${k === 1 ? '' : 's'}`, vi ? `${m(x.net)} (thuế ${m(x.pit)})` : `${m(x.net)} (PIT ${m(x.pit)})`];
+      });
+      const minWageFaq = !below.length ? [] : [vi
+        ? { q: `Lương ${amountTxt} có thấp hơn lương tối thiểu vùng không?`, a: `Có, nếu làm đủ thời gian ở vùng ${RN[regionKey] || 'I'}: lương tối thiểu vùng này là ${below.map((q) => `${m(q.values[regionKey] || q.values['1'])}/tháng (${periodRange(q, 'vi')}, ${q.source})`).join('; ')}. Mức lương thấp hơn chỉ đúng luật khi làm không trọn thời gian hoặc ở vùng có mức tối thiểu thấp hơn.` }
+        : { q: `Is ${amountTxt} below the minimum wage?`, a: `Yes for full-time work in region ${RN[regionKey] || 'I'}: the minimum wage there is ${below.map((q) => `${m(q.values[regionKey] || q.values['1'])}/month (${periodRange(q, 'en')}, ${q.source})`).join('; ')}. A lower salary is lawful only for part-time work or in a lower-wage region.` }];
       out = vi
         ? {
             h1: isNet ? `Lương Net ${amountTxt} thì Gross bao nhiêu? (${TAX_CONFIG.effectiveFrom.slice(0, 4)})` : `Lương Gross ${amountTxt} nhận Net bao nhiêu? (${TAX_CONFIG.effectiveFrom.slice(0, 4)})`,
@@ -67,16 +90,19 @@ export function buildRecordContent(record, opts = {}) {
                 ? `Để thực nhận <b>${m(r.net)}</b> mỗi tháng${dep ? ` với ${dep} người phụ thuộc` : ''} tại vùng ${p.region || 1}, mức lương Gross cần thỏa thuận là <b>${m(r.gross)}</b>.`
                 : `Với mức lương Gross <b>${m(r.gross)}</b>/tháng${dep ? `, ${dep} người phụ thuộc` : ', không có người phụ thuộc'}, vùng ${p.region || 1}, bạn thực nhận <b>${m(r.net)}</b>/tháng.`,
               `Người lao động đóng bảo hiểm bắt buộc ${m(r.insurance)} (BHXH ${m(r.bhxh)}, BHYT ${m(r.bhyt)}, BHTN ${m(r.bhtn)}) và thuế TNCN ${m(r.pit)}. Thuế suất thực tế ${fmtPct(r.effectiveTaxRate, 'vi', 2)}, tỷ lệ thực nhận ${fmtPct(r.takeHomeRate, 'vi', 1)}.`,
-              `Doanh nghiệp phải chi tổng cộng ${m(r.employerCost)} cho vị trí này (gồm ${m(r.employer.total)} bảo hiểm phần công ty đóng). Cách tính áp dụng giảm trừ gia cảnh ${fmtNum(TAX_CONFIG.personalDeduction)} đ/tháng cho bản thân, ${fmtNum(TAX_CONFIG.dependentDeduction)} đ/người phụ thuộc và biểu thuế lũy tiến 5 bậc; trần đóng BHTN theo lương tối thiểu vùng ${periodRange(MW, 'vi')} (${escapeHtml(MW.source)}).`
+              `Doanh nghiệp phải chi tổng cộng ${m(r.employerCost)} cho vị trí này (gồm ${m(r.employer.total)} bảo hiểm phần công ty đóng). Cách tính áp dụng giảm trừ gia cảnh ${fmtNum(TAX_CONFIG.personalDeduction)} đ/tháng cho bản thân, ${fmtNum(TAX_CONFIG.dependentDeduction)} đ/người phụ thuộc và biểu thuế lũy tiến 5 bậc; trần đóng BHTN theo lương tối thiểu vùng ${periodRange(MW, 'vi')} (${escapeHtml(MW.source)}).`,
+              ...minWageNote
             ],
             table: [
               ['Lương Gross', m(r.gross)], ['BHXH 8%', m(r.bhxh)], ['BHYT 1,5%', m(r.bhyt)], ['BHTN 1%', m(r.bhtn)],
               ['Giảm trừ gia cảnh', m(r.personalDeduction + r.dependentDeduction)], ['Thu nhập tính thuế', m(r.assessable)],
-              ['Thuế TNCN', m(r.pit)], ['Lương Net', m(r.net)], ['Thu nhập Net cả năm', m(r.net * 12)]
+              ['Thuế TNCN', m(r.pit)], ['Lương Net', m(r.net)], ['Thu nhập Net cả năm', m(r.net * 12)],
+              ...depRows, ...minWageRows
             ],
             faq: [
               { q: `Lương ${amountTxt} đóng bảo hiểm bao nhiêu?`, a: `Người lao động đóng ${m(r.insurance)}/tháng (10,5% trên lương đóng bảo hiểm, có áp trần).` },
-              { q: `Lương ${amountTxt} có phải đóng thuế TNCN không?`, a: r.pit > 0 ? `Có, thuế TNCN là ${m(r.pit)}/tháng.` : `Không. Thu nhập tính thuế sau giảm trừ bằng 0 nên không phải nộp thuế TNCN.` }
+              { q: `Lương ${amountTxt} có phải đóng thuế TNCN không?`, a: r.pit > 0 ? `Có, thuế TNCN là ${m(r.pit)}/tháng.` : `Không. Thu nhập tính thuế sau giảm trừ bằng 0 nên không phải nộp thuế TNCN.` },
+              ...minWageFaq
             ]
           }
         : {
@@ -86,13 +112,15 @@ export function buildRecordContent(record, opts = {}) {
                 ? `To take home <b>${m(r.net)}</b> per month${dep ? ` with ${dep} dependent(s)` : ''}, the required gross salary is <b>${m(r.gross)}</b>.`
                 : `A gross monthly salary of <b>${m(r.gross)}</b>${dep ? ` with ${dep} dependent(s)` : ''} results in a net income of <b>${m(r.net)}</b>.`,
               `Employee insurance is ${m(r.insurance)} and personal income tax is ${m(r.pit)} (effective rate ${fmtPct(r.effectiveTaxRate, 'en', 2)}).`,
-              `Total employer cost: ${m(r.employerCost)}. Calculation uses the 2026 personal deduction of ${fmtNum(TAX_CONFIG.personalDeduction, 'en')} VND and the 5-bracket progressive tax; the unemployment-insurance cap uses the regional minimum wage ${periodRange(MW, 'en')} (${escapeHtml(MW.source)}).`
+              `Total employer cost: ${m(r.employerCost)}. Calculation uses the 2026 personal deduction of ${fmtNum(TAX_CONFIG.personalDeduction, 'en')} VND and the 5-bracket progressive tax; the unemployment-insurance cap uses the regional minimum wage ${periodRange(MW, 'en')} (${escapeHtml(MW.source)}).`,
+              ...minWageNote
             ],
             table: [
               ['Gross', m(r.gross)], ['Social insurance 8%', m(r.bhxh)], ['Health insurance 1.5%', m(r.bhyt)], ['Unemployment 1%', m(r.bhtn)],
-              ['Deductions', m(r.personalDeduction + r.dependentDeduction)], ['Assessable income', m(r.assessable)], ['PIT', m(r.pit)], ['Net', m(r.net)], ['Annual net', m(r.net * 12)]
+              ['Deductions', m(r.personalDeduction + r.dependentDeduction)], ['Assessable income', m(r.assessable)], ['PIT', m(r.pit)], ['Net', m(r.net)], ['Annual net', m(r.net * 12)],
+              ...depRows, ...minWageRows
             ],
-            faq: [{ q: `How much tax on ${amountTxt}?`, a: `${m(r.pit)} per month.` }]
+            faq: [{ q: `How much tax on ${amountTxt}?`, a: `${m(r.pit)} per month.` }, ...minWageFaq]
           };
       break;
     }
