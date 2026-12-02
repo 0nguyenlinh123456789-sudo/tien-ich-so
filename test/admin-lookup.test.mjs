@@ -132,6 +132,16 @@ test('a former district name without a ward lists that district (Hai Bà Trưng,
   assert.ok(nums.indexOf(2) < nums.indexOf(11));
 });
 
+test('a bare name that is also a district is not guessed as that district without a district/province part', () => {
+  // "An Phú" alone may be Phường An Phú (Thủ Đức), Xã An Phú … not only Huyện An Phú, An Giang.
+  const r = lookup(idx, '12 Đường số 5, An Phú');
+  assert.equal(r.district, null);
+  assert.ok(new Set(r.old.map((o) => o.oldProvince)).size > 1);
+  assert.equal(lookup(idx, '45 Nguyễn Huệ, Củ Chi, TP.HCM').district.name, 'Huyện Củ Chi');
+  assert.equal(lookup(idx, 'Tổ 2, Huyện Củ Chi').district.name, 'Huyện Củ Chi');
+  assert.equal(lookup(idx, 'Số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội').district.name, 'Quận Hai Bà Trưng');
+});
+
 test('ignored address parts and new-ward-only matches are flagged as relaxed', () => {
   const a = lookup(idx, 'Phường Bến Nghé, Quận 1, Sài Gòn xưa');
   assert.equal(a.old[0].name, 'Phường Bến Nghé');

@@ -139,7 +139,7 @@ function parseParts(text) {
     return { name: rest, type: head, ctx: ctxFrom(i), street: join(0, i), rest: join(i) };
   });
   // District / province parts (and plain parts), each with what follows it: used to list a district's communes.
-  const areas = segs.map((x, i) => (x.k === 'area' || x.k === 'plain' ? { name: areaTokens(x.s), ctx: ctxFrom(i), street: join(0, i), rest: join(i) } : null)).filter((x) => x && x.name.length);
+  const areas = segs.map((x, i) => (x.k === 'area' || x.k === 'plain' ? { name: areaTokens(x.s), typed: x.k === 'area', ctx: ctxFrom(i), street: join(0, i), rest: join(i) } : null)).filter((x) => x && x.name.length);
   return { cands, areas };
 }
 
@@ -197,7 +197,8 @@ export function lookup(index, query, { limit = 12, province = 0 } = {}) {
       if (relaxed && ctx.length === c.ctx.length) continue;
       const base = { ...none, street: c.street, rest: c.rest, relaxed };
       // No ward word and the name is a former district ("Hai Bà Trưng, Hà Nội"): list that district's communes.
-      const d = c.type ? null : districtWards(index, c.name, ctx, province);
+      // Only with a real district/province after it: a bare "An Phú" may be any Phường/Xã An Phú.
+      const d = c.type || !ctx.some((p) => known(index, p)) ? null : districtWards(index, c.name, ctx, province);
       if (d) return { ...base, ...d };
       const o = rankParts(index.old, c.name, c.type, ctx, province), w = rankParts(index.wards, c.name, c.type, ctx, province);
       if (o.length || w.length) return { ...base, old: o.slice(0, limit), current: w.slice(0, limit), relaxed: relaxed || (!c.type && !o.length) };
@@ -205,6 +206,7 @@ export function lookup(index, query, { limit = 12, province = 0 } = {}) {
   }
   // No commune matched, but the address names a district ("Lê Lợi, Quận 1, TP.HCM"): list its communes.
   for (const a of areas) {
+    if (!a.typed && !a.ctx.some((p) => known(index, p))) continue;
     const d = districtWards(index, a.name, a.ctx, province);
     if (d) return { ...none, ...d, street: a.street, rest: a.rest };
   }
