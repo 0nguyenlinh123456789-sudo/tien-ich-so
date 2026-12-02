@@ -31,6 +31,7 @@ const methods = vi
   import { escapeHtml } from '../../lib/format.js';
   import { bindToolForm } from '../../scripts/form-state.js';
   import { dueDate, gestation, keyDates, weekStarts, ovulation, addDays, localYmd, dayNumber, clampCycle } from '../../lib/pregnancy.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="pregnancy"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -118,8 +119,11 @@ const methods = vi
           <a class="mt-2 flex min-h-[44px] items-center font-semibold text-brand-700 underline" href="${escapeHtml(mUrl)}">${vi ? 'Tính tiền thai sản và ngày nghỉ với ngày dự sinh này →' : 'Maternity pay and leave dates for this due date →'}</a>
         </div>`;
     };
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     // Shared links such as ?m=due&d=2027-06-01 prefill the form.
     bindToolForm(form, calc);
     calc();

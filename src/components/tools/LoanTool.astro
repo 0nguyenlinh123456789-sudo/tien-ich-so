@@ -99,7 +99,7 @@ const tabCls = 'min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold trans
 </div>
 
 <script>
-  import { loanSchedule, compareLoans, affordability, toAnnualRate } from '../../lib/loan.js';
+  import { loanSchedule, compareLoans, affordability, toAnnualRate, clampLoanMonths, MAX_LOAN_MONTHS } from '../../lib/loan.js';
   import { fmtMoney, fmtNum, toCsv, downloadText } from '../../lib/format.js';
   import { showResult, formatMoneyInput } from '../../scripts/form-state.js';
   import { bindLiveForm } from '../../scripts/live-run.js';
@@ -143,7 +143,11 @@ const tabCls = 'min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold trans
 
     const main = bindLiveForm(form, (d: any) => {
       const unit = d.rateUnit === 'month' ? 'month' : 'year';
-      const months = Number(d.months);
+      // Kỳ hạn lấy từ URL có thể rất lớn: tính và hiển thị theo số tháng đã giới hạn (tối đa 600).
+      const months = clampLoanMonths(d.months);
+      const capNote = Number(d.months) > MAX_LOAN_MONTHS
+        ? `<p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${lang === 'vi' ? `Công cụ tính tối đa ${MAX_LOAN_MONTHS} tháng (${MAX_LOAN_MONTHS / 12} năm); kết quả dưới đây tính theo ${MAX_LOAN_MONTHS} tháng.` : `The calculator covers up to ${MAX_LOAN_MONTHS} months (${MAX_LOAN_MONTHS / 12} years); the result below uses ${MAX_LOAN_MONTHS} months.`}</p>`
+        : '';
       const params = { principal: d.principal, annualRate: toAnnualRate(d.rate, unit), months, promoMonths: Number(d.promoMonths), promoRate: toAnnualRate(d.promoRate, unit) };
       const c = compareLoans(params);
       const method = (['annuity', 'flat'].includes(d.method) ? d.method : 'reducing') as 'reducing' | 'annuity' | 'flat';
@@ -157,7 +161,7 @@ const tabCls = 'min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold trans
         <div class="stat"><div class="stat-label">${L.last}</div><div class="stat-value">${m(r.lastPayment)}</div></div>
         <div class="stat"><div class="stat-label">${L.interest}</div><div class="stat-value">${m(r.totalInterest)}</div></div>
         <div class="stat"><div class="stat-label">${L.total}</div><div class="stat-value">${m(r.totalPaid)}</div></div></div>
-        <p class="mt-2 text-sm text-slate-600">${L.effLong}: <b>${eff}</b></p>
+        ${capNote}<p class="mt-2 text-sm text-slate-600">${L.effLong}: <b>${eff}</b></p>
         ${method === 'flat' && r.totalInterest > 0 ? `<p class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="note">${L.flatWarn(quoted, eff)}</p>` : ''}`;
       const row = (k: 'reducing' | 'annuity' | 'flat') => `<tr class="${k === method ? 'bg-brand-50 font-semibold' : ''}"><td class="whitespace-normal">${L[k]}</td><td class="num">${m(c[k].firstPayment)}</td><td class="num">${m(c[k].maxPayment)}</td><td class="num">${m(c[k].totalInterest)}</td><td class="num">${m(c[k].totalPaid)}</td><td class="num">${pct(c[k].effectiveRate)}%</td></tr>`;
       out('compare').innerHTML = `<h3 class="mb-2 font-semibold">${L.compare}</h3>
@@ -176,7 +180,7 @@ const tabCls = 'min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold trans
     let afford: any = null;
     const aff = bindLiveForm(aForm, (d: any) => {
       const share = Math.min(100, Math.max(0, Number(d.ratio) || 0));
-      const months = Math.max(1, Math.round(Number(d.amonths) || 1));
+      const months = clampLoanMonths(d.amonths);
       const a = affordability({ monthlyIncome: d.income, ratio: share / 100, existingDebt: d.debt, annualRate: Number(d.arate), months });
       afford = { ...a, months, rate: Math.max(0, Number(d.arate) || 0) };
       const yrs = months >= 12 ? ` (${L.years(fmtNum(months / 12, lang, months % 12 ? 1 : 0)).replace('= ', '')})` : '';

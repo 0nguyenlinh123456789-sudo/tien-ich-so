@@ -5,7 +5,7 @@
 import './helpers/json-hook.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { annualSettlement, settlementDeadlines, filingAdvice, OTHER_DEDUCTION_CAPS, SMALL_TAX_EXEMPT, SIDE_INCOME_MONTHLY_LIMIT } = await import('../src/lib/pit-annual.js');
+const { annualSettlement, settlementDeadlines, makeupPhrase, filingAdvice, OTHER_DEDUCTION_CAPS, SMALL_TAX_EXEMPT, SIDE_INCOME_MONTHLY_LIMIT } = await import('../src/lib/pit-annual.js');
 const { grossToNet, netToGross, calcSalary, TAX_CONFIG } = await import('../src/lib/salary.js');
 const { terminationOutcome, TERMINATION_REASONS, severance, jobLoss, unemployment, countedMonths } = await import('../src/lib/severance.js');
 const { serializeForm, applyParams } = await import('../src/scripts/live-form.js');
@@ -84,6 +84,22 @@ test('hạn quyết toán năm 2026: nơi trả thu nhập 31/03/2027, cá nhân
   const d28 = settlementDeadlines(2028);
   assert.deepEqual(d28.payer, { nominal: '2029-03-31', earliest: '2029-04-02', moved: true });
   assert.equal(d28.self.earliest, '2029-05-02');
+  // Khoản 7 Điều 3 NĐ 252/2026/NĐ-CP + khoản 3 Điều 111 BLLĐ 2019: 1/5/2027 là thứ Bảy → thứ Hai 3/5 có thể là ngày
+  // nghỉ bù, khi đó hạn là 04/05/2027. Trang chỉ ghi "hoặc … nếu … được nghỉ bù", không khẳng định.
+  assert.deepEqual(d.self.makeup, { holidays: ['2027-05-01'], days: ['2027-05-03'], deadline: '2027-05-04' });
+  assert.equal(makeupPhrase(d.self.makeup, 'vi'), 'hoặc 04/05/2027 nếu thứ Hai 3/5 được nghỉ bù cho 1/5 (thứ Bảy)');
+  assert.equal(makeupPhrase(d.self.makeup, 'en'), 'or 04/05/2027 if Monday 3/5 is taken as compensatory leave for 1/5 (Saturday)');
+  // Câu hỏi thường gặp của công cụ ghi đúng hai ngày này.
+  const pitFaq = getTool('pitannual').faq.find((f) => f.q.vi.startsWith('Hạn quyết toán thuế TNCN năm 2026'));
+  assert.ok(pitFaq.a.vi.includes(`03/05/2027, ${makeupPhrase(d.self.makeup, 'vi')}`));
+  assert.ok(pitFaq.a.en.includes(`03/05/2027, ${makeupPhrase(d.self.makeup, 'en')}`));
+  // 30/4/2029 thứ Hai, 1/5 thứ Ba: không ngày lễ nào trùng cuối tuần → không có khả năng nghỉ bù.
+  assert.equal(d28.self.makeup, null);
+  assert.equal(makeupPhrase(null), '');
+  // 30/4/2028 Chủ nhật, 1/5 thứ Hai → sớm nhất thứ Ba 2/5/2028; nếu 2/5 nghỉ bù cho 30/4 thì 03/05/2028.
+  const d27 = settlementDeadlines(2027);
+  assert.equal(d27.self.earliest, '2028-05-02');
+  assert.deepEqual(d27.self.makeup, { holidays: ['2028-04-30'], days: ['2028-05-02'], deadline: '2028-05-03' });
   assert.equal(settlementDeadlines(2025), null); // trước khi NĐ 252/2026 có hiệu lực
   assert.equal(settlementDeadlines('abc'), null);
 });
@@ -161,7 +177,10 @@ test('câu hỏi thường gặp của công cụ lương khớp số máy tính
 });
 
 test('lý do nghỉ việc → trợ cấp: Điều 34, 40, 46, 47 BLLĐ 45/2019/QH14 (hiệu lực 01/01/2021); điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15 (hiệu lực 01/01/2026)', () => {
-  assert.deepEqual(TERMINATION_REASONS, ['end', 'restructure', 'unlawful', 'dismissed', 'pension']);
+  assert.deepEqual(TERMINATION_REASONS, ['end', 'restructure', 'unlawful', 'abandon', 'dismissed', 'pension']);
+  // Tự ý bỏ việc ≥ 5 ngày, bị công ty chấm dứt HĐ (điểm e khoản 1 Điều 36 BLLĐ): không có trợ cấp thôi việc (khoản 1 Điều 46);
+  // điểm a khoản 1 Điều 38 Luật Việc làm không nêu trường hợp này nên không khẳng định mất trợ cấp thất nghiệp.
+  assert.deepEqual(terminationOutcome('abandon'), { reason: 'abandon', pay: 'none', unemployment: 'check' });
   assert.deepEqual(terminationOutcome('end'), { reason: 'end', pay: 'sev', unemployment: true });
   assert.deepEqual(terminationOutcome('restructure'), { reason: 'restructure', pay: 'loss', unemployment: true });
   assert.deepEqual(terminationOutcome('unlawful'), { reason: 'unlawful', pay: 'none', unemployment: false });

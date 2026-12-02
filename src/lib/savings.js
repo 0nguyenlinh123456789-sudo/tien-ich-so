@@ -56,6 +56,11 @@ export function savingsTitle({ p, t, r }) {
   return `Gửi ${shortVnd(p)} kỳ hạn ${t} tháng lãi ${pc(r)}% được không? Trần ${pc(c.cap.bank)}%`;
 }
 
+// Giới hạn tính toán (không phải quy định): tổng thời gian gửi tối đa 50 năm (bằng max của ô nhập), một kỳ hạn tối đa
+// 600 tháng → nhiều nhất 600 kỳ.
+export const MAX_SAVINGS_YEARS = 50;
+export const MAX_SAVINGS_TERM_MONTHS = 600;
+
 /**
  * Lịch gửi tiết kiệm theo kỳ hạn (lãi đơn trong từng kỳ: gốc × lãi suất năm × số tháng ÷ 12).
  * @param {object} q
@@ -70,9 +75,14 @@ export function savingsTitle({ p, t, r }) {
 export function savingsSchedule({ p, r, t, years = 1, once = false, roll = true }) {
   const P = Math.max(0, Number(p) || 0);
   const rate = Math.max(0, Number(r) || 0) / 100;
-  const term = Math.max(1, Math.round(Number(t) || 1));
+  // Clamp to the form's own limits (50 years; a term of at most 50 years): the loop below runs once per term, so
+  // ?y=99999 or ?t=0.0001 taken from the URL would otherwise build millions of rows and freeze the tab.
+  const tNum = Number(t), yNum = Number(years);
+  const term = Number.isNaN(tNum) ? 1 : Math.min(MAX_SAVINGS_TERM_MONTHS, Math.max(1, Math.round(tNum)));
+  const yrs = Math.min(MAX_SAVINGS_YEARS, yNum || 1);
+  const capped = yNum > MAX_SAVINGS_YEARS || tNum > MAX_SAVINGS_TERM_MONTHS;
   const compounding = !once && Boolean(roll);
-  const terms = once ? 1 : Math.max(0, Math.floor(((Number(years) || 1) * 12) / term));
+  const terms = once ? 1 : Math.max(0, Math.floor((yrs * 12) / term));
   let bal = P, paid = 0;
   const rows = [];
   for (let k = 1; k <= terms; k++) {
@@ -81,5 +91,5 @@ export function savingsSchedule({ p, r, t, years = 1, once = false, roll = true 
     rows.push({ k, month: k * term, interest, balance: compounding ? bal : P + paid });
   }
   const end = compounding ? bal : P + paid;
-  return { terms, months: terms * term, rows, end, interest: end - P, roll: compounding };
+  return { terms, term, months: terms * term, rows, end, interest: end - P, roll: compounding, capped };
 }

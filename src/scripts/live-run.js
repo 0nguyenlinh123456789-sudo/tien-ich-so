@@ -1,6 +1,7 @@
 // Form tính ngay khi gõ + vẫn lưu thông số lên URL để chia sẻ, dựa hoàn toàn trên form-state.js
 // (cùng định dạng query, cùng cách khôi phục). Không tự viết cơ chế URL riêng.
 import { bindToolForm, readForm } from './form-state.js';
+import { formStateKey } from '../lib/render-guard.js';
 
 /**
  * @param {HTMLFormElement} form
@@ -25,23 +26,35 @@ export function bindLiveForm(form, onRun, opts = {}) {
     });
   }
   form.dataset.autorun = 'true';
-  bindToolForm(form, onRun);
+  // Ghi URL "lặng lẽ" (hết thời gian chờ sau khi gõ, hoặc khi rời ô nhập) không dựng lại kết quả nếu số liệu vẫn y
+  // như lần tính gần nhất. Rời ô nhập xảy ra đúng lúc nhấn chuột vào nút/đường dẫn trong kết quả; dựng lại kết quả
+  // lúc đó làm nút vừa nhấn biến mất trước khi nhả chuột và lần bấm đầu bị mất (xem src/lib/render-guard.js).
+  let quiet = false;
+  let lastKey = null;
+  const run = (data) => {
+    if (quiet && formStateKey(form) === lastKey) return;
+    onRun(data);
+    lastKey = formStateKey(form); // sau onRun: hàm tính có thể chỉnh lại ô nhập
+  };
+  bindToolForm(form, run);
   let timer = 0;
-  const sync = () => {
+  const sync = (urlOnly = false) => {
     clearTimeout(timer);
     timer = 0;
     // Nhờ handler submit của form-state.js ghi URL; chỉ chặn việc cuộn tới khung kết quả vì người dùng đang gõ.
     const sec = form.closest('[data-tool]')?.querySelector('[data-monetized]');
     if (sec) sec.scrollIntoView = () => {};
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    quiet = urlOnly === true;
+    try { form.dispatchEvent(new Event('submit', { cancelable: true })); } finally { quiet = false; }
     if (sec) delete sec.scrollIntoView;
   };
   form.addEventListener('input', () => {
-    onRun(readForm(form));
+    run(readForm(form));
     clearTimeout(timer);
-    timer = setTimeout(sync, delay);
+    timer = setTimeout(() => sync(true), delay);
   });
   // Rời ô nhập (vd để bấm nút chia sẻ) khi còn thay đổi chưa ghi: ghi ngay để link luôn khớp kết quả đang hiện.
-  form.addEventListener('focusout', () => { if (timer) sync(); });
-  return { sync };
+  form.addEventListener('focusout', () => { if (timer) sync(true); });
+  // sync() gọi từ công cụ (vd đổi chế độ) luôn tính lại như trước.
+  return { sync: () => sync(false) };
 }

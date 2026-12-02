@@ -1,6 +1,6 @@
 ---
 import MonetizedResult from '../MonetizedResult.astro';
-import { TAX_CONFIG, MIN_WAGE_PERIODS, periodRange, pendingLegalUpdates } from '../../lib/salary.js';
+import { TAX_CONFIG, MIN_WAGE_PERIODS, salaryDateOptions, pendingLegalUpdates } from '../../lib/salary.js';
 import { fmtNum } from '../../lib/format.js';
 import legal from '../../data/legal-updates.json';
 
@@ -14,6 +14,10 @@ const money = (v: any) => (v ? fmtNum(Number(v), 'vi') : '');
 // selects the period in force today and relabels the region options (switch on 01/01/2027 needs no deploy).
 const periodsDesc = [...MIN_WAGE_PERIODS].reverse();
 const latest = periodsDesc[0];
+// "Tháng tính lương": one option per change point (minimum-wage periods + employer TNLĐ-BNN rate periods of
+// NĐ 424/2026/NĐ-CP), newest first; the client script selects the one in force on the visitor's clock.
+const dateOptions = salaryDateOptions(lang);
+const tnldPeriod = ((TAX_CONFIG as any).employer.tnldPeriods || [])[0];
 const dmy = (iso: string) => iso.split('-').reverse().join('/');
 // Salary/tax/insurance documents found by scripts/legal-watch.mjs after tax-vn.json was last checked
 // (verifiedAt). Read at build time; legal-watch's deploy shows the notice until the figures are re-checked.
@@ -33,7 +37,7 @@ const workerField = { label: vi ? 'Người lao động' : 'Employee', opts: [
 ] };
 const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50';
 ---
-<div data-tool="salary" data-lang={lang}>
+<div data-tool="salary" data-lang={lang} data-default-date={isToolPage ? undefined : latest.from}>
   <form class="card grid gap-4 md:grid-cols-2" data-tool-form data-autorun="true">
     <svg class="viz-art max-sm:hidden! md:col-span-2" viewBox="0 0 240 56" aria-hidden="true" focusable="false"><rect x="2" y="10" width="64" height="40" rx="8" fill="#d9eaff"/><rect x="10" y="20" width="30" height="5" rx="2.5" fill="#2f6bff"/><rect x="10" y="31" width="44" height="4" rx="2" fill="#93b8ff"/><rect x="10" y="39" width="22" height="4" rx="2" fill="#93b8ff"/><path d="M78 30h28m-6-6 6 6-6 6" stroke="#1f55e6" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="140" cy="30" r="20" fill="#eef6ff" stroke="#2f6bff" stroke-width="7" stroke-dasharray="90 36"/><circle cx="140" cy="30" r="20" fill="none" stroke="#f5b83d" stroke-width="7" stroke-dasharray="20 106" stroke-dashoffset="-90"/><rect x="180" y="16" width="56" height="30" rx="8" fill="#0d9488"/><text x="208" y="36" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">NET</text></svg>
     <div class="md:col-span-2 flex gap-2">
@@ -71,7 +75,7 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
     <div>
       <label class="label" for="sal-date">{vi ? 'Tháng tính lương' : 'Salary month'}</label>
       <select id="sal-date" name="date" class="input">
-        {periodsDesc.map((q) => <option value={q.from}>{periodRange(q, lang)} ({q.source})</option>)}
+        {dateOptions.map((o) => <option value={o.value}>{o.label}</option>)}
       </select>
     </div>
     {!vi && (
@@ -112,8 +116,8 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
     )}
     <p class="md:col-span-2 text-xs text-slate-500">
       {vi
-        ? `Lương tối thiểu vùng theo ${latest.source} áp dụng từ ${dmy(latest.from)} (vùng I ${fmtNum(latest.values['1'])} ₫). Công cụ chọn sẵn mức của tháng hiện tại; chọn tháng khác nếu tính lương cho kỳ trước. Mức này chỉ ảnh hưởng trần đóng BHTN (20 × lương tối thiểu vùng).`
-        : `Regional minimum wages under ${latest.source} apply from ${dmy(latest.from)} (region I ${fmtNum(latest.values['1'], 'en')} VND). The current month is pre-selected; pick another period for earlier payslips. It only affects the unemployment-insurance cap (20 × regional minimum wage).`}
+        ? `Lương tối thiểu vùng theo ${latest.source} áp dụng từ ${dmy(latest.from)} (vùng I ${fmtNum(latest.values['1'])} ₫). Công cụ chọn sẵn mức của tháng hiện tại; chọn tháng khác nếu tính lương cho kỳ trước hoặc kỳ sau. Lương tối thiểu vùng chỉ ảnh hưởng trần đóng BHTN (20 × lương tối thiểu vùng).${tnldPeriod ? ` Tháng tính lương còn quyết định mức doanh nghiệp đóng Quỹ tai nạn lao động, bệnh nghề nghiệp: ${pc(tnldPeriod.rate)} từ ${dmy(tnldPeriod.from)} đến hết ${dmy(tnldPeriod.to)}, ${pc(T.employer.tnld)} trước và sau đó (${tnldPeriod.source}); lương Net không đổi.` : ''}`
+        : `Regional minimum wages under ${latest.source} apply from ${dmy(latest.from)} (region I ${fmtNum(latest.values['1'], 'en')} VND). The current month is pre-selected; pick another period for earlier or later payslips. The minimum wage only affects the unemployment-insurance cap (20 × regional minimum wage).${tnldPeriod ? ` The salary month also sets the employer's occupational-accident fund rate: ${pc(tnldPeriod.rate)} from ${dmy(tnldPeriod.from)} to ${dmy(tnldPeriod.to)}, ${pc(T.employer.tnld)} before and after (Decree 424/2026/ND-CP Art. 3(1)); net pay is unchanged.` : ''}`}
     </p>
     <div class="md:col-span-2 flex flex-wrap items-center gap-3">
       <button class="btn-primary" type="submit">{vi ? 'Xem kết quả chi tiết' : 'View detailed result'}</button>
@@ -167,7 +171,7 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
 </div>
 
 <script>
-  import { calcSalary, minWagePeriod } from '../../lib/salary.js';
+  import { calcSalary, minWagePeriod, salaryDateValue, toIsoDay, TNLD_DECREE_FROM, TNLD_SPECIAL_NOTE } from '../../lib/salary.js';
   import { fmtMoney, fmtPct, fmtNum, escapeHtml } from '../../lib/format.js';
   import { donut, flow, statCards } from '../../lib/viz.js';
   import { bindToolForm, readForm, showResult } from '../../scripts/form-state.js';
@@ -214,8 +218,15 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
     const adv = form.querySelector<HTMLDetailsElement>('[data-adv]')!;
     const live = (k: string) => form.querySelector<HTMLElement>(`[data-live-${k}]`)!;
     const callout = (s: string, tone: 'amber' | 'sky') => `<div class="mt-3 rounded-lg border ${tone === 'amber' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900'} p-3 text-sm">${s}</div>`;
-    // Default to the period in force on the visitor's clock; a shared URL (?date=) overrides it in bindToolForm.
-    dateSel.value = minWagePeriod(new Date()).from;
+    // Which option opens selected:
+    // 1. a shared link's ?date= – any 'YYYY-MM' or 'YYYY-MM-DD' is mapped to the option whose period contains it
+    //    (?date=2027-03-01 → "02/2027 – 12/2027"); bindToolForm only restores a ?date= that is itself an option;
+    // 2. on record pages, the period the article's figures were computed with (data-default-date = the latest
+    //    minimum-wage period, see case 'salary' in seo-content.js), so the page text and the tool agree;
+    // 3. otherwise the option in force on the visitor's clock.
+    const urlDate = new URLSearchParams(location.search).get('date') || '';
+    const validDate = (s: string | undefined) => (s && /^\d{4}-\d{2}(-\d{2})?$/.test(s) ? s : '');
+    dateSel.value = salaryDateValue(validDate(urlDate) || validDate(root.dataset.defaultDate) || new Date());
     const relabel = () => {
       const pv = minWagePeriod(dateSel.value || new Date()).values as Record<string, number>;
       regionSel.querySelectorAll('option').forEach((o) => { o.textContent = `${L.region} ${o.value} – ${fmtNum(pv[o.value], 'vi')} ₫`; });
@@ -311,7 +322,7 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
           <tr><td>+ ${L.erBhyt}</td><td class="num">${m(r.employer.bhyt)}</td></tr>
           <tr><td>+ ${L.erBhtn}</td><td class="num">${m(r.employer.bhtn)}</td></tr>
           <tr class="font-bold"><td>${L.erTotal}</td><td class="num">${m(r.employerCost)}</td></tr>
-        </tbody></table></div>`;
+        </tbody></table></div>${TNLD_DECREE_FROM && toIsoDay(d.date) >= TNLD_DECREE_FROM ? `<p class="mt-2 text-xs text-slate-500">${escapeHtml(TNLD_SPECIAL_NOTE[lang])}</p>` : ''}`;
       showResult(root);
     };
 
@@ -321,12 +332,17 @@ const optCls = 'flex-1 cursor-pointer rounded-xl border border-slate-300 p-3 has
     const d0: any = readForm(form);
     if (d0.insuranceSalary || d0.nonTaxable || d0.noInsurance || (vi && d0.worker && d0.worker !== 'vn')) adv.open = true;
     // Live result while typing: recalculate and keep the link shareable, without scrolling the page.
+    // A `change` that follows an `input` with the same values (leaving a field to press something in the result)
+    // must not rebuild the result, or the press lands on an element that no longer exists (first tap lost).
     let timer: ReturnType<typeof setTimeout>;
+    let lastQs: string | null = null;
     const onEdit = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        render(readForm(form));
         const qs = serializeForm(form).toString();
+        if (qs === lastQs) return;
+        lastQs = qs;
+        render(readForm(form));
         try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch { /* ignore */ }
       }, 150);
     };

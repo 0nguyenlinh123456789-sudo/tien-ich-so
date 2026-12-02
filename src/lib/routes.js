@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SECTIONS, TOOLS, toolsIn, toolPriority } from '../data/tools.js';
-import { isNoindexRecord, pickDiverse, nearestSiblings, recordFamily, vnToday } from './record-index.js';
+import { isNoindexRecord, pickDiverse, nearestSiblings, toolPageRecords, vnToday } from './record-index.js';
 
 // Resolve from the project root: inside the Vite SSR bundle import.meta.url points at dist/chunks,
 // so a relative URL would miss the folder and the build would silently emit zero record pages.
@@ -76,11 +76,10 @@ export function getSectionPaths(sectionId, lang) {
   const toolOrder = toolPriority(lang);
   // The 34 province pages get their own directory on the section page, so they stay out of this list.
   const forIndex = records.filter((r) => r.tool !== 'address');
-  const toolList = (list) => {
-    const live = list.filter((r) => !isNoindexRecord(r, today));
-    const families = new Set(live.map(recordFamily)).size || 1;
-    return pickDiverse(live, { limit: 24, perFamily: Math.ceil(24 / families), perTool: 24, toolOrder, today });
-  };
+  // A tool page links to EVERY live record of its tool (the first TOOL_EXAMPLES_VISIBLE openly, the rest inside a
+  // collapsed block in SectionPage): with a cap of 24, 64 indexable record pages had no link from any tool or
+  // section page. scripts/check-site.mjs fails the build if an indexable record is missing from its tool page.
+  const toolList = (list) => toolPageRecords(list, { toolOrder, today });
   const paths = [
     { params: { slug: undefined }, props: { kind: 'index', sectionId, lang, popular: pickDiverse(forIndex, { limit: 32, perFamily: 2, perTool: 4, toolOrder, today }).map(pick) } },
     ...tools.map((tool) => ({

@@ -87,6 +87,42 @@ function nextWorkday(y, m, d) {
   while (off(dt)) dt.setDate(dt.getDate() + 1);
   return isoDay(dt);
 }
+// Khả năng nghỉ bù sau kỳ lễ 30/4 – 1/5: ngày nghỉ hằng tuần trùng ngày nghỉ lễ thì được nghỉ bù vào ngày làm việc kế
+// tiếp (khoản 3 Điều 111 BLLĐ 2019). Với lịch nghỉ thứ Bảy, Chủ nhật, mỗi ngày lễ rơi vào thứ Bảy/Chủ nhật có thể kéo
+// theo một ngày nghỉ bù ngay sau kỳ nghỉ, khi đó hạn nộp lùi tiếp (khoản 7 Điều 3 NĐ 252/2026/NĐ-CP). Hàm chỉ nêu khả
+// năng này để trang ghi "hoặc … nếu … được nghỉ bù", không khẳng định lịch nghỉ: lịch chính thức do cơ quan có thẩm
+// quyền thông báo. Ví dụ 2027: 30/4 thứ Sáu, 1/5 thứ Bảy → thứ Hai 3/5 có thể là ngày nghỉ bù → hạn 04/05/2027.
+// Trả về null khi cả hai ngày lễ đều rơi vào ngày thường.
+function makeupAfterHoliday(y, earliest) {
+  const weekend = (x) => x.getDay() === 0 || x.getDay() === 6;
+  const holidays = [new Date(y, 3, 30), new Date(y, 4, 1)].filter(weekend);
+  if (!holidays.length) return null;
+  const dt = new Date(Number(earliest.slice(0, 4)), Number(earliest.slice(5, 7)) - 1, Number(earliest.slice(8, 10)));
+  const days = [];
+  for (let i = 0; i < holidays.length; i++) {
+    days.push(isoDay(dt));
+    do dt.setDate(dt.getDate() + 1); while (weekend(dt));
+  }
+  return { holidays: holidays.map(isoDay), days, deadline: isoDay(dt) };
+}
+
+/** "hoặc 04/05/2027 nếu thứ Hai 3/5 được nghỉ bù cho 1/5 (thứ Bảy)" – câu nối sau ngày `earliest`; '' khi không có khả năng nghỉ bù. */
+export function makeupPhrase(makeup, lang = 'vi') {
+  if (!makeup || !makeup.days?.length) return '';
+  const en = lang === 'en';
+  const WD = en
+    ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+    : ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+  const wd = (iso) => WD[new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).getDay()];
+  const dm = (iso) => `${Number(iso.slice(8, 10))}/${Number(iso.slice(5, 7))}`;
+  const dmy = (iso) => iso.split('-').reverse().join('/');
+  const days = makeup.days.map((d) => `${wd(d)} ${dm(d)}`).join(en ? ' and ' : ' và ');
+  const hol = makeup.holidays.map((d) => `${dm(d)} (${wd(d)})`).join(en ? ' and ' : ' và ');
+  return en
+    ? `or ${dmy(makeup.deadline)} if ${days} ${makeup.days.length > 1 ? 'are' : 'is'} taken as compensatory leave for ${hol}`
+    : `hoặc ${dmy(makeup.deadline)} nếu ${days} được nghỉ bù cho ${hol}`;
+}
+
 export function settlementDeadlines(taxYear) {
   const y = Math.trunc(Number(taxYear)) + 1;
   if (!Number.isFinite(y) || y < 2027 || y > 2100) return null; // NĐ 252/2026 có hiệu lực 01/7/2026: từ kỳ quyết toán 2026
@@ -95,7 +131,8 @@ export function settlementDeadlines(taxYear) {
   return {
     taxYear: y - 1,
     payer: { nominal: payerNominal, earliest: payer, moved: payer !== payerNominal },
-    self: { nominal: selfNominal, earliest: self, moved: true }
+    // makeup: null | { holidays: [ngày lễ rơi vào thứ Bảy/Chủ nhật], days: [ngày có thể nghỉ bù], deadline: hạn nếu có nghỉ bù }
+    self: { nominal: selfNominal, earliest: self, moved: true, makeup: makeupAfterHoliday(y, self) }
   };
 }
 

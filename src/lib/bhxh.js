@@ -101,9 +101,12 @@ export function maternity({ avg, children = 1, livingChildren = 0, birthDate = '
   const months = (second ? 7 : 6) + (kids - 1);
   const monthly = avg;
   // Điều 58 k4: 2 × mức tham chiếu of the month of birth, per baby.
-  const ref = referenceLevelAt(birthDate) ?? BASE_SALARY;
-  const lump = 2 * ref * kids;
-  return { months, monthly, children: kids, ref, leavePay: monthly * months, lump, total: monthly * months + lump, secondChild: second };
+  // A birth before 01/07/2024 has no level in REFERENCE_LEVELS: never fall back to today's level (that would show
+  // a lump sum the family did not get). applies:false, ref/lump/total = null; the caller must not print a figure.
+  const ref = referenceLevelAt(birthDate);
+  const applies = ref != null;
+  const lump = applies ? 2 * ref * kids : null;
+  return { months, monthly, children: kids, ref, applies, leavePay: monthly * months, lump, total: applies ? monthly * months + lump : null, secondChild: second };
 }
 
 // Father: Luật BHXH 41/2024/QH15 Điều 53 k2: a) 5 working days; b) 7 for a C-section or a baby under 32 weeks;
@@ -128,8 +131,10 @@ export function paternity({ avg, kind = 'normal', children = 1, livingChildren =
 // per baby (Điều 58 k4). He also takes his own leave under Điều 53 k2 (see paternity()).
 export function fatherLumpSum({ children = 1, birthDate = '' } = {}) {
   const kids = babies(children);
-  const ref = referenceLevelAt(birthDate) ?? BASE_SALARY;
-  return { children: kids, ref, lump: 2 * ref * kids };
+  // Birth before 01/07/2024: no reference level kept here → applies:false and no figure (see maternity()).
+  const ref = referenceLevelAt(birthDate);
+  if (ref == null) return { children: kids, ref: null, applies: false, lump: null };
+  return { children: kids, ref, applies: true, lump: 2 * ref * kids };
 }
 
 // Voluntary BHXH: Luật BHXH 41/2024/QH15 Điều 95 k1 (hiệu lực 01/07/2025): 2.000.000 đồng for each child born

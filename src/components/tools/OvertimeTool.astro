@@ -59,6 +59,7 @@ const fields = [
   import { escapeHtml } from '../../lib/format.js';
   import { barStack, statCards } from '../../lib/viz.js';
   import { bindLiveForm } from '../../scripts/live-form.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="overtime"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -124,8 +125,11 @@ const fields = [
       out.innerHTML = h;
     };
     const live = bindLiveForm(form, { key: `overtime-${vi ? 'vi' : 'en'}`, remember: root.dataset.remember !== '0' });
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     form.querySelector('[data-reset]')?.addEventListener('click', () => { live.reset(); calc(); });
     calc();
   });

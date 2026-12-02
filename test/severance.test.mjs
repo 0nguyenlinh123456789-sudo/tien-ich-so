@@ -1,7 +1,33 @@
 import './helpers/json-hook.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { severance, unemployment } = await import('../src/lib/severance.js');
+const { severance, unemployment, jobLoss, countedMonths } = await import('../src/lib/severance.js');
+
+// Khoản 2 Điều 8 NĐ 145/2020/NĐ-CP (hiệu lực 01/02/2021): đủ 12 tháng làm việc thường xuyên mà thời gian tính trợ cấp
+// (khoản 3) ít hơn 24 tháng → trợ cấp mất việc làm ít nhất 02 tháng tiền lương.
+test('trợ cấp mất việc làm – khoản 2 Điều 8 NĐ 145/2020/NĐ-CP: 63 tháng làm việc, đóng BHTN toàn bộ (thời gian tính 0) → vẫn 2 tháng lương = 20.000.000', () => {
+  const r = jobLoss(10_000_000, countedMonths(63, 63, 0), 63);
+  assert.equal(r.eligible, true);
+  assert.equal(r.years, 0);
+  assert.equal(r.amount, 20_000_000);
+  assert.equal(r.floored, true);
+});
+
+test('trợ cấp mất việc làm – Điều 47 BLLĐ 2019 + khoản 2 Điều 8 NĐ 145/2020/NĐ-CP: sàn 2 tháng khi thời gian tính dưới 24 tháng, trên đó 1 tháng lương mỗi năm', () => {
+  assert.equal(jobLoss(10_000_000, 6, 30).amount, 20_000_000); // 0,5 năm → sàn
+  assert.equal(jobLoss(10_000_000, 18, 30).amount, 20_000_000); // 1,5 năm → sàn
+  assert.equal(jobLoss(10_000_000, 18, 30).floored, true);
+  assert.equal(jobLoss(10_000_000, 24, 30).amount, 20_000_000); // đúng 2 năm
+  assert.equal(jobLoss(10_000_000, 24, 30).floored, false);
+  assert.equal(jobLoss(10_000_000, 63, 63).amount, 55_000_000); // 5,5 năm
+});
+
+test('trợ cấp mất việc làm – Điều 47 BLLĐ 2019, khoản 2 Điều 8 NĐ 145/2020/NĐ-CP: chưa đủ 12 tháng làm việc thường xuyên → không có, kể cả mức sàn', () => {
+  const r = jobLoss(10_000_000, 11, 11);
+  assert.equal(r.eligible, false);
+  assert.equal(r.amount, 0);
+  assert.equal(jobLoss(10_000_000, 0, 11).amount, 0);
+});
 
 test('trợ cấp thôi việc: 63 tháng, lương 10tr → 27.500.000', () => {
   assert.equal(severance(10_000_000, 63).amount, 27_500_000);

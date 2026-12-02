@@ -81,15 +81,33 @@ test('NĐ 398/2026/NĐ-CP note: 30% PIT cut for 2026 and 2027, revenue up to 10 
   assert.deepEqual(n.tools, ['hkd']);
 });
 
-test('NĐ 424/2026/NĐ-CP khoản 1 Điều 3 và khoản 1 Điều 8: 0,3% từ 01/02/2027 đến hết 31/12/2027, 0,5% từ 01/01/2028', () => {
+test('NĐ 424/2026/NĐ-CP khoản 1 Điều 3 và khoản 1 Điều 8: 0,3% từ 01/02/2027 đến hết 31/12/2027, 0,5% từ 01/01/2028', async () => {
   assert.deepEqual(ND424_TNLD, { code: '424/2026/NĐ-CP', from: '2027-02-01', rate: 0.003, until: '2027-12-31', laterRate: 0.005, laterFrom: '2028-01-01' });
   const n = impactNote({ code: '424/2026/NĐ-CP' });
   assert.match(n.text, /Từ 01\/02\/2027 đến hết 31\/12\/2027, doanh nghiệp đóng 0,3%/);
   assert.match(n.text, /từ 01\/01\/2028 là 0,5%/);
   assert.match(n.text, /lương Net của người lao động không đổi/);
-  // The salary tool still shows the employer share at the rate in tax-vn.json, and the note says which.
-  assert.equal(n.applied, Math.abs(TAX.employer.tnld - 0.003) < 1e-9);
-  assert.ok(n.text.includes(`${String(+(TAX.employer.tnld * 100).toFixed(2)).replace('.', ',')}%`));
+  // The salary tool picks the rate by salary month (employerTnldRate, tax-vn.json → employer.tnldPeriods):
+  // the note is "applied" exactly when that function returns the decree's rates.
+  const { employerTnldRate, salaryDateOptions } = await import('../src/lib/salary.js');
+  assert.equal(employerTnldRate('2027-02-01'), 0.003);
+  assert.equal(employerTnldRate('2028-01-01'), 0.005);
+  assert.equal(n.applied, true);
+  assert.match(n.text, /chọn tháng tính lương từ 02\/2027 đến 12\/2027/);
+  // ...and the month it tells the reader to choose exists in the tool's select.
+  assert.ok(salaryDateOptions('vi').some((o) => o.value === ND424_TNLD.from && o.tnldRate === ND424_TNLD.rate));
+});
+
+test('NĐ 424/2026/NĐ-CP điểm c, d khoản 1 Điều 3: ghi chú nêu mức 0% trong 12 tháng cho doanh nghiệp chuyển đổi từ hộ kinh doanh/HTX có 1–10 lao động (đến hết 31/12/2030) và loại trừ người giúp việc gia đình', async () => {
+  const { TNLD_SPECIAL_NOTE } = await import('../src/lib/salary.js');
+  const n = impactNote({ code: '424/2026/NĐ-CP' });
+  assert.ok(n.text.includes(TNLD_SPECIAL_NOTE.vi));
+  assert.match(TNLD_SPECIAL_NOTE.vi, /^Theo NĐ 424\/2026\/NĐ-CP, một số trường hợp có mức riêng: /);
+  assert.match(TNLD_SPECIAL_NOTE.vi, /hợp tác xã hoặc chuyển đổi từ hộ kinh doanh trong giai đoạn 01\/02\/2027–31\/12\/2030/);
+  assert.match(TNLD_SPECIAL_NOTE.vi, /từ 1 đến 10 người lao động/);
+  assert.match(TNLD_SPECIAL_NOTE.vi, /đóng 0% trong 12 tháng/);
+  assert.match(TNLD_SPECIAL_NOTE.vi, /người giúp việc gia đình/);
+  assert.match(TNLD_SPECIAL_NOTE.en, /0% for 12 months/);
 });
 
 test('a flagged document the site has not checked gets no invented summary, only the tools of its topics', () => {

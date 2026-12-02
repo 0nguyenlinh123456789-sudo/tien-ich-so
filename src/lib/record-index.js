@@ -43,6 +43,16 @@ export function isNoindexRecord(record, today = vnToday()) {
   return record?.noindex === true || isExpiredRecord(record, today);
 }
 
+/**
+ * Records another page may link to: everything except noindexed and date-expired ones. Used for the "ngày liền
+ * kề" links of lunar day pages (seo-content.js) and the day links of the lunar calendar (LunarTool.astro), which
+ * otherwise kept pointing at day pages whose date has passed.
+ */
+export function liveRecords(records, today = vnToday()) {
+  return (records || []).filter((r) => r && !isNoindexRecord(r, today));
+}
+export const liveSlugs = (records, today = vnToday()) => liveRecords(records, today).map((r) => r.slug);
+
 /** Records of one tool that differ only in their numbers share a family: "tien-nuoc-ha-noi-#-m#". */
 export function recordFamily(record) {
   return `${record.tool}:${String(record.slug || '').replace(/\d+/g, '#')}`;
@@ -64,6 +74,23 @@ const interleave = (lists) => {
   for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i]);
   return out;
 };
+
+/** How many pre-computed pages a tool page shows before the collapsed "Xem thêm ví dụ" block. */
+export const TOOL_EXAMPLES_VISIBLE = 24;
+
+/**
+ * Every live (indexable) record of ONE tool, for that tool's own page: the varied pick first (the part shown
+ * openly, TOOL_EXAMPLES_VISIBLE items), then all remaining live records in natural slug order (rendered inside a
+ * collapsed <details>). Nothing live is left out, so no indexable record page is an orphan; noindexed and
+ * date-expired records are never returned.
+ */
+export function toolPageRecords(records, { toolOrder = [], today = vnToday() } = {}) {
+  const live = (records || []).filter((r) => r && r.slug && r.tool && !isNoindexRecord(r, today));
+  const families = new Set(live.map(recordFamily)).size || 1;
+  const head = pickDiverse(live, { limit: TOOL_EXAMPLES_VISIBLE, perFamily: Math.ceil(TOOL_EXAMPLES_VISIBLE / families), perTool: TOOL_EXAMPLES_VISIBLE, toolOrder, today });
+  const shown = new Set(head.map((r) => r.slug));
+  return [...head, ...live.filter((r) => !shown.has(r.slug)).sort(natural)];
+}
 
 /**
  * A short, varied list of record pages instead of "the last 60 files": at most `perFamily` per family

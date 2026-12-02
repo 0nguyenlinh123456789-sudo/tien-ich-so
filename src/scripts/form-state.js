@@ -25,18 +25,37 @@ function writeUrl(form) {
   history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
 }
 
-function restore(form) {
-  const p = new URLSearchParams(location.search);
+/**
+ * Write URL params into the form. A radio group or <select> only changes when the value is one of its own
+ * options (same guard as applyParams in live-form.js): a mistyped, stale or hostile link (?method=x, ?date=2027-03)
+ * must not leave a radio group with nothing checked or a select blank, which makes the calculation run on
+ * undefined input. Values are only ever assigned to form controls, never inserted as HTML.
+ * Returns true when at least one field was set.
+ */
+export function restoreFrom(form, params) {
+  const els = [...form.elements];
   let restored = false;
-  for (const el of form.elements) {
-    if (!el.name || !p.has(el.name) || el.type === 'file') continue;
-    const v = p.get(el.name);
-    if (el.type === 'radio') el.checked = el.value === v;
-    else if (el.type === 'checkbox') el.checked = v === '1';
-    else el.value = el.dataset.money !== undefined ? formatMoneyInput(v) : v;
+  for (const el of els) {
+    if (!el.name || !params.has(el.name) || el.type === 'file') continue;
+    const v = params.get(el.name);
+    if (el.type === 'radio') {
+      if (!els.some((r) => r.type === 'radio' && r.name === el.name && r.value === v)) continue;
+      el.checked = el.value === v;
+    } else if (el.type === 'checkbox') {
+      el.checked = v === '1';
+    } else if (el.options) {
+      if (![...el.options].some((o) => o.value === v)) continue;
+      el.value = v;
+    } else {
+      el.value = el.dataset.money !== undefined ? formatMoneyInput(v) : v;
+    }
     restored = true;
   }
   return restored;
+}
+
+function restore(form) {
+  return restoreFrom(form, new URLSearchParams(location.search));
 }
 
 export function formatMoneyInput(v) {

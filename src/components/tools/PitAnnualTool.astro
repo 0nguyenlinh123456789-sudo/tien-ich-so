@@ -78,11 +78,12 @@ const side = f(SIDE_INCOME_MONTHLY_LIMIT / 1e6);
 </div>
 
 <script>
-  import { annualSettlement, bonusTax, settlementDeadlines, filingAdvice, SMALL_TAX_EXEMPT } from '../../lib/pit-annual.js';
+  import { annualSettlement, bonusTax, settlementDeadlines, makeupPhrase, filingAdvice, SMALL_TAX_EXEMPT } from '../../lib/pit-annual.js';
   import { TAX_CONFIG } from '../../lib/salary.js';
   import { escapeHtml } from '../../lib/format.js';
   import { flow, statCards } from '../../lib/viz.js';
   import { bindLiveForm } from '../../scripts/live-form.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="pitannual"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -125,9 +126,11 @@ const side = f(SIDE_INCOME_MONTHLY_LIMIT / 1e6);
         : adv.reason === 'sources'
           ? (vi ? 'Trường hợp này không thuộc diện được ủy quyền (khoản 2 Điều 51 NĐ 253/2026/NĐ-CP).' : 'This case is outside the authorisation rule (Decree 253/2026/ND-CP Art. 51(2)).')
           : (vi ? 'Điều kiện: chỉ có lương tại một nơi, hợp đồng từ 3 tháng và đang làm ở đó lúc quyết toán (khoản 2 Điều 51 NĐ 253/2026/NĐ-CP). Bạn vẫn được chọn tự quyết toán.' : 'Condition: salary from one employer under a contract of 3+ months, and you still work there at finalisation time (Decree 253/2026/ND-CP Art. 51(2)). You may still choose to file yourself.');
+      // Lễ 30/4, 1/5 rơi vào thứ Bảy/Chủ nhật → có thể có ngày nghỉ bù, hạn lùi thêm (khoản 3 Điều 111 BLLĐ 2019).
+      const mk = { vi: makeupPhrase(dl.self.makeup, 'vi'), en: makeupPhrase(dl.self.makeup, 'en') };
       const selfLine = vi
-        ? `Tự quyết toán: hạn ${dmy(dl.self.nominal)} (điểm c khoản 5 Điều 10 NĐ 252/2026/NĐ-CP). Ngày 30/4 là ngày nghỉ lễ nên hạn lùi sang ngày làm việc liền kề sau kỳ nghỉ, sớm nhất là ${dmy(dl.self.earliest)}; có nghỉ bù thì lùi thêm (khoản 7 Điều 3).${left(dl.self.nominal)}`
-        : `Filing yourself: due ${dmy(dl.self.nominal)} (Decree 252/2026/ND-CP Art. 10(5)(c)). 30 April is a public holiday, so the deadline moves to the next working day after the holiday, ${dmy(dl.self.earliest)} at the earliest, later if a compensatory day off is announced (Art. 3(7)).${left(dl.self.nominal)}`;
+        ? `Tự quyết toán: hạn ${dmy(dl.self.nominal)} (điểm c khoản 5 Điều 10 NĐ 252/2026/NĐ-CP). Ngày 30/4 là ngày nghỉ lễ nên hạn lùi sang ngày làm việc tiếp theo: ${dmy(dl.self.earliest)}${mk.vi ? `, ${mk.vi}` : ''} (khoản 7 Điều 3).${left(dl.self.nominal)}`
+        : `Filing yourself: due ${dmy(dl.self.nominal)} (Decree 252/2026/ND-CP Art. 10(5)(c)). 30 April is a public holiday, so the deadline moves to the next working day: ${dmy(dl.self.earliest)}${mk.en ? `, ${mk.en}` : ''} (Art. 3(7)).${left(dl.self.nominal)}`;
       const payerLine = vi
         ? `Công ty quyết toán thay: hạn ${dmy(dl.payer.earliest)} (điểm a khoản 5 Điều 10 NĐ 252/2026/NĐ-CP).${left(dl.payer.earliest)}`
         : `Employer filing: due ${dmy(dl.payer.earliest)} (Decree 252/2026/ND-CP Art. 10(5)(a)).${left(dl.payer.earliest)}`;
@@ -233,8 +236,11 @@ const side = f(SIDE_INCOME_MONTHLY_LIMIT / 1e6);
     const live = bindLiveForm(form, { key: `pitannual-${lang}` });
     const openOther = () => { if (['med', 'edu', 'cha', 'pen'].some((k) => money(k) > 0)) other.open = true; };
     openOther();
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     form.querySelector('[data-reset]')?.addEventListener('click', () => { live.reset(); other.open = false; calc(); });
     out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-print]')) window.print(); });
     calc();

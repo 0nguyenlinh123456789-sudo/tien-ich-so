@@ -1,6 +1,7 @@
 ---
 import { toolUrl, sectionUrl } from '../../data/tools.js';
 import { getAllRecords } from '../../lib/routes.js';
+import { liveRecords } from '../../lib/record-index.js';
 import { YEAR_MIN, YEAR_MAX, daysInSolarMonth, jdFromDate } from '../../lib/lunar.js';
 
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
@@ -18,7 +19,9 @@ const hasDay = hasMonth && Number.isInteger(pd) && pd >= 1 && pd <= daysInSolarM
 const g = globalThis as any;
 const dayRanges: string = vi ? (g.__LUNAR_DAY_RANGES__ ??= (() => {
   const jds: number[] = [];
-  for (const r of getAllRecords()) {
+  // Trang ngày đã qua (isExpiredRecord) hoặc bị gắn noindex vẫn được build nhưng không được nối tới: thẻ chi tiết
+  // dùng đường dẫn dự phòng tới công cụ (?d=&m=&y=).
+  for (const r of liveRecords(getAllRecords())) {
     const q = r.params || {};
     if (r.tool !== 'lunar' || r.lang !== 'vi' || !q.d || r.slug !== `lich-am-ngay-${q.d}-thang-${q.m}-nam-${q.y}`) continue;
     jds.push(jdFromDate(Number(q.d), Number(q.m), Number(q.y)));
@@ -273,8 +276,14 @@ const dayBase = `${sectionUrl('life', 'vi')}/lich-am-ngay-`;
         p = { d: c.solar!.day, m: c.solar!.month, y: c.solar!.year };
         head = `<p class="mb-2 text-sm text-slate-600">${vi ? 'Ngày' : 'Lunar'} ${esc(raw.d)}/${esc(raw.m)}${f.get('leap') ? (vi ? ' nhuận' : ' leap') : ''}/${esc(raw.y)} ${vi ? 'âm lịch là' : 'is'}:</p>`;
       }
-      out.innerHTML = `<div class="rounded-xl border border-rose-200 bg-rose-50/40 p-3" data-convcard>${head}${dayCard(p, false)}</div>`;
-      select(p, { url: user });
+      // Một thẻ chi tiết duy nhất: ô đổi ngày chỉ ghi kết quả đổi trong một dòng, rồi chọn ngày đó trên lịch để thẻ
+      // chi tiết dưới lịch hiện đầy đủ (trước đây cùng một thẻ bị dựng hai lần, trang dài gần gấp đôi).
+      const ev = evaluateDay(p.d, p.m, p.y);
+      out.innerHTML = `<div class="rounded-xl border border-rose-200 bg-rose-50/40 p-3 text-sm" data-convcard>${head}
+        <div class="font-semibold text-slate-900">${WDL[ev.weekday]}, ${vi ? 'dương lịch' : 'solar'} ${p.d}/${p.m}/${p.y} = <span class="text-rose-700">${vi ? 'âm lịch' : 'lunar'} ${ev.lunar.day}/${lm(ev.lunar)}/${ev.lunar.year}</span></div>
+        <p class="mt-1 text-xs text-slate-600">${vi ? 'Can chi, tiết khí, giờ hoàng đạo và xếp loại của ngày này nằm ở thẻ chi tiết dưới lịch.' : 'Can Chi, solar term, lucky hours and the rating of this day are in the detail card under the calendar.'}</p></div>`;
+      // Người dùng bấm "Đổi ngày": cuộn tới thẻ chi tiết; tự chạy lúc tải trang thì không cuộn.
+      select(p, { url: user, scroll: user });
     };
     form.addEventListener('submit', (ev) => { ev.preventDefault(); convert(true); });
 

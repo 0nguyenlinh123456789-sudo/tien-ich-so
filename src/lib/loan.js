@@ -7,6 +7,17 @@ export function toAnnualRate(rate, unit = 'year') {
   return unit === 'month' ? r * 12 : r;
 }
 
+// Longest term the calculators accept: 600 months = 50 years (the form's own max). The schedule loops once per
+// month and the page renders one table row per month, so a term taken straight from the URL (?months=3000000)
+// must be clamped here or the tab freezes. Not a legal limit.
+export const MAX_LOAN_MONTHS = 600;
+/** Whole months within 1..MAX_LOAN_MONTHS (anything unusable → 1). */
+export function clampLoanMonths(months) {
+  const n = Number(months);
+  if (Number.isNaN(n)) return 1;
+  return Math.min(MAX_LOAN_MONTHS, Math.max(1, Math.round(n)));
+}
+
 /**
  * @param {object} p
  * @param {number} p.principal
@@ -21,7 +32,8 @@ export function toAnnualRate(rate, unit = 'year') {
  */
 export function loanSchedule({ principal, annualRate, months, method = 'reducing', promoMonths = 0, promoRate = 0 }) {
   principal = Math.max(0, Number(principal) || 0);
-  months = Math.max(1, Math.round(Number(months) || 1));
+  const monthsCapped = Number(months) > MAX_LOAN_MONTHS;
+  months = clampLoanMonths(months);
   const baseRate = Math.max(0, Number(annualRate) || 0) / 100 / 12;
   const pRate = Math.max(0, Number(promoRate) || 0) / 100 / 12;
   promoMonths = Math.min(months, Math.max(0, Math.round(Number(promoMonths) || 0)));
@@ -60,7 +72,7 @@ export function loanSchedule({ principal, annualRate, months, method = 'reducing
   const last = rows[rows.length - 1] || { payment: 0 };
   const maxPayment = rows.reduce((a, r) => Math.max(a, r.payment), 0);
   return {
-    method, principal, months, rows, totalInterest, totalPaid,
+    method, principal, months, monthsCapped, rows, totalInterest, totalPaid,
     firstPayment: first.payment, lastPayment: last.payment, maxPayment,
     // Lãi suất %/năm tính trên dư nợ giảm dần cho đúng dòng tiền này (bằng lãi suất nhập nếu không phải lãi phẳng và không có ưu đãi).
     effectiveRate: effectiveAnnualRate(principal, rows.map((x) => x.payment))
@@ -101,6 +113,7 @@ export function compareLoans(p) {
 export function affordableLoan({ monthlyIncome, ratio = 0.4, annualRate, months }) {
   const pay = (Number(monthlyIncome) || 0) * ratio;
   const r = (Number(annualRate) || 0) / 100 / 12;
+  months = clampLoanMonths(months);
   if (r === 0) return pay * months;
   return (pay * (1 - Math.pow(1 + r, -months))) / r;
 }
@@ -121,7 +134,7 @@ export function affordableLoan({ monthlyIncome, ratio = 0.4, annualRate, months 
 export function affordability({ monthlyIncome, ratio = 0.4, existingDebt = 0, annualRate, months }) {
   const income = Math.max(0, Number(monthlyIncome) || 0);
   const share = Math.min(1, Math.max(0, Number(ratio) || 0));
-  const n = Math.max(1, Math.round(Number(months) || 1));
+  const n = clampLoanMonths(months);
   const rate = Math.max(0, Number(annualRate) || 0);
   const budget = Math.max(0, income * share - Math.max(0, Number(existingDebt) || 0));
   const r = rate / 100 / 12;

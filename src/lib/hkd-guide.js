@@ -88,7 +88,7 @@ export const BUSINESS_EXAMPLES = [
   {
     id: 'san-xuat', sector: 'production',
     vi: 'Sản xuất, gia công, chế biến hàng hóa (xưởng may, mộc, cơ khí, làm bánh…)', en: 'Manufacturing, processing of goods',
-    kw: 'san xuat gia cong che bien xuong may moc co khi lam banh thuc pham manufacture workshop',
+    kw: 'san xuat gia cong che bien xuong may may mac moc co khi lam banh thuc pham manufacture workshop',
     cite: `${PL} mục 3 điểm a`
   },
   {
@@ -161,25 +161,84 @@ export const BUSINESS_EXAMPLES = [
 // Bỏ dấu tiếng Việt, viết thường – dùng cho tìm kiếm.
 export const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
-const HAY = new Map(BUSINESS_EXAMPLES.map((b) => [b.id, ` ${fold(b.vi)} ${fold(b.en)} ${b.kw} `]));
+// ---- Chỉ mục tìm kiếm ----
+// Phần trong ngoặc nêu thứ KHÔNG thuộc mục ("(trừ bảo hiểm, xổ số, đa cấp)", "(không kèm bán hàng hóa)") bị bỏ khỏi
+// chuỗi tìm kiếm, nếu không gõ "bảo hiểm" lại ra môi giới.
+const NEGATED = /\((?:trừ|không|not|except)[^)]*\)/gi;
+const toWords = (s) => fold(s).split(' ').filter(Boolean);
+// Từ có dấu, viết thường – để phân biệt "mộc" (xưởng mộc) với "móc" (máy móc) khi người dùng gõ có dấu.
+const accentWords = (s) => String(s ?? '').toLowerCase().normalize('NFC').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const INDEX = BUSINESS_EXAMPLES.map((b, order) => {
+  const vi = b.vi.replace(NEGATED, ' ');
+  const en = b.en.replace(NEGATED, ' ');
+  return {
+    b, order,
+    viWords: toWords(vi), kwWords: toWords(b.kw), enWords: toWords(en),
+    viText: ` ${fold(vi)} `, kwText: ` ${b.kw} `, enText: ` ${fold(en)} `,
+    // Từng cụm của tên hiển thị ("xưởng may", "mộc", "cơ khí"…): gõ đúng một cụm thì xếp trước.
+    viSegments: vi.split(/[,;:()–…]+/).map(fold).filter(Boolean),
+    viAccent: accentWords(vi)
+  };
+});
 
-// Tìm nghề theo từ khóa có dấu hoặc không dấu; để trống → các nghề phổ biến. Mọi từ gõ vào phải khớp đầu một từ.
-export function findBusiness(query, limit = 6) {
+// Một từ gõ vào khớp một từ trong chỉ mục khi trùng nguyên từ; chỉ khớp phần đầu từ khi đã gõ từ 4 ký tự
+// ("spa" không khớp "space", "nha" không khớp "nhac", "su" không khớp "sua").
+const PREFIX_MIN = 4;
+const wordHit = (w, words) => words.some((h) => h === w || (w.length >= PREFIX_MIN && h.startsWith(w)));
+const phraseHit = (q, lastLen, text) => text.includes(` ${q} `) || (lastLen >= PREFIX_MIN && text.includes(` ${q}`));
+// So sánh có dấu nhưng không phụ thuộc vị trí đặt dấu thanh ("hóa" = "hoá", "thủy" = "thuỷ"): giữ nguyên chữ cái
+// và dấu mũ/móc/trăng (ô, ơ, ă…), tách dấu thanh của cả từ ra riêng. "mộc" → "môc|̣", "móc" → "moc|́".
+const TONES = /[̣̀́̃̉]/g;
+const toneKey = (word) => {
+  let tone = '';
+  const base = String(word).normalize('NFD').replace(TONES, (m) => { tone = m; return ''; }).normalize('NFC');
+  return `${base}|${tone}`;
+};
+/**
+ * Một từ người dùng gõ (t, có thể có dấu) có khớp mục x không. Gõ không dấu: so không dấu như cũ. Gõ có dấu mà
+ * tên mục có từ trùng chữ nhưng khác dấu ("mộc" gặp "máy móc") thì coi là không khớp, kể cả khi từ khóa không dấu
+ * của mục có chữ đó.
+ */
+function tokenHit(t, x, pool) {
+  const w = fold(t);
+  if (!w) return true;
+  if (w.includes(' ')) return w.split(' ').every((p) => wordHit(p, pool));
+  if (!wordHit(w, pool)) return false;
+  if (w === t) return true;
+  const twins = x.viAccent.filter((h) => fold(h) === w);
+  return !twins.length || twins.some((h) => toneKey(h) === toneKey(t));
+}
+
+/**
+ * Tìm nghề theo từ khóa có dấu hoặc không dấu; để trống → các nghề phổ biến. Mọi từ gõ vào đều phải khớp.
+ * Truy vấn tiếng Việt (lang 'vi', mặc định) chỉ tìm trong tên tiếng Việt + từ khóa; tên tiếng Anh chỉ được tìm khi
+ * lang === 'en' (trang tiếng Anh). Thứ tự: khớp đúng chữ có dấu trong tên → gõ đúng một cụm của tên → khớp nguyên
+ * cụm → mục không tự tính (sector null, cần cảnh báo) → thứ tự trong danh mục.
+ */
+export function findBusiness(query, limit = 6, lang = 'vi') {
   const q = fold(query);
   if (!q) return BUSINESS_EXAMPLES.filter((b) => b.popular).slice(0, limit);
   const words = q.split(' ').slice(0, 8);
-  return BUSINESS_EXAMPLES
-    .map((b) => {
-      const hay = HAY.get(b.id);
-      if (!words.every((w) => hay.includes(` ${w}`))) return null;
-      // Ưu tiên khớp nguyên cụm, rồi khớp trong tên hiển thị.
-      const score = (hay.includes(` ${q}`) ? 2 : 0) + (` ${fold(b.vi)} `.includes(` ${q}`) ? 1 : 0);
-      return { b, score };
+  const lastLen = words[words.length - 1].length;
+  const en = lang === 'en';
+  const raw = accentWords(query).slice(0, 8);
+  const accented = raw.some((t) => fold(t) !== t);
+  return INDEX
+    .map((x) => {
+      const pool = en ? [...x.viWords, ...x.kwWords, ...x.enWords] : [...x.viWords, ...x.kwWords];
+      if (!words.every((w) => wordHit(w, pool)) || !raw.every((t) => tokenHit(t, x, pool))) return null;
+      const inName = phraseHit(q, lastLen, x.viText) || (en && phraseHit(q, lastLen, x.enText));
+      const exact = (t) => x.viAccent.some((h) => toneKey(h) === toneKey(t) || (fold(t).length >= PREFIX_MIN && fold(h).startsWith(fold(t))));
+      const score = (accented && raw.every(exact) ? 8 : 0)
+        + (x.viSegments.includes(q) ? 4 : 0)
+        + (inName || phraseHit(q, lastLen, x.kwText) ? 2 : 0)
+        + (inName ? 1 : 0);
+      return { x, score };
     })
     .filter(Boolean)
-    .sort((a, z) => z.score - a.score)
+    .sort((a, z) => z.score - a.score || (a.x.b.sector === null ? 0 : 1) - (z.x.b.sector === null ? 0 : 1) || a.x.order - z.x.order)
     .slice(0, limit)
-    .map((x) => x.b);
+    .map((r) => r.x.b);
 }
 
 export const getBusiness = (id) => BUSINESS_EXAMPLES.find((b) => b.id === id) || null;
@@ -222,6 +281,16 @@ export function hkdDuties(r) {
       `Không phải nộp GTGT, TNCN nhưng vẫn phải thông báo doanh thu thực tế cả năm với cơ quan thuế, chậm nhất 31/01/${year + 1} (Mẫu 01/TKN-CNKD).`,
       `No VAT or PIT, but you must still report actual annual revenue to the tax office by 31/01/${year + 1} (Form 01/TKN-CNKD).`,
       `Điểm a khoản 1 Điều 8 ${D68}; điểm a khoản 1 Điều 4 TT 18/2026/TT-BTC`, 'thong-bao-doanh-thu-hkd');
+    // Khoản 1 Điều 9 NĐ 68/2026/NĐ-CP (đã đọc bản ký số, trang 11; hiệu lực 05/3/2026; mức "500 triệu đồng" của điều này
+    // được đổi thành "01 tỷ đồng" bởi Điều 1 NĐ 141/2026/NĐ-CP, hiệu lực 01/01/2026): hộ bắt đầu kinh doanh trong 06 tháng
+    // đầu năm, doanh thu thực tế không quá ngưỡng → thông báo doanh thu từ khi bắt đầu đến hết 30/6 chậm nhất 31/7 và
+    // doanh thu 06 tháng cuối năm chậm nhất 31/01 năm sau; bắt đầu trong 06 tháng cuối năm → chậm nhất 31/01 năm sau.
+    // Khoản 3 Điều 9: từ năm tiếp theo thông báo theo Điều 8.
+    // https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-dinh-68-2026-nd-cp-quy-dinh-ve-chinh-sach-thue-quan-ly-thue-voi-ho-kinh-doanh-119260306102906789.htm
+    add('notify-new',
+      `Hộ mới ra kinh doanh trong năm ${year}: nếu bắt đầu trong 6 tháng đầu năm thì thông báo doanh thu thực tế từ khi bắt đầu đến hết 30/6 chậm nhất 31/7/${year}, rồi thông báo doanh thu 6 tháng cuối năm chậm nhất 31/01/${year + 1}; nếu bắt đầu trong 6 tháng cuối năm thì thông báo một lần, chậm nhất 31/01/${year + 1}. Từ năm sau thông báo một lần mỗi năm như trên.`,
+      `New business in ${year}: if you start in the first half of the year, report actual revenue from your start date to 30/6 by 31/7/${year}, then second-half revenue by 31/01/${year + 1}; if you start in the second half, report once by 31/01/${year + 1}. From the following year, report once a year as above.`,
+      `Khoản 1, khoản 3 Điều 9 ${D68}`, 'thong-bao-doanh-thu-hkd');
     add('cross',
       'Nếu trong năm doanh thu thực tế vượt 1 tỷ đồng: khai thuế, nộp thuế kể từ quý phát sinh doanh thu trên 1 tỷ.',
       'If actual revenue passes 1 bn during the year, start filing and paying from the quarter in which it does.',

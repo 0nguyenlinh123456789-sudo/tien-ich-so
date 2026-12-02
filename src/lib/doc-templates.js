@@ -13,8 +13,10 @@ import { knownBankBin } from './bank-match.js';
 const today = () => new Date().toISOString().slice(0, 10);
 const viDate = (iso) => {
   if (!iso) return 'ngày …… tháng …… năm ……';
-  const [y, m, d] = iso.split('-');
-  return `ngày ${d} tháng ${m} năm ${y}`;
+  // The value comes from a form field or a saved draft and ends up in innerHTML: escape every part
+  // (a hand-edited "2026-01-<img onerror=…>" must print as text).
+  const [y, m, d] = String(iso).split('-');
+  return `ngày ${e(d ?? '')} tháng ${e(m ?? '')} năm ${e(y ?? '')}`;
 };
 const enDate = (iso) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '________');
 const nl = (s) => e(s).replace(/\n/g, '<br>');

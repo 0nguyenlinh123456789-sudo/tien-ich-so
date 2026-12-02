@@ -3,7 +3,24 @@ import { solarToLunar, yearCanChi, CHI, CHI_EN } from './lunar.js';
 import { holidayDaysOff, HOLIDAY_YEARS, isoOf } from './holidays-vn.js';
 
 const DAY = 864e5;
-const at0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// Local midnight of d. Not `new Date(y, m, d)`: that constructor reads years 0–99 as 1900–1999, so a date typed
+// with year 0001 would silently become 1901.
+const at0 = (d) => {
+  const x = new Date(0);
+  x.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setHours(0, 0, 0, 0);
+  return x;
+};
+
+// Longest span the tool works with: 200 years. workingDays() walks the range one day at a time, so a date typed
+// (or put in the URL) with year 99999 would loop tens of millions of times and freeze the tab.
+export const MAX_SPAN_YEARS = 200;
+const MAX_SPAN_DAYS = MAX_SPAN_YEARS * 366;
+/** true when a and b are valid dates more than MAX_SPAN_YEARS apart ("khoảng thời gian quá dài"). */
+export function spanTooLong(a, b) {
+  const days = Math.abs(+at0(b) - +at0(a)) / DAY;
+  return Number.isFinite(days) && days > MAX_SPAN_DAYS;
+}
 
 /** Date d plus n whole months; a day that the target month lacks (29–31) becomes that month's last day. */
 export function addMonthsClamped(d, n) {
@@ -71,9 +88,11 @@ function dayClassifier({ satWork = false, skipHolidays = false } = {}) {
  * satWork: thứ Bảy is a working day (weekly rest = Chủ nhật only). skipHolidays: also skip Vietnamese public
  * holidays and nghỉ bù days in the years of HOLIDAY_YEARS.
  * Returns { count, rest, skipped: [{ date, key, comp }], uncovered: [years in the range without holiday data] }.
+ * A span longer than MAX_SPAN_YEARS is not counted: { tooLong: true, count: null, rest: null, skipped: [], uncovered: [] }.
  */
 export function workingDays(a, b, opts = {}) {
   let s = at0(a), e = at0(b);
+  if (spanTooLong(s, e)) return { tooLong: true, count: null, rest: null, skipped: [], uncovered: [] };
   if (e < s) [s, e] = [e, s];
   if (opts.inclusive) e = new Date(e.getFullYear(), e.getMonth(), e.getDate() + 1);
   const c = dayClassifier(opts);

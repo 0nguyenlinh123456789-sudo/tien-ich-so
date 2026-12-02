@@ -110,6 +110,64 @@ export function employerTnldRate(at) {
   return p ? p.rate : TAX.employer.tnld;
 }
 
+// NĐ 424/2026/NĐ-CP ngày 27/11/2026, hiệu lực 01/02/2027 (khoản 1 Điều 8) = ngày bắt đầu của kỳ tnldPeriods sớm nhất.
+export const TNLD_DECREE_FROM = (TAX.employer.tnldPeriods || []).map((p) => p.from).sort()[0] || null;
+
+// Các trường hợp có mức riêng của NĐ 424/2026/NĐ-CP mà công cụ không tự tính (đã đọc bản ký số, trang 2):
+// - điểm c khoản 1 Điều 3: 0% trong 12 tháng kể từ tháng thành lập hoặc chuyển đổi đối với doanh nghiệp mới thành lập
+//   từ hợp tác xã hoặc chuyển đổi từ hộ kinh doanh, có từ 01 đến 10 người lao động thuộc đối tượng tham gia BHXH bắt
+//   buộc; áp dụng với doanh nghiệp thành lập/chuyển đổi từ ngày nghị định có hiệu lực (01/02/2027) đến hết 31/12/2030;
+// - điểm d khoản 1 Điều 3: trong thời gian đó nếu có trên 10 người lao động thì từ tháng đó đóng theo điểm a hoặc b;
+// - đoạn mở đầu khoản 1 Điều 3: mức đóng này không áp dụng cho lao động là người giúp việc gia đình.
+// https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/424_2026_ndcp_27112026-signed.signed.pdf
+export const TNLD_SPECIAL_NOTE = {
+  vi: 'Theo NĐ 424/2026/NĐ-CP, một số trường hợp có mức riêng: doanh nghiệp mới thành lập từ hợp tác xã hoặc chuyển đổi từ hộ kinh doanh trong giai đoạn 01/02/2027–31/12/2030, có từ 1 đến 10 người lao động tham gia BHXH bắt buộc, đóng 0% trong 12 tháng kể từ tháng thành lập hoặc chuyển đổi (từ tháng có trên 10 người thì đóng theo mức chung); mức đóng này không áp dụng cho lao động là người giúp việc gia đình (điểm c, d khoản 1 Điều 3).',
+  en: 'Under Decree 424/2026/ND-CP some cases have their own rate: an enterprise newly formed from a cooperative or converted from a household business between 01/02/2027 and 31/12/2030, with 1–10 employees under compulsory social insurance, pays 0% for 12 months from the month of formation or conversion (the general rate applies from the month it has more than 10); the contribution does not apply to domestic workers (Art. 3(1)(c), (d)).'
+};
+
+const dayAfter = (iso) => {
+  const d = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)) + 1));
+  return d.toISOString().slice(0, 10);
+};
+const pctText = (x, lang) => `${String(+(x * 100).toFixed(2)).replace('.', lang === 'en' ? '.' : ',')}%`;
+
+/**
+ * Options of the "Tháng tính lương" select: one per date on which a figure used by grossToNet changes,
+ * newest first. Change points = start of every regional-minimum-wage period + start of every employer
+ * TNLĐ-BNN rate period + the day after such a period ends (the rate falls back to employer.tnld).
+ * Today: 2026-01-01 (NĐ 293/2025), 2027-01-01 (NĐ 399/2026), 2027-02-01 (NĐ 424/2026: 0,3%), 2028-01-01 (0,5%).
+ * Each option: { value: 'YYYY-MM-DD', until: next change point | null, minWageSource, tnldRate, label }.
+ */
+export function salaryDateOptions(lang = 'vi') {
+  const points = new Set(MIN_WAGE_PERIODS.map((p) => p.from));
+  for (const t of TAX.employer.tnldPeriods || []) {
+    points.add(t.from);
+    if (t.to && t.to < '9999') points.add(dayAfter(t.to));
+  }
+  const sorted = [...points].sort();
+  const en = lang === 'en';
+  return sorted.map((from, i) => {
+    const until = sorted[i + 1] || null;
+    const source = minWagePeriod(from).source;
+    const tnldRate = employerTnldRate(from);
+    const range = until && monthBefore(until) === monthYear(from) ? monthYear(from) : periodRange({ from, until }, lang);
+    const short = String(source || '').replace(/\/NĐ-CP$/, '');
+    const label = en
+      ? `${range} (minimum wage ${short} · accident fund ${pctText(tnldRate, 'en')})`
+      : `${range.charAt(0).toUpperCase()}${range.slice(1)} (lương tối thiểu ${short} · TNLĐ ${pctText(tnldRate, 'vi')})`;
+    return { value: from, until, minWageSource: source, tnldRate, label };
+  }).reverse();
+}
+
+/** Value of the option in force on `at` (dates before the first change point → the first one). */
+export function salaryDateValue(at) {
+  const day = toIsoDay(at);
+  const asc = salaryDateOptions().map((o) => o.value).reverse();
+  let v = asc[0];
+  for (const f of asc) if (f <= day) v = f;
+  return v;
+}
+
 export function grossToNet({ gross, insuranceSalary, dependents = 0, region = 1, nonTaxable = 0, date, worker = 'vn', noInsurance = false }) {
   gross = Math.max(0, Number(gross) || 0);
   const who = worker === 'foreign' || worker === 'nonres' ? worker : 'vn';

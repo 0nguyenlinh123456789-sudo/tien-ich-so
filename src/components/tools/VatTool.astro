@@ -43,6 +43,7 @@ const hkdUrl = toolUrl('hkd', lang);
   import { moneyToWords } from '../../lib/numwords.js';
   import { statCards } from '../../lib/viz.js';
   import { currentVat, vatCutActive } from '../../lib/vat.js';
+  import { guardRender } from '../../lib/render-guard.js';
   document.querySelectorAll<HTMLElement>('[data-tool="vat"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
@@ -75,8 +76,11 @@ const hkdUrl = toolUrl('hkd', lang);
       ${vi && gross ? `<p class="mt-3 text-sm text-slate-600"><b>Bằng chữ:</b> ${moneyToWords(String(Math.round(gross)), 'VND', 'vi')}</p>` : ''}
       <p class="mt-3 text-xs text-slate-500">${rev ? (vi ? `Công thức: giá chưa thuế = giá có thuế ÷ ${1 + r}` : `Net = gross ÷ ${1 + r}`) : (vi ? `Công thức: thuế = giá chưa thuế × ${r * 100}%` : `VAT = net × ${r * 100}%`)}</p>`;
     };
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     calc();
   });
 </script>

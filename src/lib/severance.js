@@ -23,17 +23,23 @@ export const countedMonths = (total, insured = 0, paid = 0) => Math.max(0, safe(
 // - 'restructure' bị cho thôi việc do thay đổi cơ cấu, công nghệ, lý do kinh tế, chia tách, sáp nhập (khoản 11 Điều 34,
 //                 Điều 42, 43) → trợ cấp mất việc làm (khoản 1 Điều 47).
 // - 'unlawful'    người lao động đơn phương chấm dứt trái pháp luật: không được trợ cấp thôi việc (khoản 1 Điều 40);
-//                 tự ý bỏ việc từ 05 ngày làm việc liên tục cũng bị loại (điểm e khoản 1 Điều 36, khoản 1 Điều 46).
-//                 Không được trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm).
+//                 không được trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm).
+// - 'abandon'     tự ý bỏ việc không có lý do chính đáng từ 05 ngày làm việc liên tục, bị người sử dụng lao động đơn
+//                 phương chấm dứt hợp đồng (điểm e khoản 1 Điều 36): không được trợ cấp thôi việc (khoản 1 Điều 46 BLLĐ;
+//                 điểm b khoản 1 Điều 8 NĐ 145/2020/NĐ-CP). Điểm a khoản 1 Điều 38 Luật Việc làm chỉ nêu hai trường hợp
+//                 bị loại (người lao động đơn phương chấm dứt trái pháp luật; nghỉ khi đủ điều kiện hưởng lương hưu), không
+//                 nêu trường hợp này → unemployment: 'check' (không khẳng định được hay mất; hỏi trung tâm dịch vụ việc làm).
 // - 'dismissed'   bị xử lý kỷ luật sa thải (khoản 8 Điều 34) – không nằm trong các khoản được trợ cấp thôi việc của
 //                 khoản 1 Điều 46. Điểm a khoản 1 Điều 38 Luật Việc làm không loại trường hợp này khỏi trợ cấp thất nghiệp.
 // - 'pension'     đủ điều kiện hưởng lương hưu: không có trợ cấp thôi việc (khoản 1 Điều 46), không có trợ cấp thất
 //                 nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm).
-export const TERMINATION_REASONS = ['end', 'restructure', 'unlawful', 'dismissed', 'pension'];
+// unemployment: true = được xét hưởng; false = luật loại trừ; 'check' = luật không nêu rõ, cần hỏi nơi nộp hồ sơ.
+export const TERMINATION_REASONS = ['end', 'restructure', 'unlawful', 'abandon', 'dismissed', 'pension'];
 export function terminationOutcome(reason) {
   switch (reason) {
     case 'restructure': return { reason, pay: 'loss', unemployment: true };
     case 'unlawful': return { reason, pay: 'none', unemployment: false };
+    case 'abandon': return { reason, pay: 'none', unemployment: 'check' };
     case 'dismissed': return { reason, pay: 'none', unemployment: true };
     case 'pension': return { reason, pay: 'none', unemployment: false };
     default: return { reason: 'end', pay: 'sev', unemployment: true };
@@ -53,16 +59,17 @@ export function severance(avgSalary, months, totalMonths = months) {
 }
 
 // Điều 47 BLLĐ 2019: mỗi năm 1 tháng tiền lương, ít nhất 2 tháng.
-// Mức sàn 2 tháng chỉ áp dụng khi đủ điều kiện và thời gian tính > 0;
-// thời gian tính = 0 (đã đóng BHTN toàn bộ) → 0, được bù bằng trợ cấp thất nghiệp.
+// Khoản 2 Điều 8 NĐ 145/2020/NĐ-CP (đoạn 2; nghị định ngày 14/12/2020, hiệu lực 01/02/2021): người lao động làm việc
+// thường xuyên từ đủ 12 tháng trở lên mất việc làm mà thời gian làm việc để tính trợ cấp (khoản 3 Điều 8) ít hơn
+// 24 tháng thì được trả ít nhất 02 tháng tiền lương. Vì vậy mức sàn áp dụng cả khi thời gian tính = 0
+// (đã đóng BHTN toàn bộ thời gian). Bản gốc đã đọc (trang 7): https://datafiles.chinhphu.vn/cpp/files/vbpq/2020/12/145.signed.pdf
 export function jobLoss(avgSalary, months, totalMonths = months) {
   const eligible = safe(totalMonths) >= MIN_SERVICE_MONTHS;
-  if (!eligible) return { eligible, years: 0, amount: 0, floored: false, coveredByUI: false };
+  if (!eligible) return { eligible, years: 0, amount: 0, floored: false };
   const s = safe(avgSalary);
   const years = roundServiceYears(months);
-  if (years === 0) return { eligible, years, amount: 0, floored: false, coveredByUI: true };
   const raw = s * years;
-  return { eligible, years, amount: Math.max(raw, 2 * s), floored: raw < 2 * s, coveredByUI: false };
+  return { eligible, years, amount: Math.max(raw, 2 * s), floored: raw < 2 * s };
 }
 
 // Điều 39 Luật Việc làm 2025: 60% lương bình quân, tối đa 5 × lương tối thiểu vùng;

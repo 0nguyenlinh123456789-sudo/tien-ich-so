@@ -8,6 +8,7 @@
  * on address pages the lookup box comes before the ward table.
  * Wave 2 (p9): noindex pages are not in the sitemap; affiliate blocks carry a visible "Tài trợ" tag; the
  * sticky header is one row; only career pages suggest Portfolio as a next step; no unused font weight ships.
+ * Wave 2 review: every indexable record page is linked from its own tool page (no orphan pages).
  * CHECK_SITE_ROOT=<dir> points the check at another root (used by test/check-site.test.mjs).
  */
 import fs from 'node:fs';
@@ -71,6 +72,9 @@ function phoneOverflowGrid(html) {
 }
 
 // 1) Every published record must have produced a page.
+const builtRecords = [];
+// lang:toolId → hrefs on that tool's own page (the page carrying data-tool-examples="<toolId>"), filled in step 2.
+const toolPageLinks = new Map();
 for (const sec of fs.readdirSync(PUBLISHED)) {
   const dir = path.join(PUBLISHED, sec);
   if (!fs.statSync(dir).isDirectory()) continue;
@@ -80,6 +84,7 @@ for (const sec of fs.readdirSync(PUBLISHED)) {
     const base = SECTION_SLUG[rec.section || sec]?.[rec.lang === 'en' ? 'en' : 'vi'];
     if (!base) { fail(f, `unknown section "${rec.section}"`); continue; }
     if (!fs.existsSync(path.join(DIST, base, `${rec.slug}.html`))) fail(f, 'no page built');
+    else builtRecords.push({ file: f, tool: rec.tool, lang: rec.lang === 'en' ? 'en' : 'vi', href: `/${base}/${rec.slug}`, page: path.join(DIST, base, `${rec.slug}.html`) });
   }
 }
 
@@ -108,6 +113,8 @@ for (const p of pages) {
   const rel = path.relative(DIST, p).replace(/\\/g, '/');
   if (rel.startsWith('google') ) continue; // search-console verification file
   const html = fs.readFileSync(p, 'utf8');
+  const examplesOf = (html.match(/data-tool-examples="([^"]+)"/) || [])[1];
+  if (examplesOf) toolPageLinks.set(`${rel.startsWith('en/') ? 'en' : 'vi'}:${examplesOf}`, new Set([...html.matchAll(/<a\s[^>]*href="([^"#?]+)"/g)].map((m) => m[1])));
   if (!/<title>[^<]{5,}<\/title>/.test(html)) fail(rel, 'missing title');
   if (!/<meta name="description" content="[^"]{20,}"/.test(html)) fail(rel, 'missing/short description');
   // Canonical/hreflang must be the clean URL: .html URLs 307-redirect and block indexing.
@@ -143,6 +150,15 @@ for (const p of pages) {
     if (!html.includes('data-addr-record')) fail(rel, 'address record page lost the data-addr-record hook');
     if (wardAt > -1 && (wardAt < addrAt || wardAt > html.indexOf('data-addr-directory'))) fail(rel, 'ward table is not between the lookup and the province directory');
   }
+}
+
+// 3) No orphan record pages (wave 2 review): every indexable record page (no robots noindex) must be linked from
+// the page of its own tool. Tool pages used to list only 24 records, leaving the rest without any internal link.
+for (const r of builtRecords) {
+  if (/<meta name="robots" content="noindex/.test(fs.readFileSync(r.page, 'utf8'))) continue;
+  const links = toolPageLinks.get(`${r.lang}:${r.tool}`);
+  if (!links) fail(r.file, `no ${r.lang} tool page lists examples for tool "${r.tool}"`);
+  else if (!links.has(r.href)) fail(r.file, `indexable record page ${r.href} is not linked from its tool page`);
 }
 
 if (problems.length) {

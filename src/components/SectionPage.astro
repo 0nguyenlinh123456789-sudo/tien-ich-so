@@ -13,7 +13,7 @@ import { SECTIONS, toolsIn, primaryToolsIn, secondaryToolsIn, marketBadge, nextS
 import { buildRecordContent } from '../lib/seo-content.js';
 import { MERGED, UNCHANGED } from '../lib/provinces-2025.js';
 import { provinceSlug } from '../lib/admin-lookup.js';
-import { isExpiredRecord } from '../lib/record-index.js';
+import { isExpiredRecord, TOOL_EXAMPLES_VISIBLE } from '../lib/record-index.js';
 import ADMIN from '../data/admin-units-2025.json';
 import { t } from '../i18n/ui.js';
 import site from '../config/site.json';
@@ -115,6 +115,12 @@ const exampleGroups = kind === 'index'
   : [];
 // These lists are examples computed in advance, not a traffic ranking, so they are not called "phổ biến".
 const listTitle = kind === 'record' ? L.related : vi ? 'Ví dụ tính sẵn' : 'Worked examples';
+// Tool page: every live record of the tool is linked (routes.js → toolPageRecords). The first TOOL_EXAMPLES_VISIBLE
+// are shown openly, the long tail sits in a collapsed <details> so the page stays compact.
+const exampleList: any[] = kind === 'record' ? related : popular;
+const examplesShown = kind === 'tool' ? exampleList.slice(0, TOOL_EXAMPLES_VISIBLE) : exampleList;
+const examplesMore = kind === 'tool' ? exampleList.slice(TOOL_EXAMPLES_VISIBLE) : [];
+const exampleLink = 'block rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm hover:border-brand-300 hover:text-brand-700';
 ---
 <Layout title={title} description={description} lang={lang} alternate={alternate} jsonLd={jsonLd} noindex={noindex}>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -345,14 +351,24 @@ const listTitle = kind === 'record' ? L.related : vi ? 'Ví dụ tính sẵn' : 
     </section>
   )}
 
-  {kind !== 'index' && (kind === 'record' ? related : popular).length > 0 && (
-    <section class="mt-10" data-examples>
+  {kind !== 'index' && exampleList.length > 0 && (
+    <section class="mt-10" data-examples data-tool-examples={kind === 'tool' ? toolId : undefined}>
       <h2 class="mb-3 text-xl font-bold">{listTitle}</h2>
       <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {(kind === 'record' ? related : popular).map((r: any) => (
-          <li class="min-w-0"><a href={recordUrl(r)} class="block rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm hover:border-brand-300 hover:text-brand-700">{r.title}</a></li>
+        {examplesShown.map((r: any) => (
+          <li class="min-w-0"><a href={recordUrl(r)} class={exampleLink}>{r.title}</a></li>
         ))}
       </ul>
+      {examplesMore.length > 0 && (
+        <details class="mt-3" data-examples-more>
+          <summary class="inline-flex min-h-10 cursor-pointer items-center text-sm font-semibold text-brand-700 underline">{vi ? `Xem thêm ví dụ (${examplesMore.length})` : `More examples (${examplesMore.length})`}</summary>
+          <ul class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {examplesMore.map((r: any) => (
+              <li class="min-w-0"><a href={recordUrl(r)} class={exampleLink}>{r.title}</a></li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   )}
 

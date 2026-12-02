@@ -27,7 +27,7 @@ const title = vi
   : `Portfolio Builder, 108-Style CV, FIRE & Everyday Calculators – ${site.siteNameEn}`;
 const description = vi
   ? 'Công cụ miễn phí cho việc hằng ngày: tra phường, xã mới sau sáp nhập, tính lương Gross Net 2026, thuế TNCN, BHXH, lịch âm, tiền điện, tạo CV và mẫu đơn.'
-  : '1-click visual studios & calculators: 108-template Portfolio Builder, 108-layout Resume/CV & Contracts, ID photo & KB resize, US Mortgage, FIRE, BMI & GPA.';
+  : '1-click visual studios & calculators: 120-template Portfolio Builder, 108-layout Resume/CV & Contracts, ID photo & KB resize, US Mortgage, FIRE, BMI & GPA.';
 const jsonLd = { '@context': 'https://schema.org', '@type': 'WebSite', name: vi ? site.siteName : site.siteNameEn, url: site.siteUrl };
 
 const salaryUrl = toolUrl(getTool('salary'), lang);
@@ -43,7 +43,7 @@ const heroCards = vi
       { id: 'lunar', cat: 'life', icon: '🌙', badge: 'Hôm nay', name: 'Lịch âm', sub: 'Ngày âm, giờ tốt', tone: 'border-amber-400/40 from-amber-500/25 to-rose-500/10 hover:border-amber-300', pill: 'bg-amber-400/25 text-amber-200' }
     ]
   : [
-      { id: 'portfolio', cat: 'studio', icon: '🎨', badge: '108 Styles', name: 'Portfolio Studio', sub: 'Auto-layout & Booking', tone: 'border-amber-400/40 from-amber-500/25 to-rose-500/10 hover:border-amber-300', pill: 'bg-amber-400/25 text-amber-200' },
+      { id: 'portfolio', cat: 'studio', icon: '🎨', badge: '120 Styles', name: 'Portfolio Studio', sub: 'Auto-layout & Booking', tone: 'border-amber-400/40 from-amber-500/25 to-rose-500/10 hover:border-amber-300', pill: 'bg-amber-400/25 text-amber-200' },
       { id: 'documents', cat: 'studio', icon: '📄', badge: '108 Layouts', name: 'Resume & Contracts', sub: 'ATS PDF & Word', tone: 'border-sky-400/40 from-sky-500/25 to-indigo-500/10 hover:border-sky-300', pill: 'bg-sky-400/25 text-sky-200' },
       { id: 'compress', cat: 'studio', icon: '🪪', badge: 'Exact KB', name: 'ID Photo & KB', sub: 'White/Blue Backdrop', tone: 'border-emerald-400/40 from-emerald-500/25 to-teal-500/10 hover:border-emerald-300', pill: 'bg-emerald-400/25 text-emerald-200' }
     ];
@@ -73,7 +73,7 @@ const defaultSet = new Set(personas[0].tools);
 
 // Micro-highlights (max 2-3 words) for instant visual scanning
 const quickTagVi: Record<string, string> = {
-  portfolio: '108 mẫu · Tự xếp SP',
+  portfolio: '120 mẫu · Tự xếp SP',
   documents: '108 CV · Hợp đồng',
   compress: 'Đổi nền · Ép KB',
   salary: 'Luật mới 2026',
@@ -100,7 +100,7 @@ const quickTagVi: Record<string, string> = {
   ielts: 'Overall 4 kỹ năng'
 };
 const quickTagEn: Record<string, string> = {
-  portfolio: '108 Styles · Auto Grid',
+  portfolio: '120 Styles · Auto Grid',
   documents: '108 CVs · Contracts',
   compress: 'Backdrop · Exact KB',
   fire: '4% Rule & Growth',
@@ -147,7 +147,7 @@ const allToolsList = [...TOOLS].sort((a, b) => rankOf(a.id) - rankOf(b.id)).map(
         <h1 class="mt-4 text-3xl leading-[1.12] font-black tracking-tight text-white md:text-5xl">
           {vi
             ? <>Tra cứu & tính nhanh <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">miễn phí</span>: phường xã mới, lương, thuế, lịch âm.</>
-            : <>108 Bespoke <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">Portfolios, CVs</span> & Smart Calculators.</>}
+            : <>120 Portfolio Styles, <span class="bg-gradient-to-r from-amber-300 via-rose-300 to-sky-300 bg-clip-text text-transparent">108 CV Layouts</span> & Smart Calculators.</>}
         </h1>
 
         <!-- Search first: most visitors arrive with one task in mind (audit home-5, home-6). -->

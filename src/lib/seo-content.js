@@ -7,6 +7,7 @@ import { numerologyProfile, workingText } from './numerology.js';
 import { solarToLunar, napAm, monthDays, evaluateDay, jdToDate, ratingReason, yearsOfChi } from './lunar.js';
 import { toolUrl, recordUrl } from '../data/tools.js';
 import { getAllRecords } from './routes.js';
+import { liveSlugs } from './record-index.js';
 import { electricBill, ELECTRIC_TIERS, TOP_TIER, compareTariffs } from './electric.js';
 import { currentVat, vatCutActive } from './vat.js';
 import { healthyWeightRange } from './bmi.js';
@@ -45,7 +46,8 @@ const WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
 let PUBLISHED_SLUGS = null;
 const publishedSlugs = () => {
   if (!PUBLISHED_SLUGS) {
-    try { PUBLISHED_SLUGS = new Set(getAllRecords().filter((r) => r.lang === 'vi').map((r) => r.slug)); } catch { PUBLISHED_SLUGS = new Set(); }
+    // Expired day/month pages (and pages flagged noindex) are still built but must not be linked: skip them here.
+    try { PUBLISHED_SLUGS = new Set(liveSlugs(getAllRecords().filter((r) => r.lang === 'vi'))); } catch { PUBLISHED_SLUGS = new Set(); }
   }
   return PUBLISHED_SLUGS;
 };
@@ -918,7 +920,7 @@ export function buildRecordContent(record, opts = {}) {
             `Lương đóng bảo hiểm thất nghiệp bình quân 6 tháng cuối <b>${tr(S)}</b>, tháng cuối cùng đóng BHTN ${span(P)}: trợ cấp thất nghiệp <b>${m(reg[0].monthly)}/tháng</b> (vùng I)${capped ? `, đã bị giới hạn ở mức trần 5 lần lương tối thiểu vùng theo ${srcOf(P)} (60% lương là ${m(0.6 * S)})` : ` (60% mức lương)`}.`,
             `Đóng đủ 12–36 tháng được hưởng 3 tháng, tổng <b>${m(rows[0].u.total)}</b>; sau đó cứ thêm đủ 12 tháng được thêm 1 tháng, tối đa 12 tháng (đóng từ 144 tháng): tổng tối đa <b>${m(rows[11].u.total)}</b>. ${reg.some((x) => x.capped) ? `Ở vùng có lương tối thiểu thấp, mức trần nhỏ hơn: vùng II ${m(reg[1].monthly)}, vùng III ${m(reg[2].monthly)}, vùng IV ${m(reg[3].monthly)}/tháng.` : ''}`,
             ...(differs ? [`Nếu tháng cuối cùng đóng BHTN trong khoảng ${span(PREV)}, trần tính theo lương tối thiểu vùng của ${srcOf(PREV)} nên mức hưởng/tháng là: vùng I ${m(regPrev[0].monthly)}, vùng II ${m(regPrev[1].monthly)}, vùng III ${m(regPrev[2].monthly)}, vùng IV ${m(regPrev[3].monthly)}.`] : []),
-            `Điều kiện: đã đóng BHTN từ đủ 12 tháng trong 24 tháng trước khi nghỉ việc, chấm dứt hợp đồng đúng luật (không tự ý bỏ việc trái luật). ${basis}`
+            `Điều kiện: đã đóng BHTN từ đủ 12 tháng trong 24 tháng trước khi nghỉ việc, và không thuộc trường hợp người lao động đơn phương chấm dứt hợp đồng trái pháp luật hoặc nghỉ khi đủ điều kiện hưởng lương hưu (điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15). ${basis}`
           ],
           table: [1, 2, 3, 4].map((r, i) => [`Mức hưởng/tháng – vùng ${RN[i]}, tháng cuối đóng BHTN ${span(P)} (trần ${m(reg[i].cap)})`, m(reg[i].monthly)]).concat(
             differs ? regPrev.map((u, i) => [`Mức hưởng/tháng – vùng ${RN[i]}, tháng cuối đóng BHTN ${span(PREV)} (trần ${m(u.cap)})`, m(u.monthly)]) : [],

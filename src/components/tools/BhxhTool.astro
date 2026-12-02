@@ -62,6 +62,7 @@ const avgLabel = mode === 'maternity'
   import { retirementAge } from '../../lib/retirement-age.js';
   import { bars, flow, statCards } from '../../lib/viz.js';
   import { bindToolForm } from '../../scripts/form-state.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="bhxh"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -116,7 +117,8 @@ const avgLabel = mode === 'maternity'
         const birthDate = /^\d{4}-\d{2}-\d{2}$/.test(String(f.get('bd') || '')) ? String(f.get('bd')) : '';
         // Mother has one living child but the birth is before Luật 113/2025/QH15 took effect: old rule.
         const before = livingChildren === 1 && birthDate !== '' && birthDate < SECOND_CHILD_FROM;
-        if (birthDate && birthDate < REFERENCE_FROM) {
+        // maternity()/fatherLumpSum() return applies:false (no lump sum) for these dates; stop before any figure is shown.
+        if (birthDate && (birthDate < REFERENCE_FROM || !fatherLumpSum({ children: kids, birthDate }).applies)) {
           out.innerHTML = box(vi ? 'Công cụ chỉ tính cho ca sinh từ ngày 1/7/2024 trở đi (mức tham chiếu của các giai đoạn trước chưa được đưa vào). Hãy kiểm tra lại ngày sinh.' : 'This calculator covers births from 1 July 2024 onwards. Please check the date.', 'amber', 'mt-0');
           return;
         }
@@ -291,8 +293,11 @@ const avgLabel = mode === 'maternity'
       }
       out.insertAdjacentHTML('afterbegin', capWarn(avg));
     };
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     // Links such as ?bd=2027-06-01 (from the due-date tool) prefill the form.
     bindToolForm(form, calc);
     calc();

@@ -80,3 +80,53 @@ test('NĐ 424/2026/NĐ-CP k1 Đ3: employer TNLĐ-BNN rate is 0.3% for 01/02/2027
   assert.equal(grossToNet({ gross: 20000000, date: '2027-03-01' }).employer.tnld, 60000);
   assert.equal(grossToNet({ gross: 20000000, date: '2026-12-01' }).employer.tnld, 100000);
 });
+
+test('"Tháng tính lương" options cover every change point: NĐ 293/2025 (01/2026), NĐ 399/2026 (01/2027), NĐ 424/2026 k1 Đ3 (0,3% 02/2027–12/2027, 0,5% từ 01/2028)', async () => {
+  const { salaryDateOptions, salaryDateValue, calcSalary, employerTnldRate, minWagePeriod } = await import('../src/lib/salary.js');
+  const opts = salaryDateOptions('vi');
+  assert.deepEqual(opts.map((o) => o.value), ['2028-01-01', '2027-02-01', '2027-01-01', '2026-01-01']);
+  assert.deepEqual(opts.map((o) => o.label), [
+    'Từ 01/2028 (lương tối thiểu NĐ 399/2026 · TNLĐ 0,5%)',
+    '02/2027 – 12/2027 (lương tối thiểu NĐ 399/2026 · TNLĐ 0,3%)',
+    '01/2027 (lương tối thiểu NĐ 399/2026 · TNLĐ 0,5%)',
+    '01/2026 – 12/2026 (lương tối thiểu NĐ 293/2025 · TNLĐ 0,5%)'
+  ]);
+  assert.deepEqual(salaryDateOptions('en').map((o) => o.label)[1], '02/2027 – 12/2027 (minimum wage NĐ 399/2026 · accident fund 0.3%)');
+  // Every option, fed to the calculator exactly as the form submits it, yields the figures its label promises,
+  // and the figures stay constant up to the day before the next option starts.
+  for (const o of opts) {
+    const r = calcSalary({ mode: 'gross', amount: 20_000_000, region: '1', date: o.value });
+    assert.equal(r.employer.tnldRate, o.tnldRate, o.value);
+    assert.equal(r.minWagePeriod.source, o.minWageSource, o.value);
+    if (o.until) {
+      const last = new Date(Date.UTC(+o.until.slice(0, 4), +o.until.slice(5, 7) - 1, +o.until.slice(8, 10) - 1)).toISOString().slice(0, 10);
+      assert.equal(employerTnldRate(last), o.tnldRate, `${o.value}..${last}`);
+      assert.equal(minWagePeriod(last).source, o.minWageSource, `${o.value}..${last}`);
+    }
+  }
+  // The 0,3% rate of NĐ 424/2026/NĐ-CP is reachable from the select.
+  const feb = opts.find((o) => o.value === '2027-02-01');
+  const r = calcSalary({ mode: 'gross', amount: 20_000_000, region: '1', date: feb.value });
+  assert.equal(r.employer.tnldRate, 0.003);
+  assert.equal(r.employer.tnld, 60_000);
+  // Default = the option in force on the visitor's clock.
+  assert.equal(salaryDateValue(new Date(2026, 11, 2)), '2026-01-01');
+  assert.equal(salaryDateValue(new Date(2027, 0, 15)), '2027-01-01');
+  assert.equal(salaryDateValue(new Date(2027, 1, 1)), '2027-02-01');
+  assert.equal(salaryDateValue(new Date(2027, 11, 31)), '2027-02-01');
+  assert.equal(salaryDateValue(new Date(2028, 0, 1)), '2028-01-01');
+  assert.equal(salaryDateValue('2025-06'), '2026-01-01');
+  // A shared link from before this change (?date=2027-01-01) is still one of the options.
+  assert.ok(opts.some((o) => o.value === '2027-01-01'));
+  // A shared link with any other day (?date=2027-03-01, ?date=2027-12) maps to the option whose period contains it.
+  assert.equal(salaryDateValue('2027-03-01'), '2027-02-01');
+  assert.equal(salaryDateValue('2027-12'), '2027-02-01');
+  assert.equal(salaryDateValue('2027-01-31'), '2027-01-01');
+  assert.equal(salaryDateValue('2026-06-15'), '2026-01-01');
+  assert.equal(salaryDateValue('2031-05-01'), '2028-01-01');
+  for (const d of ['2026-06-15', '2027-01-31', '2027-03-01', '2028-02-29']) assert.ok(opts.some((o) => o.value === salaryDateValue(d)), d);
+  // The tool reads ?date= itself and falls back to the record page's period, then to today.
+  const tool = (await import('node:fs')).readFileSync(new URL('../src/components/tools/SalaryTool.astro', import.meta.url), 'utf8');
+  assert.match(tool, /dateSel\.value = salaryDateValue\(validDate\(urlDate\) \|\| validDate\(root\.dataset\.defaultDate\) \|\| new Date\(\)\)/);
+  assert.match(tool, /data-default-date=\{isToolPage \? undefined : latest\.from\}/);
+});

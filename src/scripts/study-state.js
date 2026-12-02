@@ -95,7 +95,43 @@ export function bindStudyForm(root, form, opts) {
   const clearBtn = root.querySelector('[data-st-clear]');
   if (clearBtn) {
     if (!persist || source === 'link') clearBtn.hidden = true;
-    clearBtn.addEventListener('click', () => { store.del(opts.key); location.href = location.pathname; });
+    // Xóa là không hoàn tác được (mất toàn bộ môn, điểm đã nhập): phải bấm hai lần.
+    twoStepButton(clearBtn, () => { store.del(opts.key); location.href = location.pathname; }, {
+      confirmText: vi ? 'Bấm lần nữa để xóa' : 'Press again to clear',
+      onArm: () => say(vi ? 'Thao tác này xóa toàn bộ dữ liệu đã lưu của công cụ trên trình duyệt này và không hoàn tác được.' : 'This removes everything this tool saved in this browser and cannot be undone.'),
+      onDisarm: idle
+    });
   }
   return { source, save };
+}
+
+/**
+ * Two-step confirmation on a button, no dialog: the first press only arms it (label becomes `confirmText`,
+ * data-armed is set) and the action runs on a second press within `ms`; otherwise the button returns to normal.
+ * @param {HTMLElement} btn
+ * @param {() => void} action
+ * @param {{ confirmText: string, ms?: number, onArm?: () => void, onDisarm?: () => void }} o
+ */
+export function twoStepButton(btn, action, o) {
+  const ms = o.ms ?? 5000;
+  let armed = false;
+  let timer = 0;
+  let label = '';
+  const disarm = (silent) => {
+    if (!armed) return;
+    armed = false;
+    clearTimeout(timer);
+    btn.textContent = label;
+    btn.removeAttribute('data-armed');
+    if (!silent) o.onDisarm?.();
+  };
+  btn.addEventListener('click', () => {
+    if (armed) { disarm(true); action(); return; }
+    armed = true;
+    label = btn.textContent;
+    btn.textContent = o.confirmText;
+    btn.setAttribute('data-armed', '');
+    o.onArm?.();
+    timer = setTimeout(() => disarm(false), ms);
+  });
 }

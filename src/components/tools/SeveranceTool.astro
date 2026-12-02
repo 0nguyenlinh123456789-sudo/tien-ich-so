@@ -28,7 +28,8 @@ const opt = 'flex-1 min-w-0 cursor-pointer rounded-xl border border-slate-300 p-
 const reasons = [
   ['end', vi ? 'Hết hạn hợp đồng, thỏa thuận nghỉ, hoặc xin nghỉ đúng luật' : 'Contract expired, mutual agreement or lawful resignation'],
   ['restructure', vi ? 'Bị cắt giảm do tái cơ cấu, đổi công nghệ, sáp nhập, lý do kinh tế' : 'Laid off: restructuring, new technology, merger, economic reasons'],
-  ['unlawful', vi ? 'Tự nghỉ trái luật (không báo trước) hoặc tự ý bỏ việc từ 5 ngày' : 'Quit unlawfully (no notice) or absent 5+ days without reason'],
+  ['unlawful', vi ? 'Tự nghỉ trái luật (không báo trước đủ thời hạn)' : 'Quit unlawfully (without the required notice)'],
+  ['abandon', vi ? 'Tự ý bỏ việc từ 5 ngày, bị công ty chấm dứt hợp đồng' : 'Absent 5+ days without reason, contract ended by the employer'],
   ['dismissed', vi ? 'Bị kỷ luật sa thải' : 'Dismissed for misconduct'],
   ['pension', vi ? 'Nghỉ khi đủ điều kiện hưởng lương hưu' : 'Leaving when eligible for a pension']
 ];
@@ -77,6 +78,7 @@ const reasons = [
   import { escapeHtml } from '../../lib/format.js';
   import { flow, statCards } from '../../lib/viz.js';
   import { bindLiveForm } from '../../scripts/live-form.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="severance"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -133,7 +135,9 @@ const reasons = [
       const loss = o.pay === 'loss';
       const r = o.pay === 'none' ? null : loss ? jobLoss(avg, months, total) : severance(avg, months, total);
       const u = unemployment(avg, insured, region, last);
-      const uiOk = o.unemployment && u.eligible;
+      // 'check' (tự ý bỏ việc, bị công ty chấm dứt hợp đồng): luật không nêu rõ, không cộng vào tổng và không khẳng định mất.
+      const uiCheck = o.unemployment === 'check' && u.eligible;
+      const uiOk = o.unemployment === true && u.eligible;
       const payAmt = r && r.eligible ? r.amount : 0;
       const label = loss ? (vi ? 'Trợ cấp mất việc làm' : 'Job-loss allowance') : (vi ? 'Trợ cấp thôi việc' : 'Severance pay');
       const formula = !r ? '' : loss
@@ -141,42 +145,53 @@ const reasons = [
         : (vi ? `${yr(r.years)} năm × ½ × ${n(avg)}` : `${yr(r.years)} years × ½ × ${n(avg)}`);
       // Vì sao được / không được trợ cấp thôi việc, mất việc: Điều 34, 36, 40, 46, 47 BLLĐ 2019.
       const payText = o.reason === 'unlawful'
-        ? (vi ? 'Đơn phương chấm dứt hợp đồng trái pháp luật thì không được trợ cấp thôi việc (khoản 1 Điều 40 BLLĐ 2019); tự ý bỏ việc từ 5 ngày làm việc liên tục không có lý do chính đáng cũng không được (khoản 1 Điều 46).' : 'An employee who ends the contract unlawfully gets no severance (Labour Code 2019 Art. 40(1)); the same applies to absence of 5+ consecutive working days without a valid reason (Art. 46(1)).')
+        ? (vi ? 'Người lao động đơn phương chấm dứt hợp đồng trái pháp luật thì không được trợ cấp thôi việc (khoản 1 Điều 40 BLLĐ 2019).' : 'An employee who ends the contract unlawfully gets no severance (Labour Code 2019 Art. 40(1)).')
+        : o.reason === 'abandon'
+          ? (vi ? 'Tự ý bỏ việc không có lý do chính đáng từ 5 ngày làm việc liên tục và bị công ty chấm dứt hợp đồng (điểm e khoản 1 Điều 36 BLLĐ 2019) thì không được trợ cấp thôi việc (khoản 1 Điều 46 BLLĐ 2019; điểm b khoản 1 Điều 8 NĐ 145/2020/NĐ-CP).' : 'An employee whose contract is ended by the employer after 5+ consecutive working days of absence without a valid reason (Labour Code 2019 Art. 36(1)(e)) gets no severance (Art. 46(1); Decree 145/2020/ND-CP Art. 8(1)(b)).')
         : o.reason === 'dismissed'
           ? (vi ? 'Bị kỷ luật sa thải (khoản 8 Điều 34) không nằm trong các trường hợp được trợ cấp thôi việc của khoản 1 Điều 46 BLLĐ 2019.' : 'Disciplinary dismissal (Art. 34(8)) is not among the cases that qualify for severance under Labour Code 2019 Art. 46(1).')
           : o.reason === 'pension'
             ? (vi ? 'Người đủ điều kiện hưởng lương hưu không được trợ cấp thôi việc (khoản 1 Điều 46 BLLĐ 2019).' : 'An employee who qualifies for a pension gets no severance (Labour Code 2019 Art. 46(1)).')
             : !r!.eligible
               ? (vi ? 'Chưa làm việc thường xuyên đủ 12 tháng nên chưa có trợ cấp này.' : 'Less than 12 months of regular work, so this allowance does not apply.')
-              : months === 0
+              : months === 0 && !loss
                 ? (vi ? `Thời gian tính trợ cấp = ${total} tháng làm việc − ${insured} tháng đã đóng BHTN − ${paid} tháng đã được trả = 0. Thời gian đã đóng BHTN được bù bằng trợ cấp thất nghiệp.` : `Counted time = ${total} months worked − ${insured} UI-insured − ${paid} already paid = 0. UI-insured time is covered by unemployment benefit instead.`)
+                : loss && (r as any).floored
+                  // Khoản 2 Điều 8 NĐ 145/2020/NĐ-CP: đủ 12 tháng làm việc mà thời gian tính trợ cấp dưới 24 tháng → ít nhất 02 tháng tiền lương.
+                  ? (vi ? `Thời gian tính: ${total} − ${insured} (đã đóng BHTN) − ${paid} (đã được trả) = ${months} tháng → ${yr(r!.years)} năm. Đã làm việc thường xuyên từ đủ 12 tháng mà thời gian tính trợ cấp ít hơn 24 tháng thì công ty vẫn phải trả ít nhất 2 tháng tiền lương: 2 × ${n(avg)} = ${n(payAmt)}${d} (khoản 2 Điều 8 NĐ 145/2020/NĐ-CP), kể cả khi đã đóng BHTN toàn bộ thời gian làm việc.` : `Counted time: ${total} − ${insured} (UI-insured) − ${paid} (already paid) = ${months} months → ${yr(r!.years)} years. With 12+ months of regular work and less than 24 counted months, the employer must still pay at least 2 months' salary: 2 × ${n(avg)} = ${n(payAmt)}${d} (Decree 145/2020/ND-CP Art. 8(2)), even if the whole period was UI-insured.`)
                 : (vi ? `${formula} = ${n(payAmt)}${d}. Thời gian tính: ${total} − ${insured} (đã đóng BHTN) − ${paid} (đã được trả) = ${months} tháng → ${yr(r!.years)} năm (lẻ 1–6 tháng tính ½ năm, trên 6 tháng tính 1 năm).` : `${formula} = ${n(payAmt)}${d}. Counted time: ${total} − ${insured} (UI-insured) − ${paid} (already paid) = ${months} months → ${yr(r!.years)} years (1–6 odd months = ½ year, 7+ = 1 year).`);
       // Trợ cấp thất nghiệp: điểm a, b khoản 1 Điều 38, Điều 39 Luật Việc làm 74/2025/QH15.
-      const uiText = !o.unemployment
+      const uiEstimate = vi ? `${n(u.monthly)} đ/tháng × ${u.duration} tháng = ${n(u.total)} đ` : `${n(u.monthly)} VND/month × ${u.duration} months = ${n(u.total)} VND`;
+      const uiText = uiCheck
+        ? (vi
+          ? `Chưa khẳng định được. Điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15 chỉ loại hai trường hợp: người lao động đơn phương chấm dứt hợp đồng trái pháp luật và nghỉ việc khi đủ điều kiện hưởng lương hưu; trường hợp bị công ty chấm dứt hợp đồng vì tự ý bỏ việc không được nêu ở đó. Hãy hỏi trung tâm dịch vụ việc làm nơi bạn nộp hồ sơ. Nếu được hưởng, mức ước tính là ${uiEstimate}; khoản này chưa cộng vào tổng ở trên.`
+          : `Not certain. Employment Law 74/2025/QH15 Art. 38(1)(a) excludes only two cases: an employee who ends the contract unlawfully, and leaving when eligible for a pension; termination by the employer for unexcused absence is not listed there. Ask the job centre where you file your claim. If you qualify, the estimate is ${uiEstimate}; it is not included in the total above.`)
+        : !o.unemployment
         ? (o.reason === 'pension'
           ? (vi ? 'Nghỉ việc khi đủ điều kiện hưởng lương hưu thì không hưởng trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Leaving when eligible for a pension gives no unemployment benefit (Employment Law 74/2025/QH15 Art. 38(1)(a)).')
-          : (vi ? 'Đơn phương chấm dứt hợp đồng trái pháp luật thì không hưởng trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Ending the contract unlawfully gives no unemployment benefit (Employment Law 74/2025/QH15 Art. 38(1)(a)).'))
+          : (vi ? 'Người lao động đơn phương chấm dứt hợp đồng trái pháp luật thì không hưởng trợ cấp thất nghiệp (điểm a khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'An employee who ends the contract unlawfully gets no unemployment benefit (Employment Law 74/2025/QH15 Art. 38(1)(a)).'))
         : !u.eligible
           ? (insured === 0 ? (vi ? 'Không đóng BHTN nên không có trợ cấp thất nghiệp.' : 'No UI contributions, so no unemployment benefit.') : (vi ? 'Chưa đủ 12 tháng đóng BHTN.' : 'Less than 12 months of UI contributions.'))
           : (vi
             ? `${n(u.monthly)} đ/tháng × ${u.duration} tháng (60% lương đóng BHTN bình quân 6 tháng cuối${u.capped ? `, đã áp trần 5 × lương tối thiểu vùng = ${n(u.cap)} đ` : ''}). Ước tính theo mức lương bạn nhập; cần đóng đủ 12 tháng trong 24 tháng trước khi nghỉ.`
             : `${n(u.monthly)} VND/month × ${u.duration} months (60% of the average insured salary of the last 6 months${u.capped ? `, capped at 5 × regional minimum wage = ${n(u.cap)} VND` : ''}). Estimated from the salary you entered; requires 12 months of contributions in the 24 months before leaving.`);
       const uiAmt = uiOk ? u.total : 0;
+      const uiShown = uiCheck ? (vi ? 'Cần xác nhận' : 'To be confirmed') : `${n(uiAmt)}${d}`;
       const tips = [
-        ...(uiOk ? [vi ? 'Nộp hồ sơ hưởng trợ cấp thất nghiệp trong 3 tháng kể từ ngày chấm dứt hợp đồng (điểm c khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Apply for unemployment benefit within 3 months of the end of the contract (Employment Law 74/2025/QH15 Art. 38(1)(c)).'] : []),
+        ...(uiOk || uiCheck ? [vi ? 'Nộp hồ sơ hưởng trợ cấp thất nghiệp trong 3 tháng kể từ ngày chấm dứt hợp đồng (điểm c khoản 1 Điều 38 Luật Việc làm 74/2025/QH15).' : 'Apply for unemployment benefit within 3 months of the end of the contract (Employment Law 74/2025/QH15 Art. 38(1)(c)).'] : []),
         vi ? 'Công ty phải thanh toán đủ các khoản trong 14 ngày làm việc kể từ ngày chấm dứt hợp đồng; một số trường hợp đặc biệt được kéo dài nhưng không quá 30 ngày (khoản 1 Điều 48 BLLĐ 2019).' : 'The employer must settle everything within 14 working days of the end of the contract; special cases may take longer, up to 30 days (Labour Code 2019 Art. 48(1)).',
         vi ? 'Ngày phép năm chưa nghỉ được trả bằng tiền (khoản 3 Điều 113 BLLĐ 2019); khoản này được miễn thuế TNCN từ kỳ tính thuế 2026 (khoản 8 Điều 4 Luật Thuế TNCN 109/2025/QH15).' : 'Unused annual leave is paid out (Labour Code 2019 Art. 113(3)) and is PIT-exempt from tax period 2026 (PIT Law 109/2025/QH15 Art. 4(8)).',
         vi ? 'Trợ cấp thôi việc, mất việc làm, trợ cấp thất nghiệp không tính vào thu nhập chịu thuế TNCN (điểm h khoản 3 Điều 8 NĐ 253/2026/NĐ-CP).' : 'Severance, job-loss allowance and unemployment benefit are not taxable income (Decree 253/2026/ND-CP Art. 8(3)(h)).'
       ];
       const link = (href: string | undefined, text: string) => (href ? `<a href="${escapeHtml(href)}" class="inline-flex min-h-10 items-center font-semibold text-brand-700 underline">${text}</a>` : '');
-      out.innerHTML = big(vi ? 'Ước tính nhận được khi nghỉ việc' : 'Estimated amount on leaving', `${n(payAmt + uiAmt)}${d}`, vi ? `${label} ${n(payAmt)} đ + trợ cấp thất nghiệp ${n(uiAmt)} đ` : `${label} ${n(payAmt)} VND + unemployment benefit ${n(uiAmt)} VND`)
+      out.innerHTML = big(vi ? 'Ước tính nhận được khi nghỉ việc' : 'Estimated amount on leaving', `${n(payAmt + uiAmt)}${d}`, vi ? `${label} ${n(payAmt)} đ + trợ cấp thất nghiệp ${uiCheck ? '(cần xác nhận, chưa cộng)' : `${n(uiAmt)} đ`}` : `${label} ${n(payAmt)} VND + unemployment benefit ${uiCheck ? '(to be confirmed, not added)' : `${n(uiAmt)} VND`}`)
         + `<div class="mt-4">${statCards([
           { label, value: `${n(payAmt)}${d}`, tone: payAmt > 0 ? 'green' : 'amber' },
-          { label: vi ? 'Trợ cấp thất nghiệp' : 'Unemployment benefit', value: `${n(uiAmt)}${d}`, tone: uiAmt > 0 ? 'green' : 'amber' },
+          { label: vi ? 'Trợ cấp thất nghiệp' : 'Unemployment benefit', value: uiShown, tone: uiAmt > 0 ? 'green' : 'amber' },
           { label: vi ? 'Lương bình quân' : 'Average salary', value: `${n(avg)}${d}`, tone: 'sky' }
         ])}</div>`
         + block(`${label} (${vi ? 'công ty trả' : 'paid by the employer'})`, `${n(payAmt)}${d}`, payText)
-        + block(vi ? 'Trợ cấp thất nghiệp (quỹ BHTN trả)' : 'Unemployment benefit (paid by the UI fund)', `${n(uiAmt)}${d}`, uiText)
+        + block(vi ? 'Trợ cấp thất nghiệp (quỹ BHTN trả)' : 'Unemployment benefit (paid by the UI fund)', uiShown, uiText)
         + (r && r.eligible && months > 0 ? flow([
           { title: vi ? 'Tổng thời gian làm việc' : 'Total time worked', text: vi ? `${total} tháng` : `${total} months` },
           { title: vi ? 'Trừ thời gian đã đóng BHTN, đã được chi trả' : 'Minus UI-insured and already-paid time', text: vi ? `${total} − ${insured} − ${paid} = ${months} tháng` : `${total} − ${insured} − ${paid} = ${months} months` },
@@ -186,20 +201,23 @@ const reasons = [
         + `<div class="mt-4 text-sm"><div class="font-semibold text-slate-900">${vi ? 'Đừng quên' : 'Also remember'}</div><ul class="mt-1 list-disc space-y-1 pl-5 text-slate-700">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>
           <div class="mt-1 flex flex-wrap gap-x-4 print:hidden">${link(root.dataset.lumpsumUrl, vi ? 'Tính BHXH một lần' : 'Lump-sum social insurance')}${link(root.dataset.pitUrl, vi ? 'Quyết toán thuế TNCN' : 'PIT finalisation')}</div></div>`
         + basis(vi
-          ? 'Bộ luật Lao động 45/2019/QH14: Điều 34 (các trường hợp chấm dứt hợp đồng), Điều 40, Điều 46 (trợ cấp thôi việc: mỗi năm ½ tháng lương, không tính thời gian đã đóng BHTN), Điều 47 (trợ cấp mất việc làm: mỗi năm 1 tháng lương, ít nhất 2 tháng), Điều 48, Điều 113; khoản 3 Điều 8 NĐ 145/2020/NĐ-CP (làm tròn thời gian); Điều 38, 39 Luật Việc làm 74/2025/QH15 (trợ cấp thất nghiệp, từ 01/01/2026).'
-          : 'Labour Code 45/2019/QH14: Art. 34 (termination cases), Art. 40, Art. 46 (severance: ½ month per year, UI-insured time excluded), Art. 47 (job-loss allowance: 1 month per year, minimum 2 months), Art. 48, Art. 113; Decree 145/2020/ND-CP Art. 8(3) (rounding); Employment Law 74/2025/QH15 Art. 38–39 (unemployment benefit, from 01/01/2026).')
+          ? 'Bộ luật Lao động 45/2019/QH14: Điều 34 (các trường hợp chấm dứt hợp đồng), Điều 40, Điều 46 (trợ cấp thôi việc: mỗi năm ½ tháng lương, không tính thời gian đã đóng BHTN), Điều 47 (trợ cấp mất việc làm: mỗi năm 1 tháng lương, ít nhất 2 tháng), Điều 48, Điều 113; Điều 8 NĐ 145/2020/NĐ-CP (khoản 2: đủ 12 tháng làm việc thì trợ cấp mất việc làm ít nhất 2 tháng lương dù thời gian tính dưới 24 tháng; khoản 3: làm tròn thời gian); Điều 38, 39 Luật Việc làm 74/2025/QH15 (trợ cấp thất nghiệp, từ 01/01/2026).'
+          : 'Labour Code 45/2019/QH14: Art. 34 (termination cases), Art. 40, Art. 46 (severance: ½ month per year, UI-insured time excluded), Art. 47 (job-loss allowance: 1 month per year, minimum 2 months), Art. 48, Art. 113; Decree 145/2020/ND-CP Art. 8 (para. 2: with 12+ months of work the job-loss allowance is at least 2 months of salary even when under 24 months are counted; para. 3: rounding); Employment Law 74/2025/QH15 Art. 38–39 (unemployment benefit, from 01/01/2026).')
         + `<p class="mt-3 text-xs font-semibold text-amber-700">${vi ? 'Kết quả ước tính; số chính thức do công ty và cơ quan bảo hiểm xã hội xác định.' : 'Estimate only; the official amounts are set by the employer and the social insurance agency.'}</p>`
         + printBtn;
     };
 
     const live = bindLiveForm(form, { key: `severance-${vi ? 'vi' : 'en'}`, remember: root.dataset.remember !== '0' });
-    form.addEventListener('input', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
     // Switching to unemployment with no UI months entered: assume the whole working time was insured.
     form.querySelectorAll<HTMLInputElement>('input[name="mode"]').forEach((r) => r.addEventListener('change', () => {
       const ins = el('insured');
       if (r.value === 'ui' && r.checked && !Number(ins.value)) ins.value = el('total').value;
     }));
-    form.addEventListener('change', calc);
+    form.addEventListener('change', onEdit);
     form.querySelector('[data-reset]')?.addEventListener('click', () => { live.reset(); setLast(); calc(); });
     out.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-print]')) window.print(); });
     calc();

@@ -3,13 +3,15 @@
 // one-line explanation is built here. To keep the page and the calculators from disagreeing, each note is
 // generated from the figures the calculators already use (tax-vn.json, hkd.js); a document the site has not
 // worked into a tool gets no invented summary, only the list of tools in its topic and a "chưa đối chiếu" tag.
-import { TAX_CONFIG as TAX, MIN_WAGE_PERIODS } from './salary.js';
+import { TAX_CONFIG as TAX, MIN_WAGE_PERIODS, employerTnldRate, TNLD_SPECIAL_NOTE } from './salary.js';
 import { PIT_CUT, PIT_CUT_MAX_REVENUE } from './hkd.js';
 
 // NĐ 424/2026/NĐ-CP ngày 27/11/2026 – mức đóng BHXH bắt buộc vào Quỹ bảo hiểm tai nạn lao động, bệnh nghề nghiệp.
 // - Khoản 1 Điều 8: hiệu lực từ 01/02/2027; khoản 2 Điều 8: NĐ 58/2020/NĐ-CP hết hiệu lực.
 // - Khoản 1 Điều 3: người sử dụng lao động đóng a) 0,3% quỹ tiền lương làm căn cứ đóng BHXH từ ngày nghị định
-//   có hiệu lực đến hết 31/12/2027; b) 0,5% từ 01/01/2028.
+//   có hiệu lực đến hết 31/12/2027; b) 0,5% từ 01/01/2028; c), d) mức 0% trong 12 tháng cho doanh nghiệp mới thành lập
+//   từ hợp tác xã hoặc chuyển đổi từ hộ kinh doanh có 01–10 người lao động (thành lập/chuyển đổi đến hết 31/12/2030);
+//   người giúp việc gia đình không thuộc diện đóng theo khoản này → câu TNLD_SPECIAL_NOTE trong salary.js.
 // Bản gốc đã đọc (bản ký số, trang 2 và 4):
 // https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/11/424_2026_ndcp_27112026-signed.signed.pdf
 export const ND424_TNLD = { code: '424/2026/NĐ-CP', from: '2027-02-01', rate: 0.003, until: '2027-12-31', laterRate: 0.005, laterFrom: '2028-01-01' };
@@ -66,12 +68,18 @@ export function impactNote(item) {
   }
 
   if (code === ND424_TNLD.code) {
-    const now = TAX.employer?.tnld;
+    // The salary tool picks the rate by salary month through employerTnldRate() (tax-vn.json → employer.tnldPeriods),
+    // so "applied" means that function returns the decree's rate on the first and last day of the 0,3% period
+    // and the later rate from 01/01/2028.
+    const same = (a, b) => typeof a === 'number' && Math.abs(a - b) < 1e-9;
+    const applied = same(employerTnldRate(ND424_TNLD.from), ND424_TNLD.rate)
+      && same(employerTnldRate(ND424_TNLD.until), ND424_TNLD.rate)
+      && same(employerTnldRate(ND424_TNLD.laterFrom), ND424_TNLD.laterRate);
     return {
-      text: `Từ ${dmy(ND424_TNLD.from)} đến hết ${dmy(ND424_TNLD.until)}, doanh nghiệp đóng ${pct(ND424_TNLD.rate)} quỹ lương vào Quỹ tai nạn lao động, bệnh nghề nghiệp; từ ${dmy(ND424_TNLD.laterFrom)} là ${pct(ND424_TNLD.laterRate)}. Đây là khoản doanh nghiệp đóng, lương Net của người lao động không đổi.${typeof now === 'number' ? ` Công cụ tính lương đang hiển thị phần doanh nghiệp đóng theo mức ${pct(now)}.` : ''}`,
+      text: `Từ ${dmy(ND424_TNLD.from)} đến hết ${dmy(ND424_TNLD.until)}, doanh nghiệp đóng ${pct(ND424_TNLD.rate)} quỹ lương vào Quỹ tai nạn lao động, bệnh nghề nghiệp; từ ${dmy(ND424_TNLD.laterFrom)} là ${pct(ND424_TNLD.laterRate)}. Đây là khoản doanh nghiệp đóng, lương Net của người lao động không đổi.${applied ? ` Công cụ tính lương tính phần doanh nghiệp đóng theo mức ${pct(ND424_TNLD.rate)} khi bạn chọn tháng tính lương từ ${ND424_TNLD.from.slice(5, 7)}/${ND424_TNLD.from.slice(0, 4)} đến ${ND424_TNLD.until.slice(5, 7)}/${ND424_TNLD.until.slice(0, 4)}.` : ` Công cụ tính lương đang tính phần doanh nghiệp đóng của tháng ${ND424_TNLD.from.slice(5, 7)}/${ND424_TNLD.from.slice(0, 4)} theo mức ${pct(employerTnldRate(ND424_TNLD.from))}.`} ${TNLD_SPECIAL_NOTE.vi}`,
       effectiveFrom: ND424_TNLD.from,
       tools: ['salary'],
-      applied: typeof now === 'number' && Math.abs(now - ND424_TNLD.rate) < 1e-9
+      applied
     };
   }
   return null;

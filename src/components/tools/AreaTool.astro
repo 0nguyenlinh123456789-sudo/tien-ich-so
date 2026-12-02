@@ -40,6 +40,7 @@ const QUAD_HELP = vi
   import { escapeHtml as esc } from '../../lib/format.js';
   import { quadFromDiagonal } from '../../lib/area.js';
   import { landEquivalents } from '../../lib/units.js';
+  import { guardRender } from '../../lib/render-guard.js';
   document.querySelectorAll<HTMLElement>('[data-tool="area"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
     const form = root.querySelector<HTMLFormElement>('[data-f]')!;
@@ -161,8 +162,11 @@ const QUAD_HELP = vi
         ${land}
         ${figure(shape, vals, u)}`;
     };
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     calc();
   });
 </script>

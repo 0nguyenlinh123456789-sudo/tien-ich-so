@@ -2,6 +2,7 @@
 // Thuế hộ kinh doanh 2026–2027. Logic: src/lib/hkd.js; tra ngành theo tên nghề và việc cần làm: src/lib/hkd-guide.js
 import { SECTORS, THRESHOLD, taxYears, defaultTaxYear } from '../../lib/hkd.js';
 import { BUSINESS_EXAMPLES } from '../../lib/hkd-guide.js';
+import { VAT_CUT_EXCLUDED } from '../../lib/vat.js';
 import { fmtNum } from '../../lib/format.js';
 interface Props { lang?: 'vi' | 'en'; preset?: Record<string, any>; autorun?: boolean; }
 const { lang = 'vi', preset = {} } = Astro.props;
@@ -14,6 +15,9 @@ const sec0 = SECTORS.some((s) => s.id === preset.sector) ? preset.sector : SECTO
 const years = taxYears();
 const year0 = defaultTaxYear(); // theo ngày build; script client chọn lại theo ngày xem trang
 const popular = BUSINESS_EXAMPLES.filter((b) => b.popular);
+// Nhóm không được giảm thuế GTGT: một danh sách duy nhất ở src/lib/vat.js (NĐ 174/2025/NĐ-CP Điều 1 khoản 1), gồm cả
+// các ngoại lệ "trừ than", "trừ xăng". Viết thường chữ đầu để ghép vào câu.
+const vatExcluded = VAT_CUT_EXCLUDED.map((g) => { const s = vi ? g.vi : g.en; return s.charAt(0).toLowerCase() + s.slice(1); }).join('; ');
 const pctS = (x: number) => `${String(+(x * 100).toFixed(2)).replace('.', vi ? ',' : '.')}%`;
 const pill = 'block min-h-10 rounded-xl border border-slate-300 px-4 py-2 font-semibold peer-checked:border-brand-600 peer-checked:bg-brand-600 peer-checked:text-white';
 const chip = 'min-h-10 cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1.5 text-left text-sm text-slate-700 hover:border-brand-500 hover:bg-brand-50';
@@ -44,8 +48,8 @@ const chip = 'min-h-10 cursor-pointer rounded-full border border-slate-300 bg-wh
     <label class="flex min-h-10 cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm" data-vatcut hidden>
       <input type="checkbox" name="vatcut" class="mt-0.5 size-5 shrink-0" />
       <span>{vi
-        ? 'Hàng hóa, dịch vụ của tôi được giảm thuế GTGT và có xuất hóa đơn (đang chịu thuế suất 10%, không thuộc nhóm loại trừ: viễn thông, tài chính, ngân hàng, chứng khoán, bảo hiểm, bất động sản, kim loại, khoáng sản, hàng chịu thuế tiêu thụ đặc biệt).'
-        : 'My goods/services qualify for the VAT cut and I issue invoices (10% items outside the excluded groups: telecom, finance, banking, securities, insurance, real estate, metals, mining, excise goods).'}</span>
+        ? `Hàng hóa, dịch vụ của tôi được giảm thuế GTGT và có xuất hóa đơn (đang chịu thuế suất 10%, không thuộc nhóm loại trừ: ${vatExcluded}).`
+        : `My goods/services qualify for the VAT cut and I issue invoices (10% items outside the excluded groups: ${vatExcluded}).`}</span>
     </label>
   </form>
   <div class="card min-w-0" data-out></div>
@@ -74,6 +78,7 @@ const chip = 'min-h-10 cursor-pointer rounded-full border border-slate-300 bg-wh
   import { findBusiness, getBusiness, hkdDuties } from '../../lib/hkd-guide.js';
   import { escapeHtml } from '../../lib/format.js';
   import { bars, donut, flow } from '../../lib/viz.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   document.querySelectorAll<HTMLElement>('[data-tool="hkd"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -110,7 +115,7 @@ const chip = 'min-h-10 cursor-pointer rounded-full border border-slate-300 bg-wh
     let pickedId = '';
     const chipCls = sug.querySelector('button')?.className || '';
     const renderSug = () => {
-      const list = findBusiness(qIn.value, 6);
+      const list = findBusiness(qIn.value, 6, vi ? 'vi' : 'en');
       sug.innerHTML = list.length
         ? list.map((b: any) => `<button type="button" class="${chipCls}" data-biz="${escapeHtml(b.id)}">${escapeHtml(qIn.value.trim() ? L(b) : (b.short ? L(b.short) : L(b)))}</button>`).join('')
         : `<p class="text-sm text-slate-600">${vi ? 'Chưa có nghề này trong danh mục đã đối chiếu. Hãy chọn nhóm ngành ở ô dưới hoặc hỏi cơ quan thuế quản lý.' : 'Not in the verified list. Pick a sector group below or ask your tax office.'}</p>`;
@@ -233,8 +238,11 @@ const chip = 'min-h-10 cursor-pointer rounded-full border border-slate-300 bg-wh
       out.innerHTML = h;
     };
     form.addEventListener('submit', (e) => e.preventDefault());
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
     renderPicked();
     calc();
   });

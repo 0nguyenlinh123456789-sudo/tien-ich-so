@@ -65,7 +65,7 @@ const td = 'px-2 py-2 align-top';
     <input type="hidden" name="rows" value="" />
     <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
       <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-copy>{vi ? 'Sao chép link kết quả' : 'Copy result link'}</button>
-      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-clear>{vi ? 'Xóa dữ liệu đã lưu' : 'Clear saved data'}</button>
+      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm data-[armed]:bg-rose-50 data-[armed]:text-rose-700 data-[armed]:ring-1 data-[armed]:ring-rose-400" data-st-clear>{vi ? 'Xóa dữ liệu đã lưu' : 'Clear saved data'}</button>
       <p class="w-full text-xs text-slate-500" data-st-note aria-live="polite"></p>
     </div>
   </form>
@@ -114,6 +114,7 @@ const td = 'px-2 py-2 align-top';
   import { scale as vscale, bars } from '../../lib/viz.js';
   import { computeGpa, classifyGpa, degreeClass, mergeGpa, planGpa, letterMix, parseDec, encodeCourses, decodeCourses, fmtDecimal, RANKS, MAX_COURSES } from '../../lib/gpa.js';
   import { bindStudyForm, formQuery } from '../../scripts/study-state.js';
+  import { guardRender } from '../../lib/render-guard.js';
 
   type Row = { name: string; credits: string; score: string; flag: string };
   document.querySelectorAll<HTMLElement>('[data-tool="gpa"]').forEach((root) => {
@@ -292,7 +293,10 @@ const td = 'px-2 py-2 align-top';
         calc();
       },
     });
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
   });
 </script>

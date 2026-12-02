@@ -137,10 +137,24 @@ test('Luật BHXH 41/2024/QH15 Điều 58 k4 + Điều 141 k13 (hiệu lực 01/
   assert.equal(maternity({ avg, birthDate: '2026-06-30' }).total, 6 * avg + 4_680_000);
   assert.equal(maternity({ avg, birthDate: '2026-07-01' }).lump, 5_060_000);
   assert.equal(maternity({ avg, children: 2, birthDate: '2025-12-01' }).lump, 9_360_000);
+  assert.equal(maternity({ avg, birthDate: '2026-07-01' }).applies, true);
+});
+
+test('sinh trước 01/7/2024 (chưa có mức tham chiếu trong REFERENCE_LEVELS): không lấy mức hiện hành thay thế – applies:false, lump/total = null', () => {
+  const avg = 10_000_000;
+  const r = maternity({ avg, birthDate: '2024-06-30' });
+  assert.equal(r.applies, false);
+  assert.equal(r.ref, null);
+  assert.equal(r.lump, null);
+  assert.equal(r.total, null);
+  assert.equal(r.months, 6); // thời gian nghỉ không phụ thuộc mức tham chiếu
+  assert.deepEqual(W2.fatherLumpSum({ children: 2, birthDate: '2023-01-15' }), { children: 2, ref: null, applies: false, lump: null });
+  // Ngay từ 01/7/2024 thì có số.
+  assert.equal(W2.fatherLumpSum({ children: 2, birthDate: '2024-07-01' }).lump, 9_360_000);
 });
 
 test('Luật BHXH 41/2024/QH15 Điều 58 k1 đoạn 2, k4 (hiệu lực 01/7/2025): chỉ bố đóng BHXH, bố nhận trợ cấp một lần 2 × mức tham chiếu mỗi con', () => {
-  assert.deepEqual(W2.fatherLumpSum({ children: 1 }), { children: 1, ref: 2_530_000, lump: 5_060_000 });
+  assert.deepEqual(W2.fatherLumpSum({ children: 1 }), { children: 1, ref: 2_530_000, applies: true, lump: 5_060_000 });
   assert.equal(W2.fatherLumpSum({ children: 2 }).lump, 10_120_000);
   assert.equal(W2.fatherLumpSum({ children: 1, birthDate: '2026-03-10' }).lump, 4_680_000);
   assert.equal(W2.fatherLumpSum().lump, 5_060_000);

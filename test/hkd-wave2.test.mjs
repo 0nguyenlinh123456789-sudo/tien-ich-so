@@ -150,15 +150,82 @@ test('danh mục nghề: mọi mục có căn cứ, nhóm ngành hợp lệ, id 
   assert.equal(fold('Đồ ĂN – uống'), 'do an uong');
 });
 
+// Rà soát wave 2: các truy vấn từng gợi ý sai nhóm ngành (sai nhóm = sai tỷ lệ thuế).
+test('findBusiness: khớp nguyên từ (đầu từ chỉ khi gõ ≥ 4 ký tự), truy vấn tiếng Việt không tìm trong tên tiếng Anh, bỏ phần "(trừ …)" khỏi chuỗi tìm', () => {
+  const first = (q, lang) => findBusiness(q, 6, lang)[0]?.id;
+  const all = (q, lang) => findBusiness(q, 6, lang).map((b) => b.id);
+  // Đại lý bảo hiểm, xổ số: doanh nghiệp khai thay (khoản 7 Điều 8 NĐ 68/2026/NĐ-CP) → phải ra mục cảnh báo, không phải môi giới.
+  assert.equal(first('bảo hiểm'), 'dai-ly-bao-hiem');
+  assert.equal(first('bao hiem'), 'dai-ly-bao-hiem');
+  assert.equal(first('xổ số'), 'dai-ly-bao-hiem');
+  assert.equal(first('đa cấp'), 'dai-ly-bao-hiem');
+  assert.ok(!all('bảo hiểm').includes('moi-gioi'));
+  assert.ok(!all('xổ số').includes('moi-gioi'));
+  assert.equal(first('môi giới'), 'moi-gioi');
+  // "spa" không được khớp "shop space" của mục cho thuê nhà.
+  assert.deepEqual(all('spa'), ['massage', 'dich-vu-khac']);
+  assert.ok(!all('spa', 'en').includes('cho-thue-nha'));
+  // Nghề chưa có trong danh mục đã đối chiếu → không gợi ý (trước đây "gia sư" ra quán ăn vì "su" khớp "sữa").
+  assert.deepEqual(all('gia sư'), []);
+  assert.deepEqual(all('gia su'), []);
+  // Xưởng may, xưởng mộc là sản xuất (Phụ lục I TT 69/2025/TT-BTC mục 3 điểm a), không phải sửa xe ("máy móc").
+  assert.equal(first('may mặc'), 'san-xuat');
+  assert.deepEqual(all('mộc'), ['san-xuat']); // gõ có dấu: "mộc" không khớp "máy móc" của sửa xe, cho thuê máy móc
+  assert.equal(first('moc'), 'san-xuat'); // gõ không dấu: xưởng mộc vẫn đứng đầu
+  // Dấu thanh đặt kiểu cũ hay kiểu mới đều tìm được ("hoá" = "hóa").
+  assert.equal(first('tạp hoá'), 'tap-hoa');
+  assert.equal(first('tạp hóa'), 'tap-hoa');
+  assert.equal(first('sữa'), 'an-uong'); // trà sữa, không phải "sửa chữa"
+  assert.ok(!all('sữa').includes('sua-xe'));
+  assert.equal(first('sửa máy tính'), 'sua-do-gia-dung');
+  assert.equal(first('xưởng mộc'), 'san-xuat');
+  // "nhà trọ" chỉ là lưu trú (trước đây còn ra "nội dung số" vì "nha" khớp "nhạc").
+  assert.deepEqual(all('nhà trọ'), ['luu-tru']);
+  assert.deepEqual(all('nha tro'), ['luu-tru']);
+  // Các truy vấn vốn đúng vẫn đúng.
+  for (const [q, id] of [['quán ăn', 'an-uong'], ['tạp hóa', 'tap-hoa'], ['cắt tóc', 'cat-toc'], ['sửa xe', 'sua-xe'], ['cho thuê nhà', 'cho-thue-nha'], ['bán online', 'ban-online'],
+    ['quan an', 'an-uong'], ['tap hoa', 'tap-hoa'], ['cat toc', 'cat-toc'], ['sua xe', 'sua-xe'], ['cho thue nha', 'cho-thue-nha'], ['ban online', 'ban-online'],
+    ['karaoke', 'massage'], ['vận tải', 'van-tai'], ['xây dựng', 'xay-dung-co-vat-tu'], ['youtube', 'noi-dung-so'], ['giữ xe', 'gui-xe']]) {
+    assert.equal(first(q), id, q);
+  }
+  // Gõ dở một từ dài (≥ 4 ký tự) vẫn gợi ý được; từ ngắn phải trùng nguyên từ.
+  assert.equal(first('kara'), 'massage');
+  assert.equal(first('homest'), 'luu-tru');
+  assert.deepEqual(all('kar'), []);
+  // Trang tiếng Anh tìm được theo tên tiếng Anh; trang tiếng Việt thì không.
+  assert.equal(first('restaurant', 'en'), 'an-uong');
+  assert.equal(first('hairdressing', 'en'), 'cat-toc');
+  assert.deepEqual(all('restaurant'), []);
+  // Đồng hạng: mục không tự tính (sector null) đứng trước.
+  const tie = findBusiness('dai ly');
+  assert.equal(tie[0].id, 'dai-ly-bao-hiem');
+  assert.ok(tie.some((b) => b.id === 'moi-gioi'));
+});
+
 // ---- hkd-4: việc cần làm ----
 const ids = (r) => hkdDuties(r).map((x) => x.id);
 
 test('NĐ 68/2026/NĐ-CP Đ8 k1 điểm a (sửa bởi NĐ 141/2026/NĐ-CP Đ1 k1, hiệu lực 01/01/2026): doanh thu ≤ 1 tỷ chỉ thông báo doanh thu trước 31/01 năm sau, hóa đơn điện tử không bắt buộc', () => {
   const r = hkdTax(800_000_000, 'goods', 0, { year: 2026 });
   const d = hkdDuties(r);
-  assert.deepEqual(d.map((x) => x.id), ['notify', 'cross', 'einvoice-optional', 'bank']);
+  assert.deepEqual(d.map((x) => x.id), ['notify', 'notify-new', 'cross', 'einvoice-optional', 'bank']);
   assert.ok(d[0].vi.includes('31/01/2027'));
   assert.equal(d[0].form, 'thong-bao-doanh-thu-hkd');
+});
+
+test('NĐ 68/2026/NĐ-CP Điều 9 khoản 1 (hiệu lực 05/3/2026; ngưỡng sửa bởi NĐ 141/2026/NĐ-CP Đ1): hộ mới ra kinh doanh 6 tháng đầu năm, doanh thu dưới ngưỡng → thông báo doanh thu đến 30/6 chậm nhất 31/7, 6 tháng cuối năm chậm nhất 31/01 năm sau', () => {
+  const d = hkdDuties(hkdTax(300_000_000, 'goods', 0, { year: 2027 }));
+  const x = d.find((i) => i.id === 'notify-new');
+  assert.ok(x);
+  assert.match(x.vi, /bắt đầu trong 6 tháng đầu năm thì thông báo doanh thu thực tế từ khi bắt đầu đến hết 30\/6 chậm nhất 31\/7\/2027/);
+  assert.match(x.vi, /doanh thu 6 tháng cuối năm chậm nhất 31\/01\/2028/);
+  assert.match(x.vi, /bắt đầu trong 6 tháng cuối năm thì thông báo một lần, chậm nhất 31\/01\/2028/);
+  assert.match(x.en, /by 31\/7\/2027/);
+  assert.match(x.cite, /Khoản 1, khoản 3 Điều 9 NĐ 68\/2026\/NĐ-CP/);
+  assert.equal(x.form, 'thong-bao-doanh-thu-hkd');
+  // Chỉ với hộ dưới ngưỡng, không cho thuê nhà: hộ trên 1 tỷ và hộ cho thuê bất động sản không có dòng này.
+  assert.ok(!ids(hkdTax(2_000_000_000, 'goods', 0, { year: 2027 })).includes('notify-new'));
+  assert.ok(!ids(hkdTax(300_000_000, 'rent', 0, { year: 2027 })).includes('notify-new'));
 });
 
 test('NĐ 141/2026/NĐ-CP Đ1 k2 (khoản 5 Điều 8 NĐ 68/2026/NĐ-CP mới, hiệu lực 01/01/2026): doanh thu trên 1 tỷ phải dùng hóa đơn điện tử; NĐ 68/2026/NĐ-CP Đ10 k1, Đ8 k3: khai theo quý, hạn ngày cuối tháng đầu quý sau', () => {

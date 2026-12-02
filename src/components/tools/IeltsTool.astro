@@ -58,7 +58,7 @@ const est = vi ? 'ước tính, thang quy đổi thay đổi theo từng đề' 
     <p class="col-span-2 text-xs text-slate-500">{vi ? 'Overall = trung bình 4 kỹ năng, làm tròn đến nửa band gần nhất; phần lẻ .25 làm tròn lên .5, .75 làm tròn lên band nguyên kế tiếp (quy tắc của IELTS). Band từng kỹ năng là số nguyên hoặc lẻ .5.' : 'Overall = average of the four bands, rounded to the nearest half band (.25 rounds up to .5, .75 up to the next whole band). Each skill band is a whole or half band.'}</p>
     <div class="col-span-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
       <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-copy>{vi ? 'Sao chép link kết quả' : 'Copy result link'}</button>
-      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm" data-st-clear>{vi ? 'Xóa dữ liệu đã lưu' : 'Clear saved data'}</button>
+      <button type="button" class="btn-ghost min-h-11 px-4 py-2 text-sm data-[armed]:bg-rose-50 data-[armed]:text-rose-700 data-[armed]:ring-1 data-[armed]:ring-rose-400" data-st-clear>{vi ? 'Xóa dữ liệu đã lưu' : 'Clear saved data'}</button>
       <p class="w-full text-xs text-slate-500" data-st-note aria-live="polite"></p>
     </div>
   </form>
@@ -100,6 +100,7 @@ const est = vi ? 'ước tính, thang quy đổi thay đổi theo từng đề' 
   import { scale, bars } from '../../lib/viz.js';
   import { rawToBand, parseBand, overallBand, needForOverall } from '../../lib/ielts.js';
   import { bindStudyForm } from '../../scripts/study-state.js';
+  import { guardRender } from '../../lib/render-guard.js';
   const SK = ['Listening', 'Reading', 'Writing', 'Speaking'];
   document.querySelectorAll<HTMLElement>('[data-tool="ielts"]').forEach((root) => {
     const vi = root.dataset.lang !== 'en';
@@ -152,7 +153,10 @@ const est = vi ? 'ước tính, thang quy đổi thay đổi theo từng đề' 
       if (ready) st?.save();
     };
     st = bindStudyForm(root, form, { key: 'tis:ielts:v1', lang: vi ? 'vi' : 'en', onRun: () => { ready = true; calc(); } });
-    form.addEventListener('input', calc);
-    form.addEventListener('change', calc);
+    // Chỉ dựng lại kết quả khi số liệu thực sự đổi: sự kiện change lúc rời ô nhập không được thay DOM giữa lúc
+    // nhấn và nhả chuột, nếu không lần bấm đầu vào nút/đường dẫn trong kết quả bị mất (src/lib/render-guard.js).
+    const onEdit = guardRender(form, out, calc);
+    form.addEventListener('input', onEdit);
+    form.addEventListener('change', onEdit);
   });
 </script>
