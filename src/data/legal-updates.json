@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-01T18:42:39.499Z",
+  "updatedAt": "2026-12-04T02:52:29.182Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,19 @@
     }
   ],
   "items": [
+    {
+      "code": "172/2026/TT-BTC",
+      "type": "Thông tư",
+      "date": "30/11/2026",
+      "title": "Hướng dẫn đăng ký, cấp và sử dụng mã số đơn vị có quan hệ với ngân sách",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220493",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/172-btc.signed.pdf",
+      "topics": [
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-04"
+    },
     {
       "code": "53/2026/TT-BYT",
       "type": "Thông tư",
