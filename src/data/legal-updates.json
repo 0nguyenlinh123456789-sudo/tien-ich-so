@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-04T02:52:29.182Z",
+  "updatedAt": "2026-12-09T14:18:23.058Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,19 @@
     }
   ],
   "items": [
+    {
+      "code": "221/2026/TT-BQP",
+      "type": "Thông tư",
+      "date": "08/12/2026",
+      "title": "Quy định về số hóa hồ sơ, chia sẻ dữ liệu trong hoạt động thi hành tạm giữ, tạm giam, cấm đi khỏi nơi cư trú và thi hành án hình sự thuộc phạm vi quản lý của Bộ Quốc phòng",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220555",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/221-bqp.signed.pdf",
+      "topics": [
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-09"
+    },
     {
       "code": "172/2026/TT-BTC",
       "type": "Thông tư",
