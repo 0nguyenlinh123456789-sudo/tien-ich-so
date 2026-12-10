@@ -49,9 +49,27 @@ const TOPICS = [
 
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
-async function get(url, method = 'GET') {
-  const res = await fetch(url, { method, headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(30000) });
+async function get(url, method = 'GET', timeout = 30000) {
+  const res = await fetch(url, { method, headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(timeout) });
   return res;
+}
+
+// vanban.chinhphu.vn is sometimes slow or unreachable from GitHub's runners (abroad). Retry with a pause;
+// if it still does not answer, the caller skips this run instead of failing the workflow.
+async function getListingHtml(tries = 4) {
+  let last;
+  for (let i = 1; i <= tries; i++) {
+    try {
+      const res = await get(BASE + '/', 'GET', 60000);
+      if (res.ok) return await res.text();
+      last = new Error(`HTTP ${res.status}`);
+    } catch (err) { last = err; }
+    console.log(`Lần ${i}/${tries}: chưa tải được ${BASE} (${last.message})`);
+    if (i < tries) await new Promise((r) => setTimeout(r, 20000 * i));
+  }
+  const e = new Error(`Cổng ${BASE} không phản hồi sau ${tries} lần thử (${last.message}).`);
+  e.unreachable = true;
+  throw e;
 }
 
 /** Parse the listing table: one <tr> per document. */
@@ -104,7 +122,7 @@ async function review(item) {
 }
 
 async function main() {
-  const html = await (await get(BASE + '/')).text();
+  const html = await getListingHtml();
   const listed = parseListing(html);
   if (!listed.length) throw new Error('Không đọc được danh sách văn bản – cấu trúc trang có thể đã thay đổi.');
 
@@ -138,4 +156,12 @@ async function main() {
   }
 }
 
-main().catch((err) => { console.error(err.message); process.exit(1); });
+main().catch((err) => {
+  if (err.unreachable) {
+    // Not our bug: skip today, the next scheduled run will catch up (new documents stay on the listing for days).
+    console.log(`::warning title=Legal watch bỏ qua lần này::${err.message} Lần chạy sau sẽ quét lại.`);
+    return;
+  }
+  console.error(err.message);
+  process.exit(1);
+});
