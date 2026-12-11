@@ -1,126 +1,126 @@
 {
   "source": "Vietcombank",
-  "updated": "12/10/2026 9:46:58 PM",
+  "updated": "12/11/2026 7:08:30 PM",
   "rates": {
     "AUD": {
       "name": "AUSTRALIAN DOLLAR",
-      "buy": 16658.55,
-      "transfer": 16826.82,
-      "sell": 17366.02
+      "buy": 16535.86,
+      "transfer": 16702.89,
+      "sell": 17238.05
     },
     "CAD": {
       "name": "CANADIAN DOLLAR",
-      "buy": 17693.73,
-      "transfer": 17872.46,
-      "sell": 18445.16
+      "buy": 17677.21,
+      "transfer": 17855.77,
+      "sell": 18427.87
     },
     "CHF": {
       "name": "SWISS FRANC",
-      "buy": 29522.55,
-      "transfer": 29820.75,
-      "sell": 30776.33
+      "buy": 29605.57,
+      "transfer": 29904.62,
+      "sell": 30862.75
     },
     "CNY": {
       "name": "YUAN RENMINBI",
-      "buy": 3795.95,
-      "transfer": 3834.29,
-      "sell": 3957.15
+      "buy": 3803.44,
+      "transfer": 3841.86,
+      "sell": 3964.95
     },
     "DKK": {
       "name": "DANISH KRONE",
       "buy": null,
-      "transfer": 3708.88,
-      "sell": 3850.77
+      "transfer": 3704.23,
+      "sell": 3845.93
     },
     "EUR": {
       "name": "EURO",
-      "buy": 27512.69,
-      "transfer": 27790.6,
-      "sell": 28963.7
+      "buy": 27485.28,
+      "transfer": 27762.91,
+      "sell": 28934.72
     },
     "GBP": {
       "name": "POUND STERLING",
-      "buy": 32987.88,
-      "transfer": 33321.09,
-      "sell": 34388.84
+      "buy": 32876.2,
+      "transfer": 33208.28,
+      "sell": 34272.26
     },
     "HKD": {
       "name": "HONGKONG DOLLAR",
-      "buy": 3224.72,
-      "transfer": 3257.29,
-      "sell": 3381.91
+      "buy": 3233.87,
+      "transfer": 3266.53,
+      "sell": 3391.49
     },
     "INR": {
       "name": "INDIAN RUPEE",
       "buy": null,
-      "transfer": 278.65,
-      "sell": 290.65
+      "transfer": 280.52,
+      "sell": 292.6
     },
     "JPY": {
       "name": "YEN",
-      "buy": 155.33,
-      "transfer": 156.9,
-      "sell": 166.03
+      "buy": 155.83,
+      "transfer": 157.4,
+      "sell": 166.56
     },
     "KRW": {
       "name": "KOREAN WON",
-      "buy": 17.01,
-      "transfer": 18.9,
-      "sell": 20.51
+      "buy": 17,
+      "transfer": 18.88,
+      "sell": 20.49
     },
     "KWD": {
       "name": "KUWAITI DINAR",
       "buy": null,
-      "transfer": 83519.06,
-      "sell": 87568.68
+      "transfer": 83744.18,
+      "sell": 87804.35
     },
     "MYR": {
       "name": "MALAYSIAN RINGGIT",
       "buy": null,
-      "transfer": 6208.59,
-      "sell": 6343.77
+      "transfer": 6191.69,
+      "sell": 6326.47
     },
     "NOK": {
       "name": "NORWEGIAN KRONER",
       "buy": null,
-      "transfer": 2592.22,
-      "sell": 2702.18
+      "transfer": 2561.27,
+      "sell": 2669.9
     },
     "RUB": {
       "name": "RUSSIAN RUBLE",
       "buy": null,
-      "transfer": 300.27,
-      "sell": 332.39
+      "transfer": 299.9,
+      "sell": 331.97
     },
     "SAR": {
       "name": "SAUDI RIAL",
       "buy": null,
-      "transfer": 6882.62,
-      "sell": 7178.95
+      "transfer": 6901.17,
+      "sell": 7198.27
     },
     "SEK": {
       "name": "SWEDISH KRONA",
       "buy": null,
-      "transfer": 2454,
-      "sell": 2558.1
+      "transfer": 2448.37,
+      "sell": 2552.22
     },
     "SGD": {
       "name": "SINGAPORE DOLLAR",
-      "buy": 19580.17,
-      "transfer": 19777.95,
-      "sell": 20452.59
+      "buy": 19588.99,
+      "transfer": 19786.86,
+      "sell": 20461.72
     },
     "THB": {
       "name": "THAILAND BAHT",
-      "buy": 676.75,
-      "transfer": 751.94,
-      "sell": 783.84
+      "buy": 678.17,
+      "transfer": 753.52,
+      "sell": 785.49
     },
     "USD": {
       "name": "US DOLLAR",
-      "buy": 25770,
-      "transfer": 25800,
-      "sell": 26180
+      "buy": 25840,
+      "transfer": 25870,
+      "sell": 26250
     }
   }
 }
