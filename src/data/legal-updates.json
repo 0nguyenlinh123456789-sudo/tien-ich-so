@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-09T14:18:23.058Z",
+  "updatedAt": "2026-12-14T16:53:50.559Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,19 @@
     }
   ],
   "items": [
+    {
+      "code": "55/2026/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "11/12/2026",
+      "title": "Sửa đổi, bổ sung một số điều của Quyết định số 34/2025/QĐ-TTg ngày 15 tháng 9 năm 2025 của Thủ tướng Chính phủ về Quỹ Hỗ trợ việc làm ngoài nước",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220603",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/55_2026_qdttg_11122026-signed.signed.pdf",
+      "topics": [
+        "laodong"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-14"
+    },
     {
       "code": "221/2026/TT-BQP",
       "type": "Thông tư",
