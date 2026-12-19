@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-14T16:53:50.559Z",
+  "updatedAt": "2026-12-19T07:29:13.833Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,19 @@
     }
   ],
   "items": [
+    {
+      "code": "2488/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "18/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật sửa đổi, bổ sung một số điều của Luật Thương mại, Luật Cạnh tranh, Luật Quản lý ngoại thương và Luật Bảo vệ quyền lợi người tiêu dùng số 27/2026/QH16",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220717",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2488_qdttg_18122026-signed.signed.pdf",
+      "topics": [
+        "thuongmai"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-19"
+    },
     {
       "code": "55/2026/QĐ-TTg",
       "type": "Quyết định Thủ tướng",
