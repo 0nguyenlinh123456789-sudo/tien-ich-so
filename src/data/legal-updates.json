@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-21T08:26:03.789Z",
+  "updatedAt": "2026-12-23T08:22:13.397Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,19 @@
     }
   ],
   "items": [
+    {
+      "code": "2559/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "21/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật sửa đổi, bổ sung một số điều của Bộ luật Lao động, Luật Lưu trữ, Luật Bình đẳng giới, Luật Hoạt động chữ thập đỏ và Luật Việc làm số 52/2026/QH16",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220758",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2559_qdttg_21122026_5-signed-1-.signed.pdf",
+      "topics": [
+        "laodong"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-23"
+    },
     {
       "code": "22/2026/TT-BTP",
       "type": "Thông tư",
