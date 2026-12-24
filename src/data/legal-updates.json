@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-23T08:22:13.397Z",
+  "updatedAt": "2026-12-24T08:19:55.376Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,46 @@
     }
   ],
   "items": [
+    {
+      "code": "2565/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "22/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật sửa đổi, bổ sung một số điều của Luật Trẻ em, Luật Người khuyết tật, Luật Khám bệnh, chữa bệnh, Luật Dược, Luật Người cao tuổi và Luật Bảo hiểm y tế số 54/2026/QH16",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220796",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2565_qdttg_22122026-signed.signed.pdf",
+      "topics": [
+        "baohiem"
+      ],
+      "impact": true,
+      "checkedAt": "2026-12-24"
+    },
+    {
+      "code": "451/2026/NĐ-CP",
+      "type": "Nghị định",
+      "date": "22/12/2026",
+      "title": "Quy định về giải quyết khiếu nại trong lĩnh vực lao động, an toàn, vệ sinh lao động, người lao động Việt Nam đi làm việc ở nước ngoài theo hợp đồng",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220795",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/451_2026_ndcp_22122026-signed.signed.pdf",
+      "topics": [
+        "laodong",
+        "dansu"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-24"
+    },
+    {
+      "code": "450/2026/NĐ-CP",
+      "type": "Nghị định",
+      "date": "22/12/2026",
+      "title": "Sửa đổi, bổ sung một số điều của Nghị định số 23/2025/NĐ-CP, Nghị định số 332/2025/NĐ-CP và Nghị định số 101/2026/NĐ-CP để phân cấp, cắt giảm, đơn giản hóa thủ tục hành chính, điều kiện kinh doanh thuộc phạm vi quản lý nhà nước của Bộ Khoa học và Công nghệ",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220798",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/450_2026_ndcp_22122026_3-signed.signed.pdf",
+      "topics": [
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-24"
+    },
     {
       "code": "2559/QĐ-TTg",
       "type": "Quyết định Thủ tướng",
