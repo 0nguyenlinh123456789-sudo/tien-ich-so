@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-24T08:19:55.376Z",
+  "updatedAt": "2026-12-28T09:23:22.843Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,32 @@
     }
   ],
   "items": [
+    {
+      "code": "51/2026/NQ-CP",
+      "type": "Nghị quyết Chính phủ",
+      "date": "25/12/2026",
+      "title": "Về chính sách đặc thù trong thực hiện pháp luật quản lý thuế để tháo gỡ khó khăn cho người nộp thuế",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220882",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/51_2026_nq-cp_25122026-signed.signed.pdf",
+      "topics": [
+        "thue"
+      ],
+      "impact": true,
+      "checkedAt": "2026-12-28"
+    },
+    {
+      "code": "78/2026/TT-BKHCN",
+      "type": "Thông tư",
+      "date": "24/12/2026",
+      "title": "Quy định bảo đảm an toàn bức xạ, an toàn hạt nhân đối với nhà máy điện hạt nhân sử dụng công nghệ lò phản ứng hạt nhân mô-đun nhỏ và trình tự, thủ tục, biểu mẫu trong hoạt động cấp phép nhà máy điện hạt nhân",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220894",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/78-bkhcn.signed.pdf",
+      "topics": [
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-28"
+    },
     {
       "code": "2565/QĐ-TTg",
       "type": "Quyết định Thủ tướng",
