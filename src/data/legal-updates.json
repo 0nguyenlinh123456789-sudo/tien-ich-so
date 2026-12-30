@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-29T09:08:02.979Z",
+  "updatedAt": "2026-12-30T08:59:48.310Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,46 @@
     }
   ],
   "items": [
+    {
+      "code": "37/2026/TT-BNV",
+      "type": "Thông tư",
+      "date": "29/12/2026",
+      "title": "Sửa đổi, bổ sung một số điều của Thông tư số 10/2020/TT-BLĐTBXH ngày 12 tháng 11 năm 2020 của Bộ trưởng Bộ Lao động - Thương binh và Xã hội quy định chi tiết và hướng dẫn thi hành một số điều của Bộ luật Lao động về nội dung của hợp đồng lao động, Hội đồng thương lượng tập thể và nghề, công việc có ảnh hưởng xấu tới chức năng sinh sản, nuôi con",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220948",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/37-bnv.signed.pdf",
+      "topics": [
+        "laodong",
+        "dansu"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-30"
+    },
+    {
+      "code": "2612/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "28/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật sửa đổi, bổ sung một số điều của Luật Bảo hiểm xã hội",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220946",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2612_qdttg_28122026_2-signed.signed.pdf",
+      "topics": [
+        "baohiem"
+      ],
+      "impact": true,
+      "checkedAt": "2026-12-30"
+    },
+    {
+      "code": "2609/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "28/12/2026",
+      "title": "Về việc bổ nhiệm đồng chí Đào Xuân Cơ, Thứ trưởng Bộ Y tế kiêm giữ chức Ủy viên Hội đồng quản lý bảo hiểm xã hội",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220913",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2609_qdttg_28122026-signed.signed.pdf",
+      "topics": [
+        "baohiem"
+      ],
+      "impact": true,
+      "checkedAt": "2026-12-30"
+    },
     {
       "code": "68/2026/TT-BYT",
       "type": "Thông tư",
