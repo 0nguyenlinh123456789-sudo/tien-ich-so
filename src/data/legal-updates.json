@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-30T08:59:48.310Z",
+  "updatedAt": "2026-12-31T08:58:29.191Z",
   "topics": [
     {
       "id": "luong",
@@ -36,6 +36,45 @@
     }
   ],
   "items": [
+    {
+      "code": "70/2026/TT-BYT",
+      "type": "Thông tư",
+      "date": "30/12/2026",
+      "title": "Sửa đổi, bổ sung một số điều của Thông tư số 39/2025/TT-BYT ngày 20 tháng 9 năm 2025 của Bộ trưởng Bộ Y tế quy định việc phân cấp thực hiện một số nhiệm vụ và giải quyết một số thủ tục hành chính trong lĩnh vực dược thuộc thẩm quyền của Bộ Y tế",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220984",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/70-byt.signed.pdf",
+      "topics": [
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-31"
+    },
+    {
+      "code": "2624/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "29/12/2026",
+      "title": "Về việc giải thể Hội đồng tư vấn cải cách thủ tục hành chính của Thủ tướng Chính phủ",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220934",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2624_qdttg_29122026_1-signed.signed.pdf",
+      "topics": [
+        "bieumau"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-31"
+    },
+    {
+      "code": "24/2026/TT-BTP",
+      "type": "Thông tư",
+      "date": "29/12/2026",
+      "title": "Hướng dẫn thi hành một số điều của Nghị định số 23/2015/NĐ-CP ngày 16 tháng 02 năm 2015 của Chính phủ về cấp bản sao từ sổ gốc, chứng thực bản sao từ bản chính, chứng thực chữ ký và chứng thực giao dịch được sửa đổi, bổ sung bởi Nghị định số 280/2025/NĐ-CP và Nghị định số 18/2026/NĐ-CP",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=220976",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/24-btp.signed.pdf",
+      "topics": [
+        "dansu"
+      ],
+      "impact": false,
+      "checkedAt": "2026-12-31"
+    },
     {
       "code": "37/2026/TT-BNV",
       "type": "Thông tư",
