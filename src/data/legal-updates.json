@@ -1,6 +1,6 @@
 {
   "source": "Cổng Thông tin điện tử Chính phủ – vanban.chinhphu.vn",
-  "updatedAt": "2026-12-31T08:58:29.191Z",
+  "updatedAt": "2027-01-01T09:20:24.589Z",
   "topics": [
     {
       "id": "luong",
@@ -37,6 +37,19 @@
   ],
   "items": [
     {
+      "code": "2665/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "31/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật sửa đổi, bổ sung một số điều của Luật An toàn, vệ sinh lao động",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=221019",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2665_qdttg_31122026-signed.signed.pdf",
+      "topics": [
+        "laodong"
+      ],
+      "impact": false,
+      "checkedAt": "2027-01-01"
+    },
+    {
       "code": "70/2026/TT-BYT",
       "type": "Thông tư",
       "date": "30/12/2026",
@@ -48,6 +61,32 @@
       ],
       "impact": false,
       "checkedAt": "2026-12-31"
+    },
+    {
+      "code": "2630/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "29/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật Kinh doanh bất động sản",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=221024",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2630_qdttg_29122026-signed.signed.pdf",
+      "topics": [
+        "nhadat"
+      ],
+      "impact": false,
+      "checkedAt": "2027-01-01"
+    },
+    {
+      "code": "2627/QĐ-TTg",
+      "type": "Quyết định Thủ tướng",
+      "date": "29/12/2026",
+      "title": "Ban hành Kế hoạch triển khai thi hành Luật Nhà ở",
+      "url": "https://vanban.chinhphu.vn/?pageid=27160&docid=221023",
+      "file": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/2627_qdttg_29122026-signed.signed.pdf",
+      "topics": [
+        "nhadat"
+      ],
+      "impact": false,
+      "checkedAt": "2027-01-01"
     },
     {
       "code": "2624/QĐ-TTg",
